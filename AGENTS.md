@@ -181,3 +181,105 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
 
 </laravel-boost-guidelines>
+
+<!-- DESIGN_RULES_START -->
+## Design Rules
+
+### Design system
+- `DESIGN.md` (repo root) is the single source of truth for colors, typography, radius, spacing, and component specs. Read it before writing any JSX, CSS, or Tailwind classes.
+- `resources/css/app.css` holds all design tokens. Do not rename or remove tokens, and do not add new ones without asking the user.
+- Never hardcode hex, `rgb()`, `px` font sizes, or default Tailwind palette colors (`bg-blue-500`, `text-gray-600`, ...). Use tokens only.
+- The app has **no dark mode**. Never write `dark:` classes, create a `.dark` block, or add a theme toggle. If leftover theme code already exists (an appearance hook or settings tab, or an inline script that sets the `dark` class in `resources/views/app.blade.php`), tell the user and remove it only with their approval.
+
+#### Tokens available
+- Colors (shadcn): `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `border`, `input`, `ring`, `sidebar-*`, `chart-1..5` (each with `-foreground` where applicable).
+- Colors (Airbnb extras): `primary-active`, `primary-disabled`, `luxe`, `plus`, `body`, `muted-soft`, `hairline-soft`, `border-strong`, `legal-link`.
+- Typography: one utility per DESIGN.md style: `type-rating`, `type-display-xl|lg|md|sm`, `type-title-md|sm`, `type-body-md|sm`, `type-caption`, `type-caption-sm`, `type-badge`, `type-micro-label`, `type-uppercase-tag`, `type-button-md|sm`, `type-link`, `type-nav-link`.
+- Shadow: `shadow-float` (the only shadow tier).
+- Radius: `rounded-md` = 8px (buttons, inputs), `rounded-xl` = 14px (cards, dialogs), `rounded-full` (pills, orbs, avatars). Never use `rounded-[..px]`.
+- Spacing: Tailwind's default 4px scale (`p-1`=4px, `p-2`=8px, `p-4`=16px, `p-6`=24px, `p-8`=32px, `p-12`=48px, `p-16`=64px). No custom spacing tokens.
+
+### Adding shadcn components
+
+Every component added with `pnpm dlx shadcn@latest add <component>` MUST be adjusted to the rules below BEFORE it is used on any page. Components live in `resources/js/components/ui` (alias `@/components/ui`).
+
+#### Required steps after `add`
+1. Remove all `dark:` classes (rule 1).
+2. Apply sizes, radius, focus, shadow, and typography (rules 2-6).
+3. Run the checks in "Verification". Every command must print nothing.
+4. Run the lint and typecheck scripts defined in `package.json`.
+
+Do not run `shadcn apply`, or `shadcn add --overwrite` on an already customized component, without the user's approval. Both overwrite customizations. If a component gets overwritten, redo every step above.
+
+#### Project configuration (from `components.json`)
+- Style `base-vega` uses **Base UI**, not Radix. Never use `asChild`. Use the `render` prop instead, and add `nativeButton={false}` when the rendered element is not a `<button>`.
+  Example with Inertia and Wayfinder (never hardcode URLs; use named routes):
+  `<Button render={<Link href={index()} />} nativeButton={false}>View rooms</Button>`
+  with `import { Link } from '@inertiajs/react'` and `import { index } from '@/routes/rooms'`.
+- Icons: **hugeicons only**. Do not add `lucide-react`. If an added component imports lucide, replace it with the equivalent hugeicons icon. If the hugeicons packages are not installed yet, ask the user before adding them (dependency changes need approval).
+- Menus (Dropdown, Select, Popover) use a white `popover` surface with an `accent` (`#f7f7f7`) highlight. Keep this as is; it already matches DESIGN.md.
+- Sizes for Select triggers, Tabs, and similar are often written as `data-[size=default]:h-9` / `data-[size=sm]:h-8`. Change the numbers there; do not add a separate `h-*` class.
+
+#### 1. No dark mode
+- Delete every `dark:*` token from components (e.g. `dark:bg-input/30`, `dark:border-input`, `dark:hover:bg-accent/50`). Remove only the token; keep the other classes on the same attribute.
+- Never create `.dark`, a ThemeProvider, or a theme toggle. Never add `dark:` to new code.
+- Keep `@custom-variant dark` in `resources/css/app.css` (it stops `dark:` from following the OS setting).
+
+#### 2. Sizes and radius
+| Component | Rule |
+|---|---|
+| Button default | `h-12 px-6 rounded-md type-button-md` (48px, 8px radius) |
+| Button sm (pill) | `h-auto px-5 py-2.5 rounded-full type-button-sm` |
+| Button icon | `size-10 rounded-full` (40px); icon-sm: `size-8 rounded-full` (32px) |
+| Input, Textarea, Select trigger | `h-14 px-3 rounded-md type-body-md` (56px); Textarea has no fixed height |
+| Card, Dialog, Sheet, Popover | `rounded-xl`; card padding `p-6` (24px) |
+| Badge | `rounded-full px-2.5 py-1 type-badge` |
+| Avatar, orb, circular buttons | `rounded-full` |
+
+Primary CTAs must stay at least 48x48px. Do not shrink them.
+If a component is not in the table and DESIGN.md does not specify its size, keep the shadcn default and mention it in your summary. Do not invent sizes.
+
+#### 3. Color: tokens only
+- Use `bg-primary`, `text-primary-foreground`, `text-foreground`, `text-muted-foreground`, `bg-muted`, `border-border`, `bg-destructive`, `bg-luxe`, `bg-plus`, `bg-primary-active`, `bg-primary-disabled`.
+- Button variants:
+  - default: `bg-primary text-primary-foreground hover:bg-primary-active active:bg-primary-active disabled:bg-primary-disabled disabled:opacity-100`
+  - outline (secondary): `bg-background text-foreground border border-foreground`
+  - ghost / link: `text-foreground`, underline on hover, no background
+- DESIGN.md does not document hover colors, so hover may reuse the active color.
+
+#### 4. Focus
+Focus is a thick ink outline with no glow. Replace every `focus-visible:ring-*` and `focus-visible:border-ring` with:
+`focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground`
+(1px border + 1px ring = 2px without layout shift).
+
+#### 5. Shadow
+- There is exactly one shadow tier: `shadow-float`.
+- Use it only on floating surfaces: Popover, DropdownMenu, Select content, HoverCard, and the reservation card.
+- Remove every other `shadow-xs|sm|md|lg|xl`. A regular Card is flat with a `border`.
+- The modal overlay stays `bg-black/50`.
+
+#### 6. Typography
+Replace combinations like `text-sm font-medium` with the `type-*` utilities:
+
+| Role | Class |
+|---|---|
+| Field labels, medium small text | `type-caption` |
+| Small body text, descriptions (`+ text-muted-foreground`) | `type-body-sm` |
+| Main body text | `type-body-md` |
+| CardTitle | `type-title-md` |
+| DialogTitle, SheetTitle | `type-display-sm` |
+| Button labels | `type-button-md` / `type-button-sm` |
+| Badge | `type-badge` |
+| Nav links | `type-nav-link` |
+
+Never use `text-[..px]` or `font-[..]`. The font family comes from the global `font-sans`.
+
+#### Verification (every command must print nothing)
+```bash
+grep -rn "dark:" resources/js/components/ui
+grep -rnE "shadow-(xs|sm|md|lg|xl|2xl)" resources/js/components/ui
+grep -rnE "#[0-9a-fA-F]{3,8}\b|(bg|text|border)-(red|blue|gray|slate|zinc|neutral|green|yellow|orange|purple|pink)-[0-9]" resources/js/components/ui
+grep -rnE "focus-visible:ring-(2|3)|ring-ring" resources/js/components/ui
+grep -rn "lucide-react\|asChild" resources/js/components/ui
+```
+<!-- DESIGN_RULES_END -->
