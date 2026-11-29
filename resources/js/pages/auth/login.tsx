@@ -25,34 +25,39 @@ export default function Login() {
                 <meta name="description" content="Halaman masuk pengguna." />
             </Head>
 
-            <form onSubmit={handleLogin} noValidate>
-                <FieldGroup>
+            <form action={login.post().url} method="post" onSubmit={handleLogin} noValidate aria-busy={form.processing}>
+                <FieldGroup className="gap-6">
                     <Field data-invalid={!!form.errors.username}>
                         <FieldLabel htmlFor="username">Nama Pengguna</FieldLabel>
                         <Input
                             type="text"
-                            placeholder="rochmadnf"
+                            placeholder="nama_pengguna"
                             autoFocus
                             autoComplete="username"
-                            tabIndex={1}
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            required
+                            aria-describedby={form.errors.username ? 'username-error' : undefined}
                             {...bind('username')}
                         />
-                        {form.errors.username && <FieldError>{form.errors.username}</FieldError>}
+                        {form.errors.username && <FieldError id="username-error">{form.errors.username}</FieldError>}
                     </Field>
                     <Field data-invalid={!!form.errors.password}>
                         <FieldLabel htmlFor="password">Kata Sandi</FieldLabel>
                         <Input
                             type="password"
-                            tabIndex={2}
                             placeholder="********"
                             autoComplete="current-password"
+                            required
+                            aria-describedby={form.errors.password ? 'password-error' : undefined}
                             {...bind('password')}
                         />
-                        {form.errors.password && <FieldError>{form.errors.password}</FieldError>}
+                        {form.errors.password && <FieldError id="password-error">{form.errors.password}</FieldError>}
                     </Field>
                     <Field>
-                        <Button type="submit" tabIndex={3} disabled={form.processing}>
-                            Login
+                        <Button type="submit" className="w-full" disabled={form.processing}>
+                            {form.processing ? 'Sedang masuk…' : 'Masuk'}
                         </Button>
                     </Field>
                 </FieldGroup>
