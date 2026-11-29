@@ -1,28 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/inter';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
-@import '@fontsource-variable/figtree';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
 @import '@fontsource-variable/figtree';
 
 @custom-variant dark (&:is(.dark *));
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-
-@theme {
-    --font-sans:
-        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
-}
-
 @theme inline {
+    /* ---------- Font ---------- */
     --font-heading: var(--font-sans);
     --font-sans: 'Figtree Variable', sans-serif;
+
+    /* ---------- Sidebar ---------- */
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -31,11 +19,15 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
+
+    /* ---------- Chart ---------- */
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+
+    /* ---------- shadcn semantic tokens (do not rename) ---------- */
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -54,6 +46,19 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+
+    /* ---------- Extra Airbnb tokens -> bg-luxe, text-muted-soft, etc. ---------- */
+    --color-primary-active: var(--primary-active);
+    --color-primary-disabled: var(--primary-disabled);
+    --color-luxe: var(--luxe);
+    --color-plus: var(--plus);
+    --color-body: var(--body);
+    --color-muted-soft: var(--muted-soft);
+    --color-hairline-soft: var(--hairline-soft);
+    --color-border-strong: var(--border-strong);
+    --color-legal-link: var(--legal-link);
+
+    /* ---------- Radius (preset scale kept: rounded-md = 8px, rounded-xl = 14px) ---------- */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -63,73 +68,159 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.809 0.105 251.813);
-    --chart-2: oklch(0.623 0.214 259.815);
-    --chart-3: oklch(0.546 0.245 262.881);
-    --chart-4: oklch(0.488 0.243 264.376);
-    --chart-5: oklch(0.424 0.199 265.638);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+@theme {
+    /* The only shadow tier in DESIGN.md -> `shadow-float` class */
+    --shadow-float: rgba(0, 0, 0, 0.02) 0 0 0 1px, rgba(0, 0, 0, 0.04) 0 2px 6px 0, rgba(0, 0, 0, 0.1) 0 4px 8px 0;
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.809 0.105 251.813);
-    --chart-2: oklch(0.623 0.214 259.815);
-    --chart-3: oklch(0.546 0.245 262.881);
-    --chart-4: oklch(0.488 0.243 264.376);
-    --chart-5: oklch(0.424 0.199 265.638);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+:root {
+    /* ===== shadcn semantic tokens <- DESIGN.md ===== */
+    --background: #ffffff; /* canvas */
+    --foreground: #222222; /* ink */
+    --card: #ffffff; /* surface-card */
+    --card-foreground: #222222;
+    --popover: #ffffff;
+    --popover-foreground: #222222;
+    --primary: #ff385c; /* Rausch */
+    --primary-foreground: #ffffff; /* on-primary */
+    --secondary: #f2f2f2; /* surface-strong */
+    --secondary-foreground: #222222;
+    --muted: #f7f7f7; /* surface-soft */
+    --muted-foreground: #6a6a6a; /* muted */
+    --accent: #f7f7f7;
+    --accent-foreground: #222222;
+    --destructive: #c13515; /* primary-error-text */
+    --border: #dddddd; /* hairline */
+    --input: #dddddd;
+    --ring: #222222; /* focus = ink */
+
+    /* Charts: taken entirely from the DESIGN.md palette (Rausch, ink, plus, luxe, muted-soft) */
+    --chart-1: #ff385c; /* primary (Rausch) */
+    --chart-2: #222222; /* ink */
+    --chart-3: #92174d; /* plus */
+    --chart-4: #460479; /* luxe */
+    --chart-5: #929292; /* muted-soft */
+
+    --radius: 0.625rem;
+
+    /* Sidebar follows the Airbnb palette */
+    --sidebar: #f7f7f7;
+    --sidebar-foreground: #222222;
+    --sidebar-primary: #ff385c;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f2f2f2;
+    --sidebar-accent-foreground: #222222;
+    --sidebar-border: #dddddd;
+    --sidebar-ring: #222222;
+
+    /* ===== Airbnb tokens with no shadcn equivalent ===== */
+    --primary-active: #e00b41;
+    --primary-disabled: #ffd1da;
+    --luxe: #460479;
+    --plus: #92174d;
+    --body: #3f3f3f;
+    --muted-soft: #929292;
+    --hairline-soft: #ebebeb;
+    --border-strong: #c1c1c1;
+    --legal-link: #428bff;
+}
+
+/* ===== DESIGN.md typography: one class = size + weight + line-height + tracking =====
+   Example: <h1 class="type-display-xl">, <p class="type-body-sm text-muted-foreground"> */
+@utility type-rating {
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -1px;
+}
+@utility type-display-xl {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.43;
+}
+@utility type-display-lg {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.18;
+    letter-spacing: -0.44px;
+}
+@utility type-display-md {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.43;
+}
+@utility type-display-sm {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.18px;
+}
+@utility type-title-md {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+@utility type-title-sm {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+@utility type-body-md {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+@utility type-body-sm {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.43;
+}
+@utility type-caption {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.29;
+}
+@utility type-caption-sm {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.23;
+}
+@utility type-badge {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.18;
+}
+@utility type-micro-label {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+}
+@utility type-uppercase-tag {
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.32px;
+    text-transform: uppercase;
+}
+@utility type-button-md {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+@utility type-button-sm {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.29;
+}
+@utility type-link {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.43;
+}
+@utility type-nav-link {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
 }
 
 @layer base {
