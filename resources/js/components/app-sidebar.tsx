@@ -1,0 +1,126 @@
+import { NavUser } from '@/components/nav-user';
+import { Separator } from '@/components/ui/separator';
+import { SheetClose } from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarTrigger,
+    useSidebar,
+} from '@/components/ui/sidebar';
+import { dashboard } from '@/routes';
+import { ArrowLeftDoubleIcon, Cancel01Icon, CircleGaugeIcon, GasPipeIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Link, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
+
+function SidebarNavigation() {
+    const { url } = usePage();
+    const { state, isMobile, setOpenMobile } = useSidebar();
+    const collapsed = state === 'collapsed' && !isMobile;
+    const active = url.split(/[?#]/)[0] === dashboard().url;
+
+    return (
+        <nav aria-label="Navigasi utama">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        render={<Link href={dashboard()} />}
+                        isActive={active}
+                        tooltip="Dashboard"
+                        aria-label="Dashboard"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setOpenMobile(false)}
+                    >
+                        <HugeiconsIcon
+                            icon={CircleGaugeIcon}
+                            className={cn('size-5 shrink-0', active && 'text-primary')}
+                            aria-hidden="true"
+                        />
+                        <span
+                            aria-hidden={collapsed}
+                            className={cn(
+                                'truncate motion-safe:transition-opacity motion-safe:duration-150',
+                                collapsed && 'opacity-0',
+                            )}
+                        >
+                            Dashboard
+                        </span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </nav>
+    );
+}
+
+function AppBrand({ collapsed }: { collapsed: boolean }) {
+    const { app } = usePage().props;
+    const { setOpenMobile } = useSidebar();
+
+    return (
+        <Link
+            href={dashboard()}
+            onClick={() => setOpenMobile(false)}
+            aria-hidden={collapsed}
+            tabIndex={collapsed ? -1 : undefined}
+            className={cn(
+                'absolute left-4 flex max-w-[calc(100%-5rem)] min-w-0 items-center gap-2 rounded-md border border-transparent outline-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground motion-safe:transition-opacity motion-safe:duration-150',
+                collapsed && 'pointer-events-none opacity-0',
+            )}
+        >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <HugeiconsIcon icon={GasPipeIcon} className="size-5" aria-hidden="true" />
+            </span>
+            <span className="truncate type-display-sm">{app.name}</span>
+        </Link>
+    );
+}
+
+export function AppSidebar() {
+    const { state, isMobile } = useSidebar();
+    const collapsed = state === 'collapsed' && !isMobile;
+
+    return (
+        <Sidebar collapsible="icon" role="complementary" aria-label="Sidebar aplikasi">
+            <SidebarHeader className="relative h-16 shrink-0 flex-row items-center gap-0 p-0 md:h-21">
+                <AppBrand collapsed={collapsed} />
+                {isMobile ? (
+                    <SheetClose
+                        render={<Button variant="ghost" size="icon" />}
+                        className="absolute right-4"
+                        aria-label="Tutup menu"
+                    >
+                        <HugeiconsIcon icon={Cancel01Icon} className="size-5" aria-hidden="true" />
+                    </SheetClose>
+                ) : (
+                    <SidebarTrigger
+                        aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+                        className="absolute right-4 group-data-[collapsible=icon]:right-5 motion-safe:transition-[right] motion-safe:duration-200 motion-safe:ease-in-out"
+                    >
+                        <HugeiconsIcon
+                            icon={ArrowLeftDoubleIcon}
+                            className={cn(
+                                'size-5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out',
+                                collapsed && 'rotate-180',
+                            )}
+                            aria-hidden="true"
+                        />
+                    </SidebarTrigger>
+                )}
+            </SidebarHeader>
+            <Separator />
+            <SidebarContent className="px-4 pt-6 pb-2">
+                <SidebarNavigation />
+            </SidebarContent>
+            <Separator />
+            <SidebarFooter className="shrink-0 px-4 pt-2 pb-6">
+                <NavUser />
+            </SidebarFooter>
+        </Sidebar>
+    );
+}

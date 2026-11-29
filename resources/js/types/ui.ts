@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 
+export type AppLayoutProps = {
+    children: ReactNode;
+    title?: string;
+};
+
 export type AuthLayoutProps = {
     children?: ReactNode;
     name?: string;

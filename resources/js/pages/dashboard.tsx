@@ -1,24 +1,14 @@
-import { Head } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, usePage } from '@inertiajs/react';
 
-export default function Welcome() {
-    const [test, setTest] = useState<boolean>(false);
+export default function Dashboard() {
+    const { auth } = usePage().props;
+
     return (
         <>
-            <Head>
-                <title>Welcome</title>
-            </Head>
-
-            <div>
-                {test ? (
-                    <h1 className="text-lg font-bold text-blue-500">Hello World! from fresh app</h1>
-                ) : (
-                    <p>test: false</p>
-                )}
-                <button onClick={() => setTest(!test)} className="rounded-md bg-blue-500 px-4 py-2">
-                    Klik Me
-                </button>
-            </div>
+            <Head title="Dashboard" />
+            <h1 className="type-display-lg wrap-anywhere">Selamat datang, {auth.user.name}.</h1>
         </>
     );
 }
+
+Dashboard.layout = { title: 'Dashboard' };

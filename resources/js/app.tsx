@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import AppLayout from './pages/layouts/app-layout';
 import AuthLayout from './pages/layouts/auth-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -13,7 +14,7 @@ createInertiaApp({
                 return AuthLayout;
 
             default:
-                return null;
+                return AppLayout;
         }
     },
     progress: {
