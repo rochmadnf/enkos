@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useValibotForm } from '@/hooks/use-valibot-form';
@@ -11,6 +12,7 @@ export default function Login() {
     const { form, submit, bind } = useValibotForm(LoginSchema, {
         username: '',
         password: '',
+        remember_me: false,
     });
 
     const handleLogin: SubmitEventHandler<HTMLFormElement> = (e) => {
@@ -54,6 +56,17 @@ export default function Login() {
                             {...bind('password')}
                         />
                         {form.errors.password && <FieldError id="password-error">{form.errors.password}</FieldError>}
+                    </Field>
+                    <Field orientation="horizontal">
+                        <Checkbox
+                            id="remember_me"
+                            name="remember_me"
+                            checked={form.data.remember_me}
+                            onCheckedChange={(checked) => form.setData('remember_me', checked)}
+                        />
+                        <FieldLabel htmlFor="remember_me" className="min-h-11 cursor-pointer items-center">
+                            Ingat saya
+                        </FieldLabel>
                     </Field>
                     <Field>
                         <Button type="submit" className="w-full" disabled={form.processing}>
