@@ -10,7 +10,6 @@ export const ChangePasswordSchema = v.pipe(
             v.string('Kata sandi baru harus berupa teks.'),
             v.nonEmpty('Kata sandi baru wajib diisi.'),
             v.minLength(8, 'Kata sandi baru minimal 8 karakter.'),
-            v.check((value) => value !== '12EA5GT8', 'Kata sandi baru tidak boleh sama dengan kata sandi awal.'),
         ),
         password_confirmation: v.pipe(
             v.string('Konfirmasi kata sandi baru harus berupa teks.'),

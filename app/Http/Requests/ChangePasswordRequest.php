@@ -26,7 +26,7 @@ class ChangePasswordRequest extends FormRequest
                 ->min(8)
                 ->confirmed()
                 ->different('current_password')
-                ->notIn([Access::DEFAULT_PASSWORD]),
+                ->notIn([Access::initialPassword()]),
         ];
     }
 

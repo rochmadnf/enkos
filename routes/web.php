@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\AccessUnavailableController;
+use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
+    Route::get('/settings/application', [ApplicationSettingController::class, 'edit'])->name('settings.application.edit')->can('settings.view');
+    Route::post('/settings/application', [ApplicationSettingController::class, 'update'])->name('settings.application.update')->can('settings.update');
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');
     Route::get('/change-password', [PasswordController::class, 'edit'])->name('password.change');

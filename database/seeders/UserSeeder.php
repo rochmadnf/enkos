@@ -12,7 +12,7 @@ class UserSeeder extends Seeder
     {
         $user = User::firstOrCreate(
             ['username' => 'rochmadnf'],
-            ['name' => 'Rochmad', 'email' => 'rochmadnf@gmail.com', 'password' => Access::DEFAULT_PASSWORD, 'is_active' => true, 'must_change_password' => true],
+            ['name' => 'Rochmad', 'email' => 'rochmadnf@gmail.com', 'password' => Access::initialPassword(), 'is_active' => true, 'must_change_password' => true],
         );
         if (! $user->roles()->exists()) {
             $user->syncRoles(['Super Admin']);

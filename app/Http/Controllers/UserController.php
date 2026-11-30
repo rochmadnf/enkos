@@ -51,7 +51,7 @@ class UserController extends Controller
 
     public function create(Request $request): Response
     {
-        return inertia('users/form', ['record' => null, 'roles' => fn () => $this->roles($request)]);
+        return inertia('users/form', ['record' => null, 'roles' => fn () => $this->roles($request), 'initialPassword' => fn () => Access::initialPassword()]);
     }
 
     public function edit(Request $request, User $user): Response
@@ -63,16 +63,17 @@ class UserController extends Controller
 
     public function store(SaveUserRequest $request): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
+        $initialPassword = Access::initialPassword();
+        DB::transaction(function () use ($request, $initialPassword): void {
             Access::lockUsers();
             $data = $request->validated();
             $role = Role::findById($data['role_id'], 'web');
             Access::protect($request->user(), role: $role->name);
-            $user = User::create([...$request->safe()->except(['role_id']), 'password' => Access::DEFAULT_PASSWORD, 'must_change_password' => true]);
+            $user = User::create([...$request->safe()->except(['role_id']), 'password' => $initialPassword, 'must_change_password' => true]);
             $user->syncRoles([$role]);
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil ditambahkan. Kata sandi awal: '.Access::DEFAULT_PASSWORD]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil ditambahkan. Kata sandi awal: '.$initialPassword]);
 
         return to_route('users.index');
     }
@@ -140,11 +141,12 @@ class UserController extends Controller
 
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
-        DB::transaction(function () use ($request, $user): void {
+        $initialPassword = Access::initialPassword();
+        DB::transaction(function () use ($request, $user, $initialPassword): void {
             Access::lockUsers();
             $user->refresh();
             Access::protect($request->user(), $user);
-            $user->forceFill(['password' => Access::DEFAULT_PASSWORD, 'must_change_password' => true])->save();
+            $user->forceFill(['password' => $initialPassword, 'must_change_password' => true])->save();
             Access::revokeSessions($user);
         });
 
@@ -158,7 +160,7 @@ class UserController extends Controller
             return to_route('login.index');
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kata sandi diatur ulang ke '.Access::DEFAULT_PASSWORD.'. Pengguna wajib menggantinya setelah masuk.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kata sandi diatur ulang ke '.$initialPassword.'. Pengguna wajib menggantinya setelah masuk.']);
 
         return to_route('users.index');
     }

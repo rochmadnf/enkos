@@ -6,7 +6,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { index, store, update } from '@/actions/App/Http/Controllers/RoleController';
-const groups: Record<string, string> = { dashboard: 'Dashboard', users: 'Pengguna', roles: 'Peran dan Hak Akses' };
+const groups: Record<string, string> = {
+    dashboard: 'Dashboard',
+    users: 'Pengguna',
+    roles: 'Peran dan Hak Akses',
+    settings: 'Pengaturan aplikasi',
+};
 const actions: Record<string, string> = {
     view: 'Lihat',
     create: 'Tambah',

@@ -103,7 +103,7 @@ export default function UsersIndex({
                                 tone="reset"
                                 subject={user.name}
                                 title={`Atur ulang kata sandi ${user.name}?`}
-                                description="Kata sandi akan menjadi 12EA5GT8. Semua sesi dicabut dan pengguna wajib mengganti kata sandi setelah masuk."
+                                description="Kata sandi akan diatur ulang ke default aplikasi. Semua sesi dicabut dan pengguna wajib mengganti kata sandi setelah masuk."
                                 url={resetPassword.url(user.id)}
                                 method="post"
                             />

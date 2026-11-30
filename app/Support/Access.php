@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ApplicationSetting;
 use App\Models\MasterData\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,17 +14,22 @@ class Access
 
     public const ROLES = ['Super Admin', 'Owner', 'Admin', 'Finance', 'Kasir'];
 
-    public const PERMISSIONS = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.delete', 'users.reset-password', 'roles.view', 'roles.create', 'roles.update', 'roles.delete'];
+    public const PERMISSIONS = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.delete', 'users.reset-password', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'settings.view', 'settings.update'];
 
     public static function landingRoute(User $user): string
     {
-        foreach (['dashboard.view' => 'dashboard', 'users.view' => 'users.index', 'roles.view' => 'roles.index'] as $permission => $route) {
+        foreach (['dashboard.view' => 'dashboard', 'users.view' => 'users.index', 'roles.view' => 'roles.index', 'settings.view' => 'settings.application.edit'] as $permission => $route) {
             if ($user->can($permission)) {
                 return $route;
             }
         }
 
         return 'access.unavailable';
+    }
+
+    public static function initialPassword(): string
+    {
+        return ApplicationSetting::current()->initial_password;
     }
 
     public static function lockUsers(): void

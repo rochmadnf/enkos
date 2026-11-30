@@ -20,22 +20,26 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 
-function SidebarNavigation() {
+function SidebarNavigation({ placement = 'main' }: { placement?: 'main' | 'bottom' }) {
     const {
         url,
         props: { auth },
     } = usePage();
     const { state, isMobile, setOpenMobile } = useSidebar();
     const collapsed = state === 'collapsed' && !isMobile;
-    const items = navigationItems.filter((item) => auth.can[item.permission]);
+    const items = navigationItems.filter((item) => item.placement === placement && auth.can[item.permission]);
+    if (!items.length) return null;
     return (
-        <nav aria-label="Navigasi utama">
+        <nav
+            aria-label={placement === 'main' ? 'Navigasi utama' : 'Navigasi pengaturan'}
+            className={placement === 'bottom' ? 'mt-auto pt-4' : undefined}
+        >
             <SidebarMenu>
                 {items.map((item, index) => {
                     const active = isNavigationActive(url, item);
                     return (
                         <SidebarMenuItem key={item.permission}>
-                            {item.group && !items[index - 1]?.group && !collapsed && (
+                            {placement === 'main' && item.group && !items[index - 1]?.group && !collapsed && (
                                 <p className="px-3 pt-6 pb-3 type-caption text-muted-foreground">Manajemen Pengguna</p>
                             )}
                             <SidebarMenuButton
@@ -121,6 +125,7 @@ export function AppSidebar() {
             <Separator />
             <SidebarContent className="px-4 pt-6 pb-2">
                 <SidebarNavigation />
+                <SidebarNavigation placement="bottom" />
             </SidebarContent>
             <Separator />
             <SidebarFooter className="shrink-0 px-4 pt-2 pb-6">

@@ -79,11 +79,6 @@ describe('form validation', () => {
             'password',
             'Kata sandi baru harus berbeda dari kata sandi saat ini.',
         ],
-        [
-            { password: '12EA5GT8', password_confirmation: '12EA5GT8' },
-            'password',
-            'Kata sandi baru tidak boleh sama dengan kata sandi awal.',
-        ],
     ])('rejects invalid password changes', (changes, field, message) => {
         const result = validate(ChangePasswordSchema, { ...password, ...changes });
         expect(result.success).toBe(false);

@@ -13,7 +13,9 @@ import type { UserRecord } from './index';
 export default function UserForm({
     record,
     roles,
+    initialPassword,
 }: {
+    initialPassword?: string;
     record: UserRecord | null;
     roles: { id: number; name: string }[];
 }) {
@@ -135,7 +137,8 @@ export default function UserForm({
                 )}
                 {!record && (
                     <p className="rounded-md bg-muted p-4 type-body-sm">
-                        Kata sandi awal: <strong>12EA5GT8</strong>. Pengguna wajib menggantinya setelah masuk pertama.
+                        Kata sandi awal: <strong>{initialPassword}</strong>. Pengguna wajib menggantinya setelah masuk
+                        pertama.
                     </p>
                 )}
                 <div className="flex flex-wrap gap-3">
