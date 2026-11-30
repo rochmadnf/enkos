@@ -1,0 +1,101 @@
+# Performance Reference
+
+## The Problem
+
+Laravel's wildcard validation (`items.*.name`) has O(n²) performance for large arrays due to `explodeWildcardRules()` and `shouldBeExcluded()` scanning.
+
+## Optimization (automatic via HasFluentRules)
+
+The `HasFluentRules` trait (and `FluentFormRequest`) applies six optimizations automatically:
+
+| Optimization | What it does | Speedup |
+|---|---|---|
+| **RuleSet first** | Validates the request with RuleSet's per-item engine; a pass uses that result, a failure validates again on the full path for Laravel's messages | Up to about 90x for simple rules |
+| **O(n) wildcard expansion** | `WildcardExpander` replaces Laravel's O(n²) approach | ~20% for large arrays |
+| **Per-attribute fast-checks** | Pure PHP closures skip Laravel for valid items (rules listed below) | Skips Laravel for valid items when RuleSet first does not apply |
+| **Partial fast-check** | Fast-checkable fields use PHP, non-eligible fields go through Laravel | About 3.5x with custom Rule objects when RuleSet first does not apply |
+| **Batched DB validation** | `exists`/`unique` rules batched into single `whereIn` query | N queries → 1 query |
+| **Rule-parse memoization** | Caches Laravel's rule-string parsing worker-wide; residual slow-path rules parse once instead of per probe and per item | ~2x on the slow-path residual |
+
+Fast-checked rules: `required`, `prohibited`, `filled`, `string`, `numeric`, `integer`, `boolean`, `date`, `email`, `url`, `ip`, `uuid`, `ulid`, `alpha`, `alpha_dash`, `alpha_num`, `accepted`, `declined`, `min`, `max`, `between`, `digits`, `digits_between`, `in`, `not_in`, `regex`, `not_regex`, `date_format`, and `after`, `after_or_equal`, `before`, `before_or_equal`, `date_equals` with a literal date, `required_with`, `required_without`, `required_with_all`, `required_without_all`.
+
+The presence-conditional family (`required_with*` / `required_without*`) is fast-checkable in two ways: (1) the per-item closure handles simple dependent field names directly; (2) when a dependent field uses a dotted path (`required_without:profile.birthdate`), the conditional is evaluated against the item data and rewritten to plain `required` (or dropped when inactive) before the closure compiles. The rewrite is skipped when a custom message exists for the original rule name, so `{field}.required_without` overrides still fire.
+
+### Batched database validation (N+1 prevention)
+
+`exists` and `unique` rules on wildcard arrays are automatically batched into a single `whereIn` query instead of one query per item. 500 items with `exists('products', 'id')` fires 1 query, not 500.
+
+**What's batched:** Simple `exists('table', 'column')` and `unique('table', 'column')` rules, including those with scalar `where()` clauses (e.g., `->exists('subjects', 'id', fn ($r) => $r->where('video_id', $id))`). Fields that run the same query with the same rule type share one batched query. Each different query (other `where()` clauses, connection or ignored id) gets its own.
+
+**What's NOT batched (falls through to per-item):** Rules with closure callbacks (`->where(fn ($q) => ...)`), rules without an explicit column, rules with more than one `where()` on the same column, and (on newer Laravel releases) rules with a literal `where()` value of `NULL`, `NOT_NULL` or one starting with `!`.
+
+The database compares the values, so collations and column types give the same result as Laravel's own query. The batching is transparent — error messages, custom messages, `validated()` output, and `ignore()` on unique rules all work unchanged. Uses `useWritePdo()` to match Laravel's native verifier behavior in read/write split setups.
+
+```php
+use SanderMuller\FluentValidation\HasFluentRules;
+
+class ImportRequest extends FormRequest
+{
+    use HasFluentRules;
+
+    public function rules(): array
+    {
+        return [
+            'items' => FluentRule::array()->required()->each([...]),
+        ];
+    }
+}
+```
+
+### Benchmarks
+
+| Scenario | With HasFluentRules |
+|---|---|
+| 500 items, simple rules | about 89x faster than native |
+| 1000 orders × 5 nested line items | about 77x |
+| 100 items, 47 conditional fields | about 42x |
+| 100 items, field-ref dates; 50 items, custom Rule objects | about 19x |
+| 200 items, exists rule | 200 queries → 1 query |
+
+### RuleSet::validate() (inline validation)
+
+For validation outside FormRequests. Applies the same optimizations with an additional per-item approach (reuses one small validator per item instead of one giant validator).
+
+```php
+$validated = RuleSet::from([...])->validate($request->all());
+```
+
+## Custom Validator Subclasses
+
+Extend `FluentValidator` instead of `Illuminate\Validation\Validator`. It handles the full pipeline automatically:
+
+```php
+use SanderMuller\FluentValidation\FluentValidator;
+
+class JsonImportValidator extends FluentValidator
+{
+    public function __construct(array $data, protected ?User $user = null)
+    {
+        parent::__construct($data, $this->buildRules());
+    }
+}
+```
+
+Resolves translator, presence verifier, calls `prepare()`, sets implicit attributes. For manual control, use `RuleSet::from($rules)->prepare($data)`, which returns a `PreparedRules` DTO.
+
+## RuleSet API
+
+- `RuleSet::from([...])` — create from array
+- `RuleSet::make()->field(...)` — fluent builder
+- `->merge($ruleSetOrArray)` — merge rules
+- `->when($cond, $callback)` / `->unless(...)` — conditional fields
+- `->prepare($data)` — expand + extract metadata + compile (returns `PreparedRules` DTO)
+- `->toArray()` — flat rules with `each()` expanded
+- `->validate($data, $messages?, $attributes?)` — validate with full optimization
+- `->failOnUnknownFields()` — reject input keys not present in the rule set
+- `->stopOnFirstFailure()` — stop validating after the first field fails
+- `->expandWildcards($data)` — pre-expand without validating
+- `RuleSet::compile($rules)` — compile to native Laravel format
+- `RuleSet::compileToArrays($rules)` — compile to array format (`array<string, array<mixed>>`), useful for Livewire's `$this->validate()`
+- `->dump()` — returns `{rules, messages, attributes}` for debugging
+- `->dd()` — dumps and terminates
