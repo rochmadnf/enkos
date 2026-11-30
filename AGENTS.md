@@ -162,6 +162,9 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `@/actions/` (controllers) or `@/routes/` (named routes).
 
+- All navigation between internal application pages MUST use `<Link>` from `@inertiajs/react` with Wayfinder route helpers. Never use a raw `<a>` or `window.location` assignment for inter-page navigation.
+- The final breadcrumb item represents the current page: render non-interactive text with `aria-current="page"`, without a link or `tabIndex`.
+
 === pint/core rules ===
 
 # Laravel Pint Code Formatter

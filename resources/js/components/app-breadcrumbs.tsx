@@ -43,9 +43,9 @@ export function AppBreadcrumbs({
                                 />
                             )}
                             {current ? (
-                                <Link href={item.href} preserveState className={className} aria-current="page">
+                                <span className={className} aria-current="page">
                                     {label}
-                                </Link>
+                                </span>
                             ) : permitted ? (
                                 <Tooltip>
                                     <TooltipTrigger render={<Link href={item.href} />} className={className}>

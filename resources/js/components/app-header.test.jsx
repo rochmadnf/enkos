@@ -31,6 +31,20 @@ describe('header breadcrumbs', () => {
         expect(html).toMatch(/<ol[ >]/);
         expect(html).toMatch(/href="\/users"/);
         expect(html).toMatch(/aria-current="page"[\s\S]*?Tambah pengguna/);
+        expect(html).toMatch(/<span[^>]*aria-current="page"[^>]*>/);
+        expect(html).not.toContain('href="/users/create"');
+        expect(html.match(/<a\b/g)).toHaveLength(1);
         expect(html).toContain('Notifikasi');
+    });
+    it('renders a single current breadcrumb as non-focusable text', () => {
+        const html = renderToStaticMarkup(
+            <TooltipProvider>
+                <AppHeader title="Pengguna" />
+            </TooltipProvider>,
+        );
+        const current = html.match(/<span[^>]*aria-current="page"[^>]*>/)?.[0];
+        expect(current).toBeDefined();
+        expect(current).not.toMatch(/href=|tabindex=/i);
+        expect(html).not.toMatch(/<a\b/);
     });
 });
