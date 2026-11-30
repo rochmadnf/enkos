@@ -61,7 +61,7 @@ function DropdownMenuItem({
             data-slot="dropdown-menu-item"
             data-variant={variant}
             className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 py-2 type-body-sm outline-none select-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+                'flex cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 py-2 type-body-sm outline-none select-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:text-destructive max-md:min-h-11 pointer-coarse:min-h-11 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
                 className,
             )}
             {...props}

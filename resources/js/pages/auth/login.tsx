@@ -28,7 +28,7 @@ export default function Login() {
             </Head>
 
             <form action={login.post().url} method="post" onSubmit={handleLogin} noValidate aria-busy={form.processing}>
-                <FieldGroup className="gap-6">
+                <FieldGroup className="gap-4">
                     <Field data-invalid={!!form.errors.username}>
                         <FieldLabel htmlFor="username">Nama Pengguna</FieldLabel>
                         <Input

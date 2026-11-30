@@ -17,7 +17,7 @@ export default function AppLayout({ children, title = 'Dashboard' }: AppLayoutPr
                 <AppSidebar />
                 <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
                     <AppHeader title={title} />
-                    <main id="main-content" tabIndex={-1} className="flex-1 px-5 py-6 outline-none md:px-6 md:py-8">
+                    <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 outline-none md:px-6 md:py-5">
                         {children}
                     </main>
                 </div>

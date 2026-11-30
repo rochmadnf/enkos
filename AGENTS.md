@@ -252,15 +252,16 @@ Do not run `shadcn apply`, or `shadcn add --overwrite` on an already customized 
 #### 2. Sizes and radius
 | Component | Rule |
 |---|---|
-| Button default | `h-12 px-6 rounded-md type-button-md` (48px, 8px radius) |
-| Button sm (pill) | `h-auto px-5 py-2.5 rounded-full type-button-sm` |
-| Button icon | `size-10 rounded-full` (40px); icon-sm: `size-8 rounded-full` (32px) |
-| Input, Textarea, Select trigger | `h-14 px-3 rounded-md type-body-md` (56px); Textarea has no fixed height |
-| Card, Dialog, Sheet, Popover | `rounded-xl`; card padding `p-6` (24px) |
+| Button default | `h-10 px-4 rounded-md type-button-sm` (40px desktop; 44px minimum and `type-button-md` on mobile/touch) |
+| Button sm (pill) | `h-9 px-3 rounded-full type-button-sm`; 44px minimum on mobile/touch |
+| Button icon | `size-9 rounded-full` (36px); icon-sm: `size-8 rounded-full` (32px); 44px minimum on mobile/touch |
+| Input, Textarea, Select trigger | `h-11 px-3 rounded-md type-body-md` (44px); Textarea has no fixed height |
+| Card, Dialog, Sheet, Popover | `rounded-xl`; form/card/dialog padding `p-4 md:p-5` (16px mobile, 20px desktop); compact popovers retain `p-4` |
 | Badge | `rounded-full px-2.5 py-1 type-badge` |
 | Avatar, orb, circular buttons | `rounded-full` |
 
-Primary CTAs must stay at least 48x48px. Do not shrink them.
+Primary CTAs use 40px height on desktop, including icon-only create actions (40x40px). Below 768px or on `pointer: coarse` devices, interactive targets must be at least 44x44px; checkbox labels supply the target around the small mark. Input text stays `type-body-md` (16px).
+Group spacing is 16px (`gap-4`), table cell padding is 12px (`px-3 py-3`), and both the app header and sidebar header are 64px (`h-16`).
 If a component is not in the table and DESIGN.md does not specify its size, keep the shadcn default and mention it in your summary. Do not invent sizes.
 
 #### 3. Color: tokens only

@@ -7,8 +7,8 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
     const { app } = usePage().props;
     return (
         <div className="flex min-h-svh flex-col bg-background p-1 lg:flex-row">
-            <main className="flex flex-1 items-center justify-center px-6 py-12 sm:px-10 lg:max-w-xl lg:px-16 lg:py-16">
-                <div className="flex w-full max-w-sm flex-col gap-8">
+            <main className="flex flex-1 items-center justify-center px-6 py-8 sm:px-10 lg:max-w-xl lg:px-16 lg:py-12">
+                <div className="flex w-full max-w-sm flex-col gap-6">
                     <div className="flex items-center gap-3">
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
                             <HugeiconsIcon icon={GasPipeIcon} className="size-6" aria-hidden="true" />

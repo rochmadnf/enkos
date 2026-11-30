@@ -329,7 +329,7 @@ function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input
         <Input
             data-slot="sidebar-input"
             data-sidebar="input"
-            className={cn('h-14 w-full bg-background', className)}
+            className={cn('h-11 w-full bg-background', className)}
             {...props}
         />
     );
@@ -484,7 +484,7 @@ const sidebarMenuButtonVariants = cva(
                     'border-sidebar-border bg-background hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
             },
             size: {
-                default: 'h-11 px-3 type-caption',
+                default: 'h-10 max-md:min-h-11 pointer-coarse:min-h-11 px-3 type-caption',
                 sm: 'h-7 type-caption-sm',
                 lg: 'h-12 type-caption',
             },

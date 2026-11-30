@@ -87,7 +87,7 @@ export function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon" role="complementary" aria-label="Sidebar aplikasi">
-            <SidebarHeader className="relative h-16 shrink-0 flex-row items-center gap-0 p-0 md:h-21">
+            <SidebarHeader className="relative h-16 shrink-0 flex-row items-center gap-0 p-0">
                 <AppBrand collapsed={collapsed} />
                 {isMobile ? (
                     <SheetClose

@@ -55,7 +55,7 @@ export function NavUser() {
             <DropdownMenuTrigger
                 aria-label={`Menu pengguna ${auth.user.name}`}
                 className={cn(
-                    'flex min-h-14 w-full items-center gap-2 rounded-md border border-transparent p-2 outline-none hover:bg-accent focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground data-popup-open:bg-accent motion-safe:transition-[padding,gap] motion-safe:duration-200 motion-safe:ease-in-out',
+                    'flex min-h-11 w-full items-center gap-2 rounded-md border border-transparent p-2 outline-none hover:bg-accent focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground data-popup-open:bg-accent motion-safe:transition-[padding,gap] motion-safe:duration-200 motion-safe:ease-in-out',
                     collapsed && 'gap-0 px-1.5',
                 )}
             >

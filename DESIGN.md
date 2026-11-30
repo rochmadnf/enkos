@@ -7,6 +7,8 @@ colors:
   primary: "#ff385c"
   primary-active: "#e00b41"
   primary-disabled: "#ffd1da"
+  warning: "#a16207"
+  info: "#2563eb"
   primary-error-text: "#c13515"
   primary-error-text-hover: "#b32505"
   luxe: "#460479"
@@ -163,10 +165,10 @@ components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
-    typography: "{typography.button-md}"
+    typography: "{typography.button-sm}"
     rounded: "{rounded.sm}"
-    padding: 14px 24px
-    height: 48px
+    padding: 0 16px
+    height: 40px
   button-primary-active:
     backgroundColor: "{colors.primary-active}"
     textColor: "{colors.on-primary}"
@@ -178,10 +180,10 @@ components:
   button-secondary:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    typography: "{typography.button-md}"
+    typography: "{typography.button-sm}"
     rounded: "{rounded.sm}"
-    padding: 13px 23px
-    height: 48px
+    padding: 0 16px
+    height: 40px
   button-tertiary-text:
     backgroundColor: transparent
     textColor: "{colors.ink}"
@@ -196,7 +198,7 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.full}"
-    height: 48px
+    height: 40px
   icon-button-circle:
     backgroundColor: "{colors.surface-strong}"
     textColor: "{colors.ink}"
@@ -206,12 +208,12 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     rounded: "{rounded.full}"
-    height: 40px
+    height: 36px
   top-nav:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     typography: "{typography.nav-link}"
-    height: 80px
+    height: 64px
   product-tab-active:
     backgroundColor: transparent
     textColor: "{colors.ink}"
@@ -226,7 +228,7 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.full}"
-    padding: 14px 24px
+    padding: 0 16px
     height: 64px
   search-field-segment:
     backgroundColor: transparent
@@ -309,8 +311,8 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body-md}"
     rounded: "{rounded.sm}"
-    padding: 14px 12px
-    height: 56px
+    padding: 0 12px
+    height: 44px
   footer-light:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -449,7 +451,7 @@ There are no progressive elevation tiers — the system either has the one shado
 
 ### Buttons
 
-**`button-primary`** — Rausch fill, white text, 8px radius, 14×24px padding, 48px height, weight 500. The most common CTA across the system: "Reserve", "Continue", "Search", account-flow primaries.
+**`button-primary`** — Rausch fill, white text, 8px radius, 16px horizontal padding, 40px desktop height, weight 500. The most common CTA across the system: "Reserve", "Continue", "Search", account-flow primaries.
 
 **`button-primary-active`** — The press state. Background flips to `{colors.primary-active}`. No transform, no shadow change.
 
@@ -465,11 +467,11 @@ There are no progressive elevation tiers — the system either has the one shado
 
 **`search-bar-pill`** — The signature global search bar. White fill, 9999px radius, 64px height, 1px hairline 1px-shadow border. Internally divided by vertical hairline rules into `{component.search-field-segment}` cells (Where / When / Who). Each segment holds an uppercase caption label above a placeholder line in `{typography.caption}`.
 
-**`search-orb`** — The circular Rausch orb terminating the right edge of the search bar. 48×48px, fully rounded, white magnifying-glass icon centered. The hottest single color moment on the homepage.
+**`search-orb`** — The circular Rausch orb terminating the right edge of the search bar. 40×40px on desktop and at least 44×44px on mobile/touch, fully rounded, white magnifying-glass icon centered. The hottest single color moment on the homepage.
 
 ### Top Navigation
 
-**`top-nav`** — White surface, 80px height, 1px bottom hairline. The Airbnb wordmark sits flush left, the three product tabs (Homes / Experiences / Services) sit in the dead center, and account utilities (host link, language globe, account menu) sit flush right.
+**`top-nav`** — White surface, 64px height, 1px bottom hairline. The Airbnb wordmark sits flush left, the three product tabs (Homes / Experiences / Services) sit in the dead center, and account utilities (host link, language globe, account menu) sit flush right.
 
 **`product-tab-active`** — Ink label in `{typography.nav-link}`, 32px hand-illustrated icon, 2px ink underline rule beneath the icon-label pair.
 
@@ -507,7 +509,7 @@ There are no progressive elevation tiers — the system either has the one shado
 
 ### Forms
 
-**`text-input`** — White surface, 1px hairline outline, `{rounded.sm}` 8px radius, 56px height, 14×12px padding. Stacked label above (in `{typography.caption}` muted), placeholder text in `{typography.body-md}` muted. On focus, the border thickens to 2px ink and the border color flips to `{colors.ink}` — no glow, no ring.
+**`text-input`** — White surface, 1px hairline outline, `{rounded.sm}` 8px radius, 44px height, 12px horizontal padding. Stacked label above (in `{typography.caption}` muted), placeholder text in `{typography.body-md}` muted. On focus, the border thickens to 2px ink and the border color flips to `{colors.ink}` — no glow, no ring.
 
 ### Footer
 
@@ -525,8 +527,8 @@ There are no progressive elevation tiers — the system either has the one shado
 | Wide | > 1440px | Content width caps at 1440px on listing/search pages and ~1280px on editorial; gutters absorb the rest. |
 
 ### Touch Targets
-- Primary CTAs at minimum 48×48px (above WCAG AAA).
-- Search orb is 48×48px circular — the most-tapped element on the page.
+- Primary CTAs use 40px desktop height, with 44×44px minimum targets below 768px or on coarse-pointer devices.
+- Search orb is 40×40px on desktop, at least 44×44px on mobile/touch, circular — the most-tapped element on the page.
 - Heart save button is 32×32px circular — borderline for AAA but compensated by a generous 12px padding inside the photo card.
 - Date-picker day cells are 40×40px circular.
 
@@ -543,3 +545,13 @@ There are no progressive elevation tiers — the system either has the one shado
 - **Map view styling:** the search-results map uses Mapbox-tinted tiles with custom Rausch markers; not captured here.
 - **Form input error states:** error text color (`{colors.primary-error-text}`) is documented, but the full input outline + helper-text combination on validation failure was not visible in the captured surfaces.
 - **Sub-brand palettes:** Luxe (`{colors.luxe}`) and Plus (`{colors.plus}`) are documented as tokens, but their full sub-system (typography overrides, surface treatment) lives on separate sub-domains and is not captured here.
+
+## Table action colors
+
+Compact actions use warning (amber) for edit, info (blue) for password reset, and destructive (red) for delete. Use a 10% tinted background and 15% on hover, with an icon and tooltip for each action.
+
+## Application density
+
+The administration UI uses compact controls consistently across login, forms, dialogs, listings, and navigation. Inputs, selects, and comboboxes are 44px high with 16px text. Standard buttons are 40px high with 14px text on desktop. Icon buttons are 36px, small icon buttons 32px, and icon-only create buttons 40px. Below 768px or on coarse-pointer devices, interactive targets are at least 44x44px and button text uses the 16px button style. Checkbox marks stay small inside labels with at least a 44px target.
+
+Forms, cards, and dialogs use 20px desktop padding and 16px mobile padding. Related form groups use 16px gaps, table cells use 12px padding, and the app header and sidebar header are both 64px high. Existing colors, typography tokens, radii, and focus indicators remain in place.

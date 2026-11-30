@@ -7,7 +7,7 @@ function Card({ className, size = 'default', ...props }: React.ComponentProps<'d
             data-slot="card"
             data-size={size}
             className={cn(
-                'group/card flex flex-col gap-6 overflow-hidden rounded-xl border border-border bg-card py-6 type-body-sm text-card-foreground has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
+                'group/card flex flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card py-4 type-body-sm text-card-foreground has-[>img:first-child]:pt-0 md:py-5 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
                 className,
             )}
             {...props}
@@ -20,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
         <div
             data-slot="card-header"
             className={cn(
-                'group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-6',
+                'group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-4 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] md:px-5 [.border-b]:pb-4 md:[.border-b]:pb-5',
                 className,
             )}
             {...props}
@@ -49,14 +49,17 @@ function CardAction({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
-    return <div data-slot="card-content" className={cn('flex flex-col gap-3 px-6', className)} {...props} />;
+    return <div data-slot="card-content" className={cn('flex flex-col gap-3 px-4 md:px-5', className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
     return (
         <div
             data-slot="card-footer"
-            className={cn('flex items-center rounded-b-xl px-6 [.border-t]:pt-6', className)}
+            className={cn(
+                'flex items-center rounded-b-xl px-4 md:px-5 [.border-t]:pt-4 md:[.border-t]:pt-5',
+                className,
+            )}
             {...props}
         />
     );
