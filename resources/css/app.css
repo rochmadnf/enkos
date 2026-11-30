@@ -32,6 +32,8 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -89,6 +91,8 @@
     --muted-foreground: #6a6a6a; /* muted */
     --accent: #f7f7f7;
     --accent-foreground: #222222;
+    --warning: #a16207;
+    --info: #2563eb;
     --destructive: #c13515; /* primary-error-text */
     --border: #dddddd; /* hairline */
     --input: #dddddd;
@@ -237,4 +241,51 @@
     html {
         @apply font-sans;
     }
+}
+
+.ding-layer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    pointer-events: none;
+    overflow: visible;
+}
+@supports not selector(:popover-open) {
+    .ding-layer {
+        display: block;
+        z-index: 100;
+    }
+}
+:root .tst-viewport {
+    --tst-bg: var(--popover);
+    --tst-fg: var(--popover-foreground);
+    --tst-radius: var(--radius-xl);
+    --tst-shadow: var(--shadow-float);
+    font-family: var(--font-sans);
+    @apply type-body-sm;
+}
+:root .tst {
+    border-radius: var(--radius-xl);
+}
+:root .tst-title {
+    @apply type-caption;
+}
+:root .tst-desc {
+    @apply type-body-sm;
+}
+:root .tst-close {
+    @apply size-8 rounded-full border border-transparent;
+}
+:root .tst-close:focus-visible,
+:root .tst-action:focus-visible {
+    outline: none;
+    @apply border-foreground ring-1 ring-foreground;
 }

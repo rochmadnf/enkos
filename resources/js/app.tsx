@@ -1,3 +1,4 @@
+import { DingToaster } from './components/ding-toaster';
 import { createInertiaApp } from '@inertiajs/react';
 import AppLayout from './pages/layouts/app-layout';
 import AuthLayout from './pages/layouts/auth-layout';
@@ -8,6 +9,12 @@ createInertiaApp({
     id: 'app-root',
     title: (title) => (title ? `${title} | ${appName}` : appName),
     strictMode: true,
+    withApp: (app, { page }) => (
+        <>
+            <DingToaster initialToast={page.flash?.toast} />
+            {app}
+        </>
+    ),
     layout: (name) => {
         switch (true) {
             case name.startsWith('auth/'):
