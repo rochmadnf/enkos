@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Access;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -43,6 +44,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'auth' => [
                 'user' => $request->user(),
+                'role' => $request->user()?->getRoleNames()->first(),
+                'can' => collect(Access::PERMISSIONS)->mapWithKeys(fn (string $permission): array => [$permission => $request->user()?->can($permission) ?? false]),
             ],
         ];
     }

@@ -1,19 +1,19 @@
+import { usePage } from '@inertiajs/react';
+import { navigationItems, isNavigationActive } from '@/navigation';
 import { AppNotifications } from '@/components/app-notifications';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { DashboardSquare01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
+import { Menu01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 export function AppHeader({ title }: { title: string }) {
+    const { url } = usePage();
+    const item = navigationItems.find((item) => isNavigationActive(url, item)) ?? navigationItems[0];
     return (
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-background px-4 md:gap-3 md:pr-8 md:pl-6">
             <SidebarTrigger mobile className="md:hidden" aria-label="Buka menu">
                 <HugeiconsIcon icon={Menu01Icon} className="size-5" aria-hidden="true" />
             </SidebarTrigger>
-            <HugeiconsIcon
-                icon={DashboardSquare01Icon}
-                className="hidden size-5 shrink-0 md:block"
-                aria-hidden="true"
-            />
+            <HugeiconsIcon icon={item.icon} className="hidden size-5 shrink-0 md:block" aria-hidden="true" />
             <span className="mr-auto min-w-0 truncate type-title-md">{title}</span>
             <AppNotifications />
         </header>

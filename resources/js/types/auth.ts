@@ -1,4 +1,7 @@
 export type User = {
+    id: number;
+    is_active: boolean;
+    must_change_password: boolean;
     username: string;
     name: string;
     email: string;
@@ -7,4 +10,6 @@ export type User = {
 
 export type Auth = {
     user: User;
+    role: string | null;
+    can: Record<string, boolean>;
 };

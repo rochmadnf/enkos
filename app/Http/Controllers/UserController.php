@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ListingRequest;
+use App\Http\Requests\SaveUserRequest;
+use App\Http\Requests\UpdateUserStatusRequest;
+use App\Models\MasterData\User;
+use App\Support\Access;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\Permission\Models\Role;
+
+class UserController extends Controller
+{
+    public function index(ListingRequest $request): Response
+    {
+        $filters = $request->validated();
+        $actor = $request->user();
+        $query = User::query()->whereKeyNot($actor->getKey())->with('roles')->orderBy('name')->orderBy('id');
+        if ($keyword = $filters['keyword'] ?? null) {
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$keyword}%")->orWhere('username', 'like', "%{$keyword}%")->orWhere('email', 'like', "%{$keyword}%"));
+        }
+        if ($role = $filters['role_id'] ?? null) {
+            $query->whereHas('roles', fn ($q) => $q->where('roles.id', $role));
+        }
+        if ($status = $filters['status'] ?? null) {
+            $query->where('is_active', $status === 'active');
+        }
+
+        $activeSuperAdmins = User::role('Super Admin')->where('is_active', true)->count();
+        $resources = $query->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters)->through(fn (User $user): array => [
+            ...$user->toArray(),
+            'can' => ['change_status' => $actor->can('users.update') && ! $actor->is($user)
+                && ($actor->hasRole('Super Admin') || ! $user->hasRole('Super Admin'))
+                && ! ($user->is_active && $user->hasRole('Super Admin') && $activeSuperAdmins <= 1)],
+        ]);
+
+        return inertia('users/index', ['resources' => $resources, 'filters' => $filters, 'roles' => fn () => $this->roles($request)]);
+    }
+
+    private function roles(Request $request): Collection
+    {
+        return Role::query()->where('guard_name', 'web')->when(! $request->user()->hasRole('Super Admin'), fn ($q) => $q->where('name', '!=', 'Super Admin'))->orderBy('name')->get(['id', 'name']);
+    }
+
+    public function create(Request $request): Response
+    {
+        return inertia('users/form', ['record' => null, 'roles' => fn () => $this->roles($request)]);
+    }
+
+    public function edit(Request $request, User $user): Response
+    {
+        Access::protect($request->user(), $user);
+
+        return inertia('users/form', ['record' => $user->load('roles'), 'roles' => fn () => $this->roles($request)]);
+    }
+
+    public function store(SaveUserRequest $request): RedirectResponse
+    {
+        DB::transaction(function () use ($request): void {
+            Access::lockUsers();
+            $data = $request->validated();
+            $role = Role::findById($data['role_id'], 'web');
+            Access::protect($request->user(), role: $role->name);
+            $user = User::create([...$request->safe()->except(['role_id']), 'password' => Access::DEFAULT_PASSWORD, 'must_change_password' => true]);
+            $user->syncRoles([$role]);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil ditambahkan. Kata sandi awal: '.Access::DEFAULT_PASSWORD]);
+
+        return to_route('users.index');
+    }
+
+    public function update(SaveUserRequest $request, User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $user): void {
+            Access::lockUsers();
+            $user->refresh();
+            $role = Role::findById($request->integer('role_id'), 'web');
+            Access::protect($request->user(), $user, $role->name);
+            if (! $request->boolean('is_active') || $role->name !== 'Super Admin') {
+                Access::protectLast($user);
+            }
+            abort_if($request->user()->is($user) && ! $request->boolean('is_active'), 403);
+            $user->update($request->safe()->except(['role_id']));
+            $user->syncRoles([$role]);
+            if (! $user->is_active) {
+                Access::revokeSessions($user);
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil diperbarui.']);
+
+        return to_route('users.index');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $user): void {
+            Access::lockUsers();
+            $user->refresh();
+            Access::protect($request->user(), $user);
+            Access::protectLast($user);
+            abort_if($request->user()->is($user), 403);
+            Access::revokeSessions($user);
+            $user->delete();
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil dihapus.']);
+
+        return to_route('users.index');
+    }
+
+    public function updateStatus(UpdateUserStatusRequest $request, User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $user): void {
+            Access::lockUsers();
+            $user->refresh();
+            Access::protect($request->user(), $user);
+            $active = $request->boolean('is_active');
+            if (! $active) {
+                Access::protectLast($user);
+                abort_if($request->user()->is($user), 403);
+            }
+            $user->update(['is_active' => $active]);
+            if (! $active) {
+                Access::revokeSessions($user);
+            }
+        });
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('is_active') ? 'Pengguna berhasil diaktifkan.' : 'Pengguna berhasil dinonaktifkan.']);
+
+        return back(fallback: route('users.index'));
+    }
+
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $user): void {
+            Access::lockUsers();
+            $user->refresh();
+            Access::protect($request->user(), $user);
+            $user->forceFill(['password' => Access::DEFAULT_PASSWORD, 'must_change_password' => true])->save();
+            Access::revokeSessions($user);
+        });
+
+        if ($request->user()->is($user)) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Kata sandi diatur ulang. Silakan masuk kembali.']);
+
+            return to_route('login.index');
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kata sandi diatur ulang ke '.Access::DEFAULT_PASSWORD.'. Pengguna wajib menggantinya setelah masuk.']);
+
+        return to_route('users.index');
+    }
+}

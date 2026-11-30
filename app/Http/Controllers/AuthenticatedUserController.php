@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
+use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +22,18 @@ class AuthenticatedUserController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        if ($request->user()->must_change_password) {
+            return to_route('password.change');
+        }
+
+        $landing = Access::landingRoute($request->user());
+        if ($landing === 'access.unavailable') {
+            $request->session()->forget('url.intended');
+
+            return to_route($landing);
+        }
+
+        return redirect()->intended(route($landing, absolute: false));
     }
 
     public function logout(Request $request): RedirectResponse

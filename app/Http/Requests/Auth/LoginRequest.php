@@ -41,7 +41,7 @@ class LoginRequest extends FormRequest
 
         if (
             ! Auth::guard('web')->attempt(
-                $validData->except('remember_me')->toArray(),
+                [...$validData->except('remember_me')->toArray(), 'is_active' => true],
                 $validData->get('remember_me', false),
             )
         ) {
