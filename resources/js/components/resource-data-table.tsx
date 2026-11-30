@@ -1,0 +1,194 @@
+import { validate, focusFirstError } from '@/lib/validation';
+import { ListingSchema } from '@/schemas/listing';
+import type { RowData, TableOptions } from '@tanstack/react-table';
+import { useCallback, useEffect, useRef, useState, useId } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { useDebounceCallback } from 'usehooks-ts';
+import { DataTable, useDataTable, type DataTableFeatures, type PaginationMeta } from '@/components/data-table';
+import { DataTableFooter } from '@/components/data-table/footer';
+import { DataTableSearch } from '@/components/data-table/search';
+import type { ReactNode } from 'react';
+export type ListingFilters = { keyword?: string; role_id?: string; status?: string; per_page?: number; page?: number };
+export type DataTableToolbarContext = {
+    isLoading: boolean;
+    applyFilters: (changes: Partial<ListingFilters>, onSuccess?: () => void) => void;
+};
+export type ListingPage<T> = PaginationMeta & { data: T[] };
+export function ResourceDataTable<T extends RowData>({
+    data,
+    columns,
+    meta,
+    url,
+    getRowId,
+    filters,
+    caption,
+    placeholder,
+    dataProp = 'resources',
+    reloadProps = ['filters'],
+    toolbar,
+    disabled = false,
+}: {
+    data: T[];
+    columns: TableOptions<DataTableFeatures, T>['columns'];
+    meta: PaginationMeta;
+    url: string;
+    getRowId: (row: T) => string;
+    filters: ListingFilters;
+    caption: string;
+    placeholder: string;
+    dataProp?: string;
+    reloadProps?: string[];
+    toolbar?: ReactNode | ((context: DataTableToolbarContext) => ReactNode);
+    disabled?: boolean;
+}) {
+    const searchErrorId = useId();
+    const { url: currentUrl } = usePage();
+    const [keyword, setKeyword] = useState(filters.keyword ?? '');
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [loading, setLoading] = useState(false);
+    const activeRequest = useRef<{ cancel: () => void } | null>(null);
+    const generation = useRef(0);
+    const table = useDataTable({
+        data,
+        columns,
+        getRowId,
+        manualPagination: true,
+        rowCount: meta.total,
+        state: { pagination: { pageIndex: meta.current_page - 1, pageSize: meta.per_page } },
+    });
+    function visit(changes: Record<string, string | number | undefined>, onSuccess?: () => void, focusErrors = false) {
+        activeRequest.current?.cancel();
+        const id = ++generation.current;
+        const result = validate(ListingSchema, { ...filters, keyword, ...changes });
+        setErrors(result.success ? {} : result.errors);
+        if (!result.success) {
+            activeRequest.current = null;
+            setLoading(false);
+            if (focusErrors) focusFirstError(result.errors);
+            return;
+        }
+        const query = result.data;
+        router.get(
+            url,
+            Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined)),
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: [dataProp, ...reloadProps],
+                onStart: () => setLoading(true),
+                onSuccess,
+                onError: (errors) => {
+                    setErrors(errors);
+                    focusFirstError(errors);
+                },
+                onCancelToken: (token) => {
+                    activeRequest.current = token;
+                },
+                onFinish: () => {
+                    if (generation.current === id) {
+                        setLoading(false);
+                        activeRequest.current = null;
+                    }
+                },
+            },
+        );
+    }
+    const visitRef = useRef(visit);
+    useEffect(() => {
+        visitRef.current = visit;
+    });
+    const runSearch = useCallback((value: string) => visitRef.current({ keyword: value.trim(), page: 1 }), []);
+    const debounced = useDebounceCallback(runSearch, 500);
+    useEffect(() => {
+        setKeyword(filters.keyword ?? '');
+    }, [filters.keyword, currentUrl]);
+    useEffect(() => {
+        const off = router.on('navigate', (event) => {
+            if (event.detail.type === 'history') {
+                debounced.cancel();
+                activeRequest.current?.cancel();
+            }
+        });
+        return () => {
+            off();
+            debounced.cancel();
+            activeRequest.current?.cancel();
+        };
+    }, [debounced]);
+    return (
+        <div className="@container/data-table flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-2">
+                <div className="flex items-end gap-2 @min-[40rem]/data-table:gap-4">
+                    <DataTableSearch
+                        value={keyword}
+                        placeholder={placeholder}
+                        error={errors.keyword}
+                        errorId={searchErrorId}
+                        onChange={(value) => {
+                            activeRequest.current?.cancel();
+                            setKeyword(value);
+                            setErrors((errors) => ({ ...errors, keyword: '' }));
+                            debounced(value);
+                        }}
+                        onSubmit={() => {
+                            debounced.cancel();
+                            visit({ keyword: keyword.trim(), page: 1 }, undefined, true);
+                        }}
+                        onClear={() => {
+                            debounced.cancel();
+                            setKeyword('');
+                            visit({ keyword: '', page: 1 });
+                        }}
+                    />
+                    {toolbar && (
+                        <div className="ml-auto flex h-11 shrink-0 items-center justify-end">
+                            {typeof toolbar === 'function'
+                                ? toolbar({
+                                      isLoading: loading,
+                                      applyFilters: (changes, onSuccess) => {
+                                          debounced.cancel();
+                                          visit({ ...changes, keyword: keyword.trim(), page: 1 }, onSuccess, true);
+                                      },
+                                  })
+                                : toolbar}
+                        </div>
+                    )}
+                </div>
+                {Object.entries(errors).map(
+                    ([key, message]) =>
+                        message && (
+                            <p
+                                key={key}
+                                id={key === 'keyword' ? searchErrorId : undefined}
+                                role="alert"
+                                className="type-body-sm text-destructive"
+                            >
+                                {message}
+                            </p>
+                        ),
+                )}
+            </div>
+            <DataTable
+                table={table}
+                caption={caption}
+                isLoading={loading}
+                emptyMessage={
+                    filters.keyword || filters.role_id || filters.status
+                        ? 'Tidak ada data yang sesuai pencarian atau filter.'
+                        : 'Belum ada data.'
+                }
+                footer={
+                    <DataTableFooter
+                        meta={meta}
+                        disabled={disabled || loading}
+                        onChange={(params) => {
+                            debounced.cancel();
+                            visit(params, undefined, true);
+                        }}
+                    />
+                }
+            />
+        </div>
+    );
+}
