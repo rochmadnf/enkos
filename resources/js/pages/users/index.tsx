@@ -1,5 +1,6 @@
+import { AppHead as Head } from '@/components/app-head';
 import { DataTableCreateButton } from '@/components/data-table/create-button';
-import { Head, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { createDataTableColumnHelper } from '@/components/data-table';
 import { ResourceDataTable, type ListingPage, type ListingFilters } from '@/components/resource-data-table';
 import { ConfirmAction } from '@/components/confirm-action';

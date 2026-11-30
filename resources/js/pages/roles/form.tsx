@@ -1,6 +1,7 @@
+import { AppHead as Head } from '@/components/app-head';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { createRoleSchema } from '@/schemas/role';
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { BackButton } from '@/components/back-button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/form-field';

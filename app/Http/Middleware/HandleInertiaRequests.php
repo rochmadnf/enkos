@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ApplicationSetting;
 use App\Support\Access;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -39,7 +40,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'app' => [
-                'name' => config('app.name'),
+                ...ApplicationSetting::current()->branding(),
                 'version' => config('app.version'),
             ],
             'auth' => [

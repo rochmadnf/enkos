@@ -1,6 +1,7 @@
+import { AppHead as Head } from '@/components/app-head';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { ChangePasswordSchema } from '@/schemas/change-password';
-import { Head, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { update } from '@/actions/App/Http/Controllers/PasswordController';
@@ -60,6 +61,7 @@ export default function ChangePassword() {
     );
 }
 ChangePassword.layout = {
+    illustration: 'password' as const,
     title: 'Ganti kata sandi',
     description: 'Ganti kata sandi sebelum menggunakan aplikasi.',
 };

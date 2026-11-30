@@ -1,3 +1,4 @@
+import { AppHead as Head } from '@/components/app-head';
 import { RequiredMark } from '@/components/required-mark';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -6,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import login from '@/routes/login';
 import { LoginSchema } from '@/schemas/login';
-import { Head } from '@inertiajs/react';
 import { SubmitEventHandler } from 'react';
 
 export default function Login() {
@@ -87,6 +87,7 @@ export default function Login() {
 }
 
 Login.layout = {
+    illustration: 'login' as const,
     title: 'Masuk',
     description: 'Masukkan kredensial Anda untuk masuk.',
 };

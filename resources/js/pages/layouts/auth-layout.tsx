@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { GasPipeIcon } from '@hugeicons/core-free-icons';
 import { usePage } from '@inertiajs/react';
 
-export default function AuthLayout({ children, title, description }: AuthLayoutProps) {
+export default function AuthLayout({ children, title, description, illustration }: AuthLayoutProps) {
     const { app } = usePage().props;
     return (
         <div className="flex min-h-svh flex-col bg-background p-1 lg:flex-row">
@@ -24,7 +24,13 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
             </main>
             <div className="relative hidden flex-1 overflow-hidden rounded-xl bg-muted lg:block" aria-hidden="true">
                 <img
-                    src="/placeholder.svg"
+                    src={
+                        (illustration === 'login'
+                            ? app.login_image_url
+                            : illustration === 'password'
+                              ? app.password_image_url
+                              : null) ?? '/placeholder.svg'
+                    }
                     alt=""
                     width={1200}
                     height={1200}

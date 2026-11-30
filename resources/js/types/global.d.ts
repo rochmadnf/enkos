@@ -8,6 +8,8 @@ declare module '@inertiajs/core' {
             app: {
                 name: string;
                 version: string;
+                login_image_url: string | null;
+                password_image_url: string | null;
             };
             auth: Auth;
             [key: string]: unknown;

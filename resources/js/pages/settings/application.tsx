@@ -1,4 +1,5 @@
-import { Head, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { AppHead } from '@/components/app-head';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { SettingsImageField } from '@/components/settings-image-field';
@@ -21,7 +22,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
     const disabled = !canUpdate || form.processing;
     return (
         <div className="flex w-full min-w-0 flex-col gap-4">
-            <Head title="Pengaturan aplikasi" />
+            <AppHead title="Pengaturan aplikasi" />
             <h1 className="type-display-lg">Pengaturan aplikasi</h1>
             <form
                 noValidate

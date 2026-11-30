@@ -1,4 +1,5 @@
-import { Head, usePage } from '@inertiajs/react';
+import { AppHead as Head } from '@/components/app-head';
+import { usePage } from '@inertiajs/react';
 
 export default function Dashboard() {
     const { auth } = usePage().props;

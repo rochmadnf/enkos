@@ -3,11 +3,9 @@ import { createInertiaApp } from '@inertiajs/react';
 import AppLayout from './pages/layouts/app-layout';
 import AuthLayout from './pages/layouts/auth-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
 createInertiaApp({
     id: 'app-root',
-    title: (title) => (title ? `${title} | ${appName}` : appName),
+    title: (title) => title,
     strictMode: true,
     withApp: (app, { page }) => (
         <>

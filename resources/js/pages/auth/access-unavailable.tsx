@@ -1,4 +1,5 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { AppHead as Head } from '@/components/app-head';
+import { Link, router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { unavailable } from '@/routes/access';
 import { logout } from '@/actions/App/Http/Controllers/AuthenticatedUserController';
