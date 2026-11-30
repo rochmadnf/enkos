@@ -31,7 +31,7 @@ export function DataTableSearch({
                 }}
                 className="flex flex-col gap-2"
             >
-                <label htmlFor={id} className="type-caption">
+                <label htmlFor={id} className="sr-only">
                     Pencarian
                 </label>
                 <div className="relative">
