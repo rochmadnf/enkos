@@ -1,3 +1,5 @@
+import { setLayoutProps } from '@inertiajs/react';
+import type { AppLayoutProps } from '@/types/ui';
 import { AppHead as Head } from '@/components/app-head';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { createRoleSchema } from '@/schemas/role';
@@ -6,7 +8,7 @@ import { BackButton } from '@/components/back-button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
-import { index, store, update } from '@/actions/App/Http/Controllers/RoleController';
+import { index, create, edit, store, update } from '@/actions/App/Http/Controllers/RoleController';
 const groups: Record<string, string> = {
     dashboard: 'Dashboard',
     users: 'Pengguna',
@@ -35,6 +37,12 @@ export default function RoleForm({
         ([key]) => key === 'permissions' || key.startsWith('permissions.'),
     )?.[1];
     const title = record ? 'Ubah peran' : 'Tambah peran';
+    setLayoutProps<AppLayoutProps>({
+        breadcrumbs: [
+            { title: 'Peran dan Hak Akses', href: index(), permission: 'roles.view' },
+            { title, href: record ? edit(String(record.id)) : create() },
+        ],
+    });
     return (
         <div className="flex w-full min-w-0 flex-col gap-4">
             <Head title={title} />

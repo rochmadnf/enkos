@@ -4,7 +4,7 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { AppLayoutProps } from '@/types/ui';
 
-export default function AppLayout({ children, title = 'Dashboard' }: AppLayoutProps) {
+export default function AppLayout({ children, title = 'Dashboard', breadcrumbs }: AppLayoutProps) {
     return (
         <TooltipProvider>
             <SidebarProvider className="h-svh bg-background text-foreground">
@@ -16,7 +16,7 @@ export default function AppLayout({ children, title = 'Dashboard' }: AppLayoutPr
                 </a>
                 <AppSidebar />
                 <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-                    <AppHeader title={title} />
+                    <AppHeader title={title} breadcrumbs={breadcrumbs} />
                     <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 outline-none md:px-6 md:py-5">
                         {children}
                     </main>

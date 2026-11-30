@@ -1,3 +1,5 @@
+import { setLayoutProps } from '@inertiajs/react';
+import type { AppLayoutProps } from '@/types/ui';
 import { AppHead as Head } from '@/components/app-head';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { UserSchema } from '@/schemas/user';
@@ -9,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { RoleCombobox } from '@/components/role-combobox';
 import { RequiredMark } from '@/components/required-mark';
-import { index, store, update } from '@/actions/App/Http/Controllers/UserController';
+import { index, create, edit, store, update } from '@/actions/App/Http/Controllers/UserController';
 import type { UserRecord } from './index';
 export default function UserForm({
     record,
@@ -59,6 +61,12 @@ export default function UserForm({
         });
     }
     const title = record ? 'Ubah pengguna' : 'Tambah pengguna';
+    setLayoutProps<AppLayoutProps>({
+        breadcrumbs: [
+            { title: 'Pengguna', href: index(), permission: 'users.view' },
+            { title, href: record ? edit(record.id) : create() },
+        ],
+    });
     return (
         <div className="flex w-full min-w-0 flex-col gap-4">
             <Head title={title} />

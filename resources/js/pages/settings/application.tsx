@@ -1,4 +1,5 @@
-import { usePage } from '@inertiajs/react';
+import { setLayoutProps, usePage } from '@inertiajs/react';
+import type { AppLayoutProps } from '@/types/ui';
 import { AppHead } from '@/components/app-head';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,12 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
         password_image: null,
         remove_login_image: false,
         remove_password_image: false,
+    });
+    setLayoutProps<AppLayoutProps>({
+        breadcrumbs: [
+            { title: 'Pengaturan', href: edit(), permission: 'settings.view' },
+            { title: 'Aplikasi', href: edit() },
+        ],
     });
     const disabled = !canUpdate || form.processing;
     return (

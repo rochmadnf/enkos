@@ -1,11 +1,13 @@
 import { usePage } from '@inertiajs/react';
 import { navigationItems, isNavigationActive } from '@/navigation';
+import type { BreadcrumbItem } from '@/types/ui';
+import { AppBreadcrumbs } from '@/components/app-breadcrumbs';
 import { AppNotifications } from '@/components/app-notifications';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Menu01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-export function AppHeader({ title }: { title: string }) {
+export function AppHeader({ title, breadcrumbs }: { title: string; breadcrumbs?: BreadcrumbItem[] }) {
     const { url } = usePage();
     const item = navigationItems.find((item) => isNavigationActive(url, item)) ?? navigationItems[0];
     return (
@@ -13,8 +15,7 @@ export function AppHeader({ title }: { title: string }) {
             <SidebarTrigger mobile className="md:hidden" aria-label="Buka menu">
                 <HugeiconsIcon icon={Menu01Icon} className="size-5" aria-hidden="true" />
             </SidebarTrigger>
-            <HugeiconsIcon icon={item.icon} className="hidden size-5 shrink-0 md:block" aria-hidden="true" />
-            <span className="mr-auto min-w-0 truncate type-title-md">{title}</span>
+            <AppBreadcrumbs icon={item.icon} items={breadcrumbs ?? [{ title, href: item.href }]} />
             <AppNotifications />
         </header>
     );
