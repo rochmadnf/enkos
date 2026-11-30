@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/required-mark';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -30,7 +31,10 @@ export default function Login() {
             <form action={login.post().url} method="post" onSubmit={handleLogin} noValidate aria-busy={form.processing}>
                 <FieldGroup className="gap-4">
                     <Field data-invalid={!!form.errors.username}>
-                        <FieldLabel htmlFor="username">Nama Pengguna</FieldLabel>
+                        <FieldLabel htmlFor="username">
+                            Nama pengguna
+                            <RequiredMark />
+                        </FieldLabel>
                         <Input
                             type="text"
                             placeholder="nama_pengguna"
@@ -46,7 +50,10 @@ export default function Login() {
                         {form.errors.username && <FieldError id="username-error">{form.errors.username}</FieldError>}
                     </Field>
                     <Field data-invalid={!!form.errors.password}>
-                        <FieldLabel htmlFor="password">Kata Sandi</FieldLabel>
+                        <FieldLabel htmlFor="password">
+                            Kata sandi
+                            <RequiredMark />
+                        </FieldLabel>
                         <Input
                             type="password"
                             placeholder="********"

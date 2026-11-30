@@ -5,38 +5,42 @@ namespace App\Http\Requests\Auth;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use SanderMuller\FluentValidation\FluentRule;
+use SanderMuller\FluentValidation\HasFluentRules;
 
 class LoginRequest extends FormRequest
 {
+    use HasFluentRules;
+
     public function authorize(): bool
     {
         return true;
     }
 
-    public function attributes()
+    public function attributes(): array
     {
         return [
-            'username' => 'Nama Pengguna',
-            'password' => 'Katasandi',
-            'remember_me' => 'Ingat Saya',
+            'username' => 'Nama pengguna',
+            'password' => 'Kata sandi',
+            'remember_me' => 'Ingat saya',
         ];
     }
 
     public function rules(): array
     {
         return [
-            'username' => ['required', 'string', 'min:6'],
-            'password' => ['required', 'string', 'min:8'],
-            'remember_me' => ['nullable', 'boolean'],
+            'username' => FluentRule::string('Nama pengguna')->required()->min(6),
+            'password' => FluentRule::string('Kata sandi')->required()->min(8),
+            'remember_me' => FluentRule::boolean('Ingat saya')->nullable(),
         ];
     }
 
-    public function authenticate()
+    public function authenticate(): void
     {
         $validData = collect($this->validated());
 
         if (
-            !Auth::guard('web')->attempt(
+            ! Auth::guard('web')->attempt(
                 $validData->except('remember_me')->toArray(),
                 $validData->get('remember_me', false),
             )

@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { ChangeEvent } from 'react';
-import * as v from 'valibot';
+import type * as v from 'valibot';
+import { validate, focusFirstError } from '@/lib/validation';
 
 type Method = 'post' | 'put' | 'patch' | 'delete';
 
@@ -17,20 +18,6 @@ type LooseForm = {
     transform: (callback: (data: any) => unknown) => void;
 } & Record<Method, (url: string, options?: SubmitOptions) => void>;
 
-function toErrors(issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]) {
-    const errors: Record<string, string> = {};
-
-    for (const issue of issues) {
-        const path = v.getDotPath(issue);
-
-        if (path && !errors[path]) {
-            errors[path] = issue.message;
-        }
-    }
-
-    return errors;
-}
-
 function toInputValue(value: unknown): string {
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
         return String(value);
@@ -46,16 +33,25 @@ export function useValibotForm<TSchema extends FormSchema>(schema: TSchema, init
     const loose = form as unknown as LooseForm;
 
     const submit = (method: Method, url: string, options?: SubmitOptions) => {
-        const result = v.safeParse(schema, loose.data);
+        if (form.processing) return false;
+        const result = validate(schema, loose.data);
 
         if (!result.success) {
-            loose.setError(toErrors(result.issues));
+            loose.clearErrors();
+            loose.setError(result.errors);
+            focusFirstError(result.errors);
             return false;
         }
 
         loose.clearErrors();
-        loose.transform(() => result.output);
-        loose[method](url, options);
+        loose.transform(() => result.data);
+        loose[method](url, {
+            ...options,
+            onError: (errors) => {
+                focusFirstError(errors);
+                options?.onError?.(errors);
+            },
+        });
 
         return true;
     };
