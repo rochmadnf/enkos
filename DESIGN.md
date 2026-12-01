@@ -556,6 +556,10 @@ Table actions use soft appearance. Confirmation submit actions use solid appeara
 
 Compact actions use the Button semantic soft variants: warning (vivid yellow) for edit, info (blue) for password reset, and destructive (red) for delete, with an icon and tooltip for each action.
 
+## Button tooltips
+
+Only icon-only buttons show tooltips. Responsive create buttons disable their tooltip whenever the visible label appears, using ResizeObserver on the inline-block label to follow the same container breakpoint. Keep accessible names and keyboard focus; breadcrumb links with text have no tooltip. Sidebar tooltips remain limited to collapsed navigation.
+
 ## Application density
 
 The administration UI uses compact controls consistently across login, forms, dialogs, listings, and navigation. Inputs, selects, and comboboxes are 44px high with 16px text. Standard buttons are 40px high with 14px text on desktop. Icon buttons are 36px, small icon buttons 32px, and icon-only create buttons 40px. Below 768px or on coarse-pointer devices, interactive targets are at least 44x44px and button text uses the 16px button style. Checkbox marks stay small inside labels with at least a 44px target.

@@ -3,7 +3,6 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { SlashIcon } from '@hugeicons/core-free-icons';
 import type { ComponentProps } from 'react';
 import type { BreadcrumbItem } from '@/types/ui';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 export function AppBreadcrumbs({
     items,
@@ -47,12 +46,9 @@ export function AppBreadcrumbs({
                                     {label}
                                 </span>
                             ) : permitted ? (
-                                <Tooltip>
-                                    <TooltipTrigger render={<Link href={item.href} />} className={className}>
-                                        {label}
-                                    </TooltipTrigger>
-                                    <TooltipContent>{item.title}</TooltipContent>
-                                </Tooltip>
+                                <Link href={item.href} className={className}>
+                                    {label}
+                                </Link>
                             ) : (
                                 <span className={className}>{label}</span>
                             )}
