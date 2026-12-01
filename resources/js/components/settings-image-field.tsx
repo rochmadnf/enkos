@@ -39,57 +39,65 @@ export function SettingsImageField({
         return () => URL.revokeObjectURL(url);
     }, [file]);
     return (
-        <fieldset className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-4">
-            <legend className="px-2 type-caption">{label}</legend>
-            <div className="aspect-[4/3] overflow-hidden rounded-md border border-border bg-muted">
-                <img
-                    src={preview ?? (removed ? null : currentUrl) ?? '/placeholder.svg'}
-                    alt={`Pratinjau ${label.toLocaleLowerCase('id')}`}
-                    className="h-full w-full object-cover"
-                />
-            </div>
-            <input
-                ref={input}
-                id={`${id}-file`}
-                name={id}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={disabled}
-                tabIndex={-1}
-                className="sr-only"
-                onChange={(event) => onChange(event.target.files?.[0] ?? null)}
-            />
-            <div className="flex flex-wrap gap-2">
-                <Button
-                    id={id}
-                    type="button"
-                    variant="outline"
-                    disabled={disabled}
-                    aria-label={`Pilih ${label.toLocaleLowerCase('id')}`}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? `${id}-error` : `${id}-help`}
-                    onClick={() => input.current?.click()}
-                >
-                    Pilih gambar
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={disabled || (!file && (!currentUrl || removed))}
-                    aria-label={`Hapus ${label.toLocaleLowerCase('id')}`}
-                    onClick={onRemove}
-                >
-                    Hapus gambar
-                </Button>
-            </div>
-            <p id={`${id}-help`} className="type-body-sm text-muted-foreground">
-                {file ? `${file.name}. ` : ''}JPEG, PNG, atau WebP. Maksimal 2 MB.
-            </p>
-            {error && (
-                <p id={`${id}-error`} role="alert" className="type-body-sm text-destructive">
-                    {error}
+        <fieldset className="grid min-w-0 gap-4 md:grid-cols-2">
+            <legend className="sr-only">{label}</legend>
+            <div className="flex min-w-0 flex-col gap-2">
+                <label htmlFor={id} className="type-caption">
+                    {label}
+                </label>
+                <p id={`${id}-help`} className="type-body-sm text-muted-foreground">
+                    JPEG, PNG, atau WebP. Maksimal 2 MB.
                 </p>
-            )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-3">
+                <div className="aspect-[4/3] overflow-hidden rounded-md border border-border bg-muted">
+                    <img
+                        src={preview ?? (removed ? null : currentUrl) ?? '/placeholder.svg'}
+                        alt={`Pratinjau ${label.toLocaleLowerCase('id')}`}
+                        className="h-full w-full object-cover"
+                    />
+                </div>
+                <input
+                    ref={input}
+                    id={`${id}-file`}
+                    name={id}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={disabled}
+                    tabIndex={-1}
+                    className="sr-only"
+                    onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+                />
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        id={id}
+                        type="button"
+                        variant="outline"
+                        disabled={disabled}
+                        aria-label={`Pilih ${label.toLocaleLowerCase('id')}`}
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={error ? `${id}-error` : `${id}-help`}
+                        onClick={() => input.current?.click()}
+                    >
+                        Pilih gambar
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={disabled || (!file && (!currentUrl || removed))}
+                        aria-label={`Hapus ${label.toLocaleLowerCase('id')}`}
+                        onClick={onRemove}
+                    >
+                        Hapus gambar
+                    </Button>
+                </div>
+                {file && <p className="type-body-sm break-words text-muted-foreground">{file.name}</p>}
+                {error && (
+                    <p id={`${id}-error`} role="alert" className="type-body-sm text-destructive">
+                        {error}
+                    </p>
+                )}
+            </div>
         </fieldset>
     );
 }

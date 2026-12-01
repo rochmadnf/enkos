@@ -26,7 +26,11 @@ function toInputValue(value: unknown): string {
     return '';
 }
 
-export function useValibotForm<TSchema extends FormSchema>(schema: TSchema, initialValues: v.InferInput<TSchema>) {
+export function useValibotForm<TSchema extends FormSchema>(
+    schema: TSchema,
+    initialValues: v.InferInput<TSchema>,
+    { onValidationError }: { onValidationError?: (errors: Record<string, string>) => void } = {},
+) {
     type Data = v.InferInput<TSchema>;
 
     const form = useForm<Data>(initialValues);
@@ -39,7 +43,7 @@ export function useValibotForm<TSchema extends FormSchema>(schema: TSchema, init
         if (!result.success) {
             loose.clearErrors();
             loose.setError(result.errors);
-            focusFirstError(result.errors);
+            (onValidationError ?? focusFirstError)(result.errors);
             return false;
         }
 
@@ -48,7 +52,7 @@ export function useValibotForm<TSchema extends FormSchema>(schema: TSchema, init
         loose[method](url, {
             ...options,
             onError: (errors) => {
-                focusFirstError(errors);
+                (onValidationError ?? focusFirstError)(errors);
                 options?.onError?.(errors);
             },
         });
