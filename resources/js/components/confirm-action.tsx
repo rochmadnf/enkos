@@ -1,8 +1,18 @@
-import { Dialog } from '@base-ui/react/dialog';
-import { useState, type ComponentProps, type ReactElement } from 'react';
+import { useRef, useState, type ComponentProps, type ReactElement } from 'react';
 import { TableActionButton, type ActionTone } from '@/components/table-action-button';
 import { router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import {
+    AlertDialog,
+    AlertDialogTrigger,
+    AlertDialogContent,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogCancel,
+    AlertDialogAction,
+} from '@/components/ui/alert-dialog';
 export function ConfirmAction({
     label,
     title,
@@ -31,6 +41,8 @@ export function ConfirmAction({
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const pending = useRef(false);
+    const cancel = useRef<HTMLButtonElement>(null);
     const actionVariant =
         variant ??
         (tone === 'delete' || method === 'delete'
@@ -41,16 +53,16 @@ export function ConfirmAction({
                 ? 'warning'
                 : 'default');
     return (
-        <Dialog.Root
+        <AlertDialog
             open={open}
             onOpenChange={(next) => {
-                if (!busy) {
+                if (!pending.current) {
                     setOpen(next);
                     setError('');
                 }
             }}
         >
-            <Dialog.Trigger
+            <AlertDialogTrigger
                 render={
                     trigger ??
                     (icon ? (
@@ -60,43 +72,51 @@ export function ConfirmAction({
                     ))
                 }
             />
-            <Dialog.Portal>
-                <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
-                <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl border border-border bg-popover p-4 text-foreground outline-none md:p-5">
-                    <Dialog.Title className="type-display-sm">{title}</Dialog.Title>
-                    <Dialog.Description className="type-body-md text-muted-foreground">
-                        {description}
-                    </Dialog.Description>
-                    {error && (
-                        <p role="alert" className="type-body-sm text-destructive">
-                            {error}
-                        </p>
-                    )}
-                    <div className="flex flex-wrap justify-end gap-3">
-                        <Dialog.Close render={<Button variant="outline" disabled={busy} />}>Batal</Dialog.Close>
-                        <Button
-                            variant={actionVariant}
-                            appearance="solid"
-                            disabled={busy}
-                            onClick={() => {
-                                setBusy(true);
-                                router.visit(url, {
-                                    method,
-                                    data,
-                                    preserveScroll: true,
-                                    onSuccess: () => setOpen(false),
-                                    onError: (errors) => setError(Object.values(errors).join(' ')),
-                                    onNetworkError: () =>
-                                        setError('Koneksi gagal. Periksa jaringan Anda lalu coba kembali.'),
-                                    onFinish: () => setBusy(false),
-                                });
-                            }}
-                        >
-                            {busy ? 'Memproses…' : label}
-                        </Button>
-                    </div>
-                </Dialog.Popup>
-            </Dialog.Portal>
-        </Dialog.Root>
+            <AlertDialogContent initialFocus={cancel} aria-busy={busy}>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
+                </AlertDialogHeader>
+                {error && (
+                    <p role="alert" className="type-body-sm text-destructive">
+                        {error}
+                    </p>
+                )}
+                <AlertDialogFooter>
+                    <AlertDialogCancel ref={cancel} disabled={busy}>
+                        Batal
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        variant={actionVariant}
+                        appearance="solid"
+                        disabled={busy}
+                        onClick={() => {
+                            if (pending.current) return;
+                            pending.current = true;
+                            setError('');
+                            setBusy(true);
+                            router.visit(url, {
+                                method,
+                                data,
+                                preserveState: true,
+                                preserveScroll: true,
+                                onSuccess: () => setOpen(false),
+                                onError: (errors) => setError(Object.values(errors).join(' ')),
+                                onNetworkError: () => {
+                                    setError('Koneksi gagal. Periksa jaringan Anda lalu coba kembali.');
+                                    return false;
+                                },
+                                onFinish: () => {
+                                    pending.current = false;
+                                    setBusy(false);
+                                },
+                            });
+                        }}
+                    >
+                        {busy ? 'Memproses…' : label}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }

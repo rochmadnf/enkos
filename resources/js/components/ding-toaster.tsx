@@ -38,7 +38,7 @@ export function DingToaster({ initialToast }: { initialToast?: FlashData['toast'
         const offFlash = router.on('flash', (event) => show(event.detail.flash.toast));
         const offError = router.on('error', (event) => {
             // Modal failures remain beside the action because outside live regions are inert.
-            if (document.querySelector('[role="dialog"]')) return;
+            if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
             const messages = Object.entries(event.detail.errors);
             const actionError = messages.find(([key]) => key === 'role' || key === 'role_id');
             const hasField = actionError && document.getElementById(actionError[0]);
@@ -46,7 +46,7 @@ export function DingToaster({ initialToast }: { initialToast?: FlashData['toast'
             toast.error(message, { duration: 0 });
         });
         const offNetwork = router.on('networkError', () => {
-            if (document.querySelector('[role="dialog"]')) return;
+            if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
             toast.error('Koneksi gagal. Periksa jaringan Anda lalu coba kembali.', { duration: 0 });
         });
         return () => {
