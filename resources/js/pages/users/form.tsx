@@ -8,6 +8,7 @@ import { BackButton } from '@/components/back-button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useEffect, useRef, useState } from 'react';
 import { RoleCombobox } from '@/components/role-combobox';
 import { RequiredMark } from '@/components/required-mark';
@@ -100,11 +101,11 @@ export default function UserForm({
                         {...bind(key)}
                     />
                 ))}
-                <div className="flex flex-col gap-2">
-                    <label htmlFor="role_id" className="type-caption">
+                <Field data-invalid={!!form.errors.role_id} className="gap-2">
+                    <FieldLabel htmlFor="role_id" className="gap-0">
                         Peran
                         <RequiredMark />
-                    </label>
+                    </FieldLabel>
                     <RoleCombobox
                         id="role_id"
                         roles={roles}
@@ -119,31 +120,27 @@ export default function UserForm({
                         invalid={Boolean(form.errors.role_id)}
                         describedBy={form.errors.role_id ? 'role_id-error' : undefined}
                     />
-                    {form.errors.role_id && (
-                        <p id="role_id-error" role="alert" className="type-body-sm text-destructive">
-                            {form.errors.role_id}
-                        </p>
-                    )}
-                </div>
-                <label className="flex min-h-11 items-center gap-3 type-body-md">
-                    <Checkbox
-                        id="is_active"
-                        name="is_active"
-                        aria-invalid={Boolean(form.errors.is_active)}
-                        aria-describedby={form.errors.is_active ? 'is_active-error' : undefined}
-                        checked={form.data.is_active}
-                        onCheckedChange={(checked) => {
-                            form.setData('is_active', checked);
-                            form.clearErrors('is_active');
-                        }}
-                    />
-                    Akun aktif
-                </label>
-                {form.errors.is_active && (
-                    <p id="is_active-error" role="alert" className="type-body-sm text-destructive">
-                        {form.errors.is_active}
-                    </p>
-                )}
+                    {form.errors.role_id && <FieldError id="role_id-error">{form.errors.role_id}</FieldError>}
+                </Field>
+                <Field data-invalid={!!form.errors.is_active} className="gap-2">
+                    <Field orientation="horizontal" className="gap-3">
+                        <FieldLabel htmlFor="is_active" className="min-h-11 cursor-pointer gap-3 type-body-md">
+                            <Checkbox
+                                id="is_active"
+                                name="is_active"
+                                aria-invalid={Boolean(form.errors.is_active)}
+                                aria-describedby={form.errors.is_active ? 'is_active-error' : undefined}
+                                checked={form.data.is_active}
+                                onCheckedChange={(checked) => {
+                                    form.setData('is_active', checked);
+                                    form.clearErrors('is_active');
+                                }}
+                            />
+                            Akun aktif
+                        </FieldLabel>
+                    </Field>
+                    {form.errors.is_active && <FieldError id="is_active-error">{form.errors.is_active}</FieldError>}
+                </Field>
                 {!record && (
                     <p className="rounded-md bg-muted p-4 type-body-sm">
                         Kata sandi awal: <strong>{initialPassword}</strong>. Pengguna wajib menggantinya setelah masuk

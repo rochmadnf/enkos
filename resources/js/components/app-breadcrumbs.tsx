@@ -1,8 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { SlashIcon } from '@hugeicons/core-free-icons';
-import type { ComponentProps } from 'react';
+import { Fragment, type ComponentProps } from 'react';
 import type { BreadcrumbItem } from '@/types/ui';
+import {
+    Breadcrumb,
+    BreadcrumbList,
+    BreadcrumbItem as BreadcrumbListItem,
+    BreadcrumbLink,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 
 export function AppBreadcrumbs({
     items,
@@ -13,8 +21,8 @@ export function AppBreadcrumbs({
 }) {
     const { auth } = usePage().props;
     return (
-        <nav aria-label="Jejak navigasi" className="mr-auto min-w-0 flex-1">
-            <ol className="flex min-w-0 items-center gap-1 md:gap-2">
+        <Breadcrumb className="mr-auto min-w-0 flex-1">
+            <BreadcrumbList className="min-w-0 flex-nowrap gap-1 sm:gap-1 md:gap-2">
                 {items.map((item, index) => {
                     const current = index === items.length - 1;
                     const permitted = !item.permission || auth.can[item.permission];
@@ -28,34 +36,35 @@ export function AppBreadcrumbs({
                     );
                     const className = `flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-transparent outline-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground ${current ? 'type-caption text-foreground' : 'type-body-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:underline'}`;
                     return (
-                        <li
-                            key={`${index}-${item.title}`}
-                            className={
-                                current ? 'flex shrink-0 items-center gap-1 md:gap-2' : 'flex min-w-0 items-center'
-                            }
-                        >
+                        <Fragment key={`${index}-${item.title}`}>
                             {index > 0 && (
-                                <HugeiconsIcon
-                                    icon={SlashIcon}
-                                    className="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
+                                <BreadcrumbSeparator>
+                                    <HugeiconsIcon
+                                        icon={SlashIcon}
+                                        className="size-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </BreadcrumbSeparator>
                             )}
-                            {current ? (
-                                <span className={className} aria-current="page">
-                                    {label}
-                                </span>
-                            ) : permitted ? (
-                                <Link href={item.href} className={className}>
-                                    {label}
-                                </Link>
-                            ) : (
-                                <span className={className}>{label}</span>
-                            )}
-                        </li>
+                            <BreadcrumbListItem
+                                className={
+                                    current ? 'flex shrink-0 items-center gap-1 md:gap-2' : 'flex min-w-0 items-center'
+                                }
+                            >
+                                {current ? (
+                                    <BreadcrumbPage className={className}>{label}</BreadcrumbPage>
+                                ) : permitted ? (
+                                    <BreadcrumbLink render={<Link href={item.href} />} className={className}>
+                                        {label}
+                                    </BreadcrumbLink>
+                                ) : (
+                                    <span className={className}>{label}</span>
+                                )}
+                            </BreadcrumbListItem>
+                        </Fragment>
                     );
                 })}
-            </ol>
-        </nav>
+            </BreadcrumbList>
+        </Breadcrumb>
     );
 }

@@ -5,6 +5,7 @@ import { createDataTableColumnHelper } from '@/components/data-table';
 import { ResourceDataTable, type ListingPage, type ListingFilters } from '@/components/resource-data-table';
 import { ConfirmAction } from '@/components/confirm-action';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { TableActionButton } from '@/components/table-action-button';
 import { UserFilterDialog } from '@/components/user-filter-dialog';
 import { PencilEdit01Icon, ResetPasswordIcon, Delete02Icon } from '@hugeicons/core-free-icons';
@@ -77,7 +78,9 @@ export default function UsersIndex({
                         }
                     />
                 ) : (
-                    <span className="rounded-full bg-muted px-2.5 py-1 type-badge whitespace-nowrap">{status}</span>
+                    <Badge variant="secondary" className="bg-muted">
+                        {status}
+                    </Badge>
                 );
             },
         }),

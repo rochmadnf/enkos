@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { RequiredMark } from '@/components/required-mark';
 import { Input } from '@/components/ui/input';
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 export function FormField({
     label,
     error,
@@ -14,19 +15,19 @@ export function FormField({
     layout?: 'stacked' | 'horizontal';
 }) {
     return (
-        <div className={layout === 'horizontal' ? 'grid min-w-0 gap-4 md:grid-cols-2' : 'flex flex-col gap-2'}>
-            <div className="flex min-w-0 flex-col gap-2">
-                <label htmlFor={props.id} className="type-caption">
+        <Field
+            data-invalid={!!error}
+            data-disabled={props.disabled}
+            className={layout === 'horizontal' ? 'grid min-w-0 gap-4 md:grid-cols-2' : 'gap-2'}
+        >
+            <FieldContent className="min-w-0 gap-2">
+                <FieldLabel htmlFor={props.id} className="gap-0">
                     {label}
                     {props.required && <RequiredMark />}
-                </label>
-                {description && (
-                    <p id={`${props.id}-help`} className="type-body-sm text-muted-foreground">
-                        {description}
-                    </p>
-                )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">
+                </FieldLabel>
+                {description && <FieldDescription id={`${props.id}-help`}>{description}</FieldDescription>}
+            </FieldContent>
+            <FieldContent className="min-w-0 gap-2">
                 <Input
                     {...props}
                     aria-invalid={!!error}
@@ -35,12 +36,8 @@ export function FormField({
                         undefined
                     }
                 />
-                {error && (
-                    <p id={`${props.id}-error`} role="alert" className="type-body-sm text-destructive">
-                        {error}
-                    </p>
-                )}
-            </div>
-        </div>
+                {error && <FieldError id={`${props.id}-error`}>{error}</FieldError>}
+            </FieldContent>
+        </Field>
     );
 }

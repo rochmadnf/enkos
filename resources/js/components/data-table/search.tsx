@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Search01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { FieldLabel } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 export function DataTableSearch({
     value,
     onChange,
@@ -31,16 +31,14 @@ export function DataTableSearch({
                 }}
                 className="flex flex-col gap-2"
             >
-                <label htmlFor={id} className="sr-only">
+                <FieldLabel htmlFor={id} className="sr-only">
                     Pencarian
-                </label>
-                <div className="relative">
-                    <HugeiconsIcon
-                        icon={Search01Icon}
-                        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
+                </FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <HugeiconsIcon icon={Search01Icon} className="size-5" aria-hidden="true" />
+                    </InputGroupAddon>
+                    <InputGroupInput
                         aria-invalid={Boolean(error)}
                         aria-describedby={error ? errorId : undefined}
                         id={id}
@@ -52,22 +50,23 @@ export function DataTableSearch({
                             if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
                         }}
                         placeholder={placeholder}
-                        className="pr-14 pl-12 [&::-webkit-search-cancel-button]:appearance-none"
+                        className="[&::-webkit-search-cancel-button]:appearance-none"
                         autoComplete="off"
                     />
                     {value && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="absolute top-1/2 right-0 -translate-y-1/2 md:right-1 pointer-coarse:right-0"
-                            aria-label="Hapus pencarian"
-                            onClick={onClear}
-                        >
-                            <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
-                        </Button>
+                        <InputGroupAddon align="inline-end">
+                            <InputGroupButton
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Hapus pencarian"
+                                onClick={onClear}
+                            >
+                                <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+                            </InputGroupButton>
+                        </InputGroupAddon>
                     )}
-                </div>
+                </InputGroup>
             </form>
         </search>
     );

@@ -7,6 +7,7 @@ import { useDebounceCallback } from 'usehooks-ts';
 import { DataTable, useDataTable, type DataTableFeatures, type PaginationMeta } from '@/components/data-table';
 import { DataTableFooter } from '@/components/data-table/footer';
 import { DataTableSearch } from '@/components/data-table/search';
+import { FieldError } from '@/components/ui/field';
 import type { ReactNode } from 'react';
 export type ListingFilters = { keyword?: string; role_id?: string; status?: string; per_page?: number; page?: number };
 export type DataTableToolbarContext = {
@@ -158,14 +159,9 @@ export function ResourceDataTable<T extends RowData>({
                 {Object.entries(errors).map(
                     ([key, message]) =>
                         message && (
-                            <p
-                                key={key}
-                                id={key === 'keyword' ? searchErrorId : undefined}
-                                role="alert"
-                                className="type-body-sm text-destructive"
-                            >
+                            <FieldError key={key} id={key === 'keyword' ? searchErrorId : undefined}>
                                 {message}
-                            </p>
+                            </FieldError>
                         ),
                 )}
             </div>
