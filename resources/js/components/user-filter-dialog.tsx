@@ -131,21 +131,28 @@ export function UserFilterDialog({
                             )}
                         </div>
                         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                className="col-span-2"
-                                disabled={isLoading}
-                                onClick={() => {
-                                    setDraft({ role_id: '', status: '' });
-                                    setErrors({});
-                                }}
+                            <Dialog.Close
+                                render={<Button variant="outline" disabled={isLoading} />}
+                                className={active ? 'col-span-2 sm:col-auto' : undefined}
                             >
-                                Bersihkan filter
-                            </Button>
-                            <Dialog.Close render={<Button variant="outline" disabled={isLoading} />}>
                                 Batal
                             </Dialog.Close>
+                            {active && (
+                                <Button
+                                    type="button"
+                                    variant="warning"
+                                    disabled={isLoading}
+                                    appearance="solid"
+                                    onClick={() => {
+                                        const cleared = { role_id: '', status: '' };
+                                        setDraft(cleared);
+                                        setErrors({});
+                                        applyFilters(cleared, () => setOpen(false));
+                                    }}
+                                >
+                                    Bersihkan filter
+                                </Button>
+                            )}
                             <Button type="submit" disabled={isLoading}>
                                 {isLoading ? 'Menerapkan…' : 'Terapkan'}
                             </Button>
