@@ -219,7 +219,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - The app has **no dark mode**. Never write `dark:` classes, create a `.dark` block, or add a theme toggle. If leftover theme code already exists (an appearance hook or settings tab, or an inline script that sets the `dark` class in `resources/views/app.blade.php`), tell the user and remove it only with their approval.
 
 #### Tokens available
-- Colors (shadcn): `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `border`, `input`, `ring`, `sidebar-*`, `chart-1..5` (each with `-foreground` where applicable).
+- Colors (shadcn): `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `sidebar-*`, `chart-1..5` (each with `-foreground` where applicable).
 - Colors (Airbnb extras): `primary-active`, `primary-disabled`, `luxe`, `plus`, `body`, `muted-soft`, `hairline-soft`, `border-strong`, `legal-link`.
 - Typography: one utility per DESIGN.md style: `type-rating`, `type-display-xl|lg|md|sm`, `type-title-md|sm`, `type-body-md|sm`, `type-caption`, `type-caption-sm`, `type-badge`, `type-micro-label`, `type-uppercase-tag`, `type-button-md|sm`, `type-link`, `type-nav-link`.
 - Shadow: `shadow-float` (the only shadow tier).
@@ -271,7 +271,10 @@ If a component is not in the table and DESIGN.md does not specify its size, keep
 - Use `bg-primary`, `text-primary-foreground`, `text-foreground`, `text-muted-foreground`, `bg-muted`, `border-border`, `bg-destructive`, `bg-luxe`, `bg-plus`, `bg-primary-active`, `bg-primary-disabled`.
 - Button variants:
   - default: `bg-primary text-primary-foreground hover:bg-primary-active active:bg-primary-active disabled:bg-primary-disabled disabled:opacity-100`
-  - outline (secondary): `bg-background text-foreground border border-foreground`
+  - outline: `bg-background text-foreground border border-foreground`, accent background on hover/active, no underline.
+  - secondary: `bg-secondary text-secondary-foreground`, transparent border, accent background on hover/active, no underline.
+  - semantic variants: `success`, `warning`, `info`, `destructive`; use `appearance="soft"` (default) or `appearance="solid"`. Soft uses a 10% tinted background, 15% on hover/active, and semantic text mixed with 20% foreground for contrast. Solid uses the semantic background, background-token white text, and mixes 15% foreground into the background on hover/active. Warning overrides these defaults: vivid yellow base, foreground-token dark text, solid appearance by default, 15% soft fill (25% on hover/active) when explicitly selected; solid uses full warning fill with 10% foreground mixed into hover/active. Keep text contrast at least 4.5:1.
+  - Use semantic Button variants instead of repeating color classes in action wrappers. Table edit uses warning, password reset info, delete destructive; activation confirmations use success, deactivation warning. Confirmation submit actions use solid appearance.
   - ghost / link: `text-foreground`, underline on hover, no background
 - DESIGN.md does not document hover colors, so hover may reuse the active color.
 

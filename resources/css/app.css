@@ -33,6 +33,7 @@
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-warning: var(--warning);
+    --color-success: var(--success);
     --color-info: var(--info);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
@@ -91,7 +92,8 @@
     --muted-foreground: #6a6a6a; /* muted */
     --accent: #f7f7f7;
     --accent-foreground: #222222;
-    --warning: #a16207;
+    --warning: #facc15;
+    --success: #15803d;
     --info: #2563eb;
     --destructive: #c13515; /* primary-error-text */
     --border: #dddddd; /* hairline */

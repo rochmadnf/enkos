@@ -14,12 +14,14 @@ export function ConfirmAction({
     subject,
     trigger,
     data,
+    variant,
 }: {
     icon?: ComponentProps<typeof TableActionButton>['icon'];
     tone?: ActionTone;
     subject?: string;
     trigger?: ReactElement;
     data?: Record<string, boolean>;
+    variant?: ComponentProps<typeof Button>['variant'];
     label: string;
     title: string;
     description: string;
@@ -29,6 +31,15 @@ export function ConfirmAction({
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const actionVariant =
+        variant ??
+        (tone === 'delete' || method === 'delete'
+            ? 'destructive'
+            : tone === 'reset'
+              ? 'info'
+              : tone === 'edit'
+                ? 'warning'
+                : 'default');
     return (
         <Dialog.Root
             open={open}
@@ -45,7 +56,7 @@ export function ConfirmAction({
                     (icon ? (
                         <TableActionButton icon={icon} label={label} subject={subject} tone={tone} />
                     ) : (
-                        <Button>{label}</Button>
+                        <Button variant={actionVariant}>{label}</Button>
                     ))
                 }
             />
@@ -64,6 +75,8 @@ export function ConfirmAction({
                     <div className="flex flex-wrap justify-end gap-3">
                         <Dialog.Close render={<Button variant="outline" disabled={busy} />}>Batal</Dialog.Close>
                         <Button
+                            variant={actionVariant}
+                            appearance="solid"
                             disabled={busy}
                             onClick={() => {
                                 setBusy(true);

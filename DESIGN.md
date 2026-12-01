@@ -7,7 +7,7 @@ colors:
   primary: "#ff385c"
   primary-active: "#e00b41"
   primary-disabled: "#ffd1da"
-  warning: "#a16207"
+  warning: "#facc15"
   info: "#2563eb"
   primary-error-text: "#c13515"
   primary-error-text-hover: "#b32505"
@@ -178,7 +178,7 @@ components:
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
   button-secondary:
-    backgroundColor: "{colors.canvas}"
+    backgroundColor: "{colors.surface-strong}"
     textColor: "{colors.ink}"
     typography: "{typography.button-sm}"
     rounded: "{rounded.sm}"
@@ -457,7 +457,13 @@ There are no progressive elevation tiers — the system either has the one shado
 
 **`button-primary-disabled`** — Pale Rausch tint at #ffd1da with white text. Cursor not-allowed.
 
-**`button-secondary`** — White fill with ink text and a 1px ink outline. 8px radius. Used for "Save", "Cancel", and inverse CTAs over Rausch surfaces.
+**`button-outline`** — White fill with ink text and a 1px ink outline. Accent background on hover and active, without underline. 8px radius. Used for "Cancel" and secondary actions that need a visible boundary.
+
+**`button-secondary`** — Surface Strong fill (`secondary`) with `secondary-foreground` text and a transparent border. Accent background on hover and active, without underline. Same dimensions as outline, with a distinct filled surface.
+
+**Semantic buttons** — `success` (green, `#15803d`), `warning` (vivid yellow), `info` (blue), and `destructive` (red) support `appearance="soft"` (default) and `appearance="solid"`. Soft uses 10% semantic fill, semantic text mixed with 20% foreground for contrast, and 15% fill on hover/active. Solid uses semantic fill with background-token white text; hover/active mixes 15% foreground into the background to darken it. Warning uses a vivid yellow base (`#facc15`) with foreground-token dark text in both appearances: 15% fill for soft (25% on hover/active), full fill for solid (mixed with 10% foreground on hover/active). Warning defaults to solid; table icon actions explicitly select soft. This overrides the general semantic fill and text rules. Maintain text contrast of at least 4.5:1. Semantic colors are defined in `resources/css/app.css`; use Button variants rather than duplicating their classes.
+
+Table actions use soft appearance. Confirmation submit actions use solid appearance: destructive for deletion, info for password reset, warning for deactivation, and success for activation. Filter clearing uses warning solid. Primary save/create actions retain the brand color.
 
 **`button-tertiary-text`** — Plain ink text, no surface, no border. Underlined on hover. Used for "Show more" type links and modal close labels.
 
@@ -548,7 +554,7 @@ There are no progressive elevation tiers — the system either has the one shado
 
 ## Table action colors
 
-Compact actions use warning (amber) for edit, info (blue) for password reset, and destructive (red) for delete. Use a 10% tinted background and 15% on hover, with an icon and tooltip for each action.
+Compact actions use the Button semantic soft variants: warning (vivid yellow) for edit, info (blue) for password reset, and destructive (red) for delete, with an icon and tooltip for each action.
 
 ## Application density
 

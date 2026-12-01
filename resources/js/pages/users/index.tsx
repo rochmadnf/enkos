@@ -54,6 +54,7 @@ export default function UsersIndex({
                 return user.can.change_status ? (
                     <ConfirmAction
                         label={action}
+                        variant={user.is_active ? 'warning' : 'success'}
                         subject={user.name}
                         title={`${action} ${user.name}?`}
                         description={
