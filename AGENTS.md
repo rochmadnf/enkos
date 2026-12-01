@@ -1,3 +1,7 @@
+## Required Reading for Every Task
+
+Before planning, implementing, reviewing, or verifying any task in this repository, read and follow [AGENT_RULES.md](AGENT_RULES.md). Re-read it at the start of each new task, including tasks in an existing conversation. Apply the sections relevant to the task alongside the instructions in this file and any applicable scoped rules. Reading these rules does not authorize unrelated cleanup or migration work.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
