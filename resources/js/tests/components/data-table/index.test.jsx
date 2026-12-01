@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
-import { DataTable, createDataTableColumnHelper, useDataTable } from '.';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 
 function Fixture({ pageIndex = 0, pageSize = 15, empty = false, loading = false }) {
     const helper = createDataTableColumnHelper();

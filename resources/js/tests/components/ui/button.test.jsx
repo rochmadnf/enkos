@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
-import { Button, buttonVariants } from './button';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 describe('button appearance defaults', () => {
     it('defaults warning to solid while preserving an explicit soft appearance', () => {

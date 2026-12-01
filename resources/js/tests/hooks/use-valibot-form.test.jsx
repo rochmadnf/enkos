@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { useForm } from '@inertiajs/react';
-import { useValibotForm } from './use-valibot-form';
+import { useValibotForm } from '@/hooks/use-valibot-form';
 import { UserSchema } from '@/schemas/user';
 
 vi.mock('@inertiajs/react', () => ({ useForm: vi.fn() }));

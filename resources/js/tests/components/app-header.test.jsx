@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { AppHeader } from './app-header';
+import { AppHeader } from '@/components/app-header';
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => ({ url: '/users/create', props: { auth: { can: { 'users.view': true } } } }),

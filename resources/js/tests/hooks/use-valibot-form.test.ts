@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as v from 'valibot';
-import { useValibotForm } from './use-valibot-form';
+import { useValibotForm } from '@/hooks/use-valibot-form';
 
 const { form, events } = vi.hoisted(() => ({
     form: {

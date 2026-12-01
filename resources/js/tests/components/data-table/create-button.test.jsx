@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { DataTableCreateButton } from './create-button';
+import { DataTableCreateButton } from '@/components/data-table/create-button';
 
 const state = vi.hoisted(() => ({ compact: false, effects: [], label: {} }));
 vi.mock('react', async (importOriginal) => ({

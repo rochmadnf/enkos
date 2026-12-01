@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { UserSchema } from './user';
-import { LoginSchema } from './login';
-import { createRoleSchema } from './role';
-import { ChangePasswordSchema } from './change-password';
-import { FilterSchema, ListingSchema } from './listing';
+import { UserSchema } from '@/schemas/user';
+import { LoginSchema } from '@/schemas/login';
+import { createRoleSchema } from '@/schemas/role';
+import { ChangePasswordSchema } from '@/schemas/change-password';
+import { FilterSchema, ListingSchema } from '@/schemas/listing';
 
 const user = { name: 'Rani', username: 'rani_01', email: 'rani@example.test', role_id: '2', is_active: true };
 const password = {

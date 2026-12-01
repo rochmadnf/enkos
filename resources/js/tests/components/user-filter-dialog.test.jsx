@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { UserFilterDialog } from './user-filter-dialog';
+import { UserFilterDialog } from '@/components/user-filter-dialog';
 
 const { setOpen } = vi.hoisted(() => ({ setOpen: vi.fn() }));
 vi.mock('react', async (importOriginal) => ({

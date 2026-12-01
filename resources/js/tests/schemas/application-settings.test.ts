@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { ApplicationSettingsSchema } from './application-settings';
+import { ApplicationSettingsSchema } from '@/schemas/application-settings';
 
 const values = {
     name: 'Aplikasi',
