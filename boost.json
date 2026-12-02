@@ -23,6 +23,7 @@
         "fluent-validation-migrate-messages",
         "fluent-validation-optimize",
         "laravel-permission-development",
+        "mapcn",
         "ui-ux-pro-max"
     ]
 }
