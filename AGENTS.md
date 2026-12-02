@@ -2,6 +2,8 @@
 
 Before planning, implementing, reviewing, or verifying any task in this repository, read and follow [AGENT_RULES.md](AGENT_RULES.md). Re-read it at the start of each new task, including tasks in an existing conversation. Apply the sections relevant to the task alongside the instructions in this file and any applicable scoped rules. Reading these rules does not authorize unrelated cleanup or migration work.
 
+For every new feature request, also read and follow [FEATURE_WORKFLOW.md](FEATURE_WORKFLOW.md). Complete its clarification and UI agreement stages, then obtain explicit approval of the final specification and implementation plan before changing code.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
