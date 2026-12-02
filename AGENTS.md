@@ -4,6 +4,8 @@ Before planning, implementing, reviewing, or verifying any task in this reposito
 
 For every new feature request, also read and follow [FEATURE_WORKFLOW.md](FEATURE_WORKFLOW.md). Complete its clarification and UI agreement stages, then obtain explicit approval of the final specification and implementation plan before changing code.
 
+Before every commit, follow the release-note requirements in [AGENT_RULES.md](AGENT_RULES.md#release-notes-for-every-commit), including reading and updating the release file matching `app.version`.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
@@ -167,9 +169,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 # Laravel Wayfinder
 
 Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `@/actions/` (controllers) or `@/routes/` (named routes).
-
-- All navigation between internal application pages MUST use `<Link>` from `@inertiajs/react` with Wayfinder route helpers. Never use a raw `<a>` or `window.location` assignment for inter-page navigation.
-- The final breadcrumb item represents the current page: render non-interactive text with `aria-current="page"`, without a link or `tabIndex`.
 
 === pint/core rules ===
 

@@ -77,6 +77,16 @@ Read this file at the start of every task in this repository, before planning, i
 - Before reporting completion, summarize what changed and why, which checks were run and their results, any checks that could not run and the reason, and any remaining limitations that affect the requested outcome.
 - Do not describe work as fully verified when required checks remain incomplete.
 
+## Release Notes for Every Commit
+
+- Before every commit, including documentation, test, refactor, and tooling commits, resolve the current `app.version` with `php artisan config:show app.version`. Do not infer the version from Git tags, package versions, or the latest release filename. If an approved version change is part of the commit, use the resulting `app.version`.
+- Read `resources/releases/{app.version}.md` before preparing the commit. Create the file if it does not exist; maintaining this file is required by this workflow.
+- Record the actual additions, changes, and fixes included in that commit. For multiple commits, update the release notes separately for each commit's scope instead of recording all pending work in the first commit.
+- Write in Bahasa Indonesia. Use `## Feature title` followed by bullet points for additions and changes. Put fixes under `### Perbaikan` within the related feature section, before the next `##` heading. Do not collect fixes in a standalone `## Perbaikan` section or add an empty corrections subsection. Follow the existing release format and do not add an introductory paragraph about development history or commit ranges.
+- Preserve existing release notes and avoid duplicate entries. Extend an existing item when it already covers the same change, while keeping the new result clear.
+- Stage the release-note update together with its related changes and include it in the same commit. Check the staged diff against the notes before committing; do not defer the notes to a later commit.
+- Do not change `app.version` solely to write release notes. Version changes require the user's instruction or approval.
+
 ## Rule Ownership and Consistency
 
 - Keep each rule in its authoritative location:
