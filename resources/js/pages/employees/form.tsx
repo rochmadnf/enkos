@@ -356,13 +356,20 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                             (item) => item.label,
                             options.relationships,
                         )}
-                        {form.data.emergency_relationship === String(otherRelationship) &&
-                            field('emergency_relationship_other', 'Hubungan lainnya', { maxLength: 100 })}
-                        {field('emergency_phone', 'Nomor HP/WA kontak darurat', {
-                            type: 'tel',
-                            autoComplete: 'section-emergency tel',
-                        })}
-                        {address('emergency_address', 'Alamat kontak darurat')}
+                        {form.data.emergency_relationship === String(otherRelationship) && (
+                            <div className="min-w-0 md:col-span-2">
+                                {field('emergency_relationship_other', 'Hubungan lainnya', { maxLength: 100 })}
+                            </div>
+                        )}
+                        <div className="min-w-0 md:col-span-2">
+                            {field('emergency_phone', 'Nomor HP/WA kontak darurat', {
+                                type: 'tel',
+                                autoComplete: 'section-emergency tel',
+                            })}
+                        </div>
+                        <div className="min-w-0 md:col-span-2">
+                            {address('emergency_address', 'Alamat kontak darurat')}
+                        </div>
                     </FramePanel>
                 </Frame>
                 <Frame stacked dense role="region" aria-labelledby="employment-title">
@@ -381,24 +388,6 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                             setSelectedPosition,
                         )}
                         {selection('employment_type', 'Status kepegawaian', entries(options.employmentTypes))}
-                        <Field className="gap-2 md:col-span-2">
-                            <FieldLabel htmlFor="has_left" className="min-h-11 cursor-pointer gap-3 type-body-md">
-                                <Checkbox
-                                    id="has_left"
-                                    name="has_left"
-                                    checked={form.data.has_left}
-                                    disabled={form.processing}
-                                    onCheckedChange={(checked) => {
-                                        form.setData('has_left', checked);
-                                        if (checked) {
-                                            form.setData('is_active', false);
-                                            form.setData('account_is_active', false);
-                                        } else form.setData('end_date', '');
-                                    }}
-                                />
-                                Apakah pegawai ini telah berhenti bekerja?
-                            </FieldLabel>
-                        </Field>
                         {!form.data.has_left && (
                             <Field data-invalid={!!form.errors.is_active} className="gap-2">
                                 <FieldLabel htmlFor="is_active">
@@ -425,6 +414,27 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                         )}
                         {dateField('start_date', 'Tanggal mulai bekerja', form.data.birth_date)}
                         {form.data.has_left && dateField('end_date', 'Tanggal berhenti bekerja', form.data.start_date)}
+                        <Field className="gap-2 md:col-span-2">
+                            <FieldLabel htmlFor="has_left" className="min-h-11 cursor-pointer gap-3 type-body-md">
+                                <Checkbox
+                                    id="has_left"
+                                    name="has_left"
+                                    checked={form.data.has_left}
+                                    disabled={form.processing}
+                                    onCheckedChange={(checked) => {
+                                        form.setData('has_left', checked);
+                                        form.setData('is_active', !checked);
+                                        if (checked) {
+                                            form.setData('account_is_active', false);
+                                        } else {
+                                            form.setData('end_date', '');
+                                            form.clearErrors('end_date');
+                                        }
+                                    }}
+                                />
+                                Apakah pegawai ini telah berhenti bekerja?
+                            </FieldLabel>
+                        </Field>
                     </FramePanel>
                 </Frame>
                 <Frame stacked dense role="region" aria-labelledby="account-title">
@@ -463,6 +473,7 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                             <>
                                 <RadioGroup
                                     id="account_mode"
+                                    className="flex flex-col gap-4 md:flex-row"
                                     name="account_mode"
                                     aria-label="Pilihan akun"
                                     value={form.data.account_mode}
