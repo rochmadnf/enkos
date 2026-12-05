@@ -27,20 +27,35 @@ function CalendarDayButton({ day, modifiers, className, ...props }: DayButtonPro
     );
 }
 
-export function Calendar({ className, classNames, components, ...props }: ComponentProps<typeof DayPicker>) {
+export function Calendar({
+    className,
+    classNames,
+    components,
+    navLayout = 'around',
+    ...props
+}: ComponentProps<typeof DayPicker>) {
     return (
         <DayPicker
             className={cn('w-fit p-4 type-body-sm max-sm:px-0', className)}
+            navLayout={navLayout}
             classNames={{
                 months: 'relative flex flex-col gap-4',
-                month: 'flex flex-col gap-4',
-                month_caption: 'flex min-h-11 items-center justify-center',
+                month:
+                    navLayout === 'around'
+                        ? 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-y-4'
+                        : 'flex flex-col gap-4',
+                month_caption: cn(
+                    'flex min-h-11 min-w-0 items-center justify-center',
+                    navLayout === 'around' && 'col-start-2 row-start-1',
+                ),
+                button_previous: 'col-start-1 row-start-1',
+                button_next: 'col-start-3 row-start-1',
                 dropdowns: 'flex min-w-0 items-center justify-center gap-2',
                 dropdown_root: 'relative min-h-11 rounded-md focus-within:ring-1 focus-within:ring-foreground',
                 dropdown: 'absolute inset-0 cursor-pointer opacity-0',
                 caption_label: 'flex min-h-11 items-center gap-1 rounded-md border border-input px-3 py-2 type-caption',
                 nav: 'flex justify-between gap-2',
-                month_grid: 'w-full border-collapse',
+                month_grid: cn('w-full border-collapse', navLayout === 'around' && 'col-span-3'),
                 weekday: 'pb-2 type-caption-sm text-muted-foreground',
                 day: 'p-0 text-center',
                 today: '[&_button]:border-foreground',
