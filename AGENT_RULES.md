@@ -51,6 +51,15 @@ Read this file at the start of every task in this repository, before planning, i
 - Extend a shared component only when the requirement belongs to its reusable responsibility. Preserve existing callers and accessibility behavior.
 - Extract shared components when there is a concrete reuse need or a clear responsibility boundary, rather than for hypothetical future use.
 
+## Pilihan pada Input Baru atau yang Diubah
+
+- Gunakan pilihan sederhana untuk himpunan tetap dengan paling banyak lima pilihan.
+- Gunakan combobox dengan pencarian lokal untuk himpunan tetap yang memiliki lebih dari lima pilihan, seperti Agama dan Hubungan.
+- Gunakan combobox remote untuk data yang berasal dari basis data, seperti Jabatan, Peran, dan Akun. Pencarian dilakukan di server dengan pagination, keadaan memuat, hasil kosong, kegagalan, dan aksi coba lagi.
+- Pertahankan label pilihan yang sedang tersimpan meskipun tidak ada pada halaman hasil pencarian. Terapkan pola yang sama pada filter terkait.
+- Gunakan Wayfinder dan validasi Valibot sebelum permintaan pencarian, termasuk permintaan debounced. Izin, keberadaan data, dan pembatasan bisnis tetap diperiksa di server.
+- Aturan ini berlaku pada input baru atau yang sedang diubah. Jangan memigrasikan seluruh form lama di luar cakupan pekerjaan.
+
 ## Task Scope and Change Discipline
 
 - Keep changes focused on the requested outcome and the supporting work necessary to make it function correctly.
