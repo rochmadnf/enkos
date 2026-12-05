@@ -18,14 +18,14 @@ Every new feature MUST go through clarification, UI agreement where applicable, 
 - Ask in small, focused groups. Do not repeat questions the user has already answered or ask about facts available in the repository.
 - Offer recommendations based on project conventions where they help the user decide. Identify recommendations as proposals until the user accepts them.
 - Clarify the following topics when relevant:
-  - **Purpose and scope:** the problem, intended users, main workflow, and what is excluded.
-  - **Navigation:** Indonesian menu name, menu position or group, Hugeicons icon, page titles, and breadcrumbs.
-  - **Data listing:** columns and their order, searchable fields, filter types and options, initial filter values, default sorting, pagination, row actions, and bulk actions.
-  - **Forms:** fields, Indonesian labels, input types, required and optional values, defaults, option sources, business validation, and create/edit behavior.
-  - **Access:** who may view the feature and perform each action, following the project's permission system.
-  - **Important actions:** detail views, deletion, activation, confirmations, and treatment of related records.
-  - **Interaction outcomes:** navigation after saving, notifications, empty states, and failure behavior that requires a user decision.
-  - **Special capabilities:** uploads, imports, exports, integrations, and background processing only when relevant to the request.
+    - **Purpose and scope:** the problem, intended users, main workflow, and what is excluded.
+    - **Navigation:** Indonesian menu name, menu position or group, Hugeicons icon, page titles, and breadcrumbs.
+    - **Data listing:** columns and their order, searchable fields, filter types and options, initial filter values, default sorting, pagination, row actions, and bulk actions.
+    - **Forms:** fields, Indonesian labels, input types, required and optional values, defaults, option sources, business validation, and create/edit behavior.
+    - **Access:** who may view the feature and perform each action, following the project's permission system.
+    - **Important actions:** detail views, deletion, activation, confirmations, and treatment of related records.
+    - **Interaction outcomes:** navigation after saving, notifications, empty states, and failure behavior that requires a user decision.
+    - **Special capabilities:** uploads, imports, exports, integrations, and background processing only when relevant to the request.
 - This checklist guides clarification; it does not require adding every listed capability. Do not invent requirements or expand scope to complete the checklist.
 - Do not leave important business decisions as unconfirmed assumptions. Routine technical choices should follow established project conventions.
 

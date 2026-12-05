@@ -22,7 +22,10 @@ describe('button appearance defaults', () => {
                 Ubah
             </Button>,
         );
-        const classes = html.match(/class="([^"]+)"/)?.[1].replaceAll('&amp;', '&').replaceAll('&#x27;', "'");
+        const classes = html
+            .match(/class="([^"]+)"/)?.[1]
+            .replaceAll('&amp;', '&')
+            .replaceAll('&#x27;', "'");
         expect(classes).toBe(buttonVariants({ variant: 'warning', appearance }));
         expect(html).not.toContain('appearance=');
     });

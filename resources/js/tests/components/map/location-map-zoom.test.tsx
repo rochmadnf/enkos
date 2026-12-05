@@ -39,9 +39,17 @@ beforeEach(() => {
 describe('completed map zoom changes', () => {
     it('reports final fractional zoom only when zooming finishes and removes the listener', () => {
         const onZoomChange = vi.fn();
-        renderToStaticMarkup(<MapSession mode="edit" value={null} onChange={() => {}} onZoomChange={onZoomChange}
-            configuration={getMapConfiguration()} retry={() => {}}
-            viewport={{ current: { center: [118, -2.5], zoom: 4, bearing: 0, pitch: 0 } }} />);
+        renderToStaticMarkup(
+            <MapSession
+                mode="edit"
+                value={null}
+                onChange={() => {}}
+                onZoomChange={onZoomChange}
+                configuration={getMapConfiguration()}
+                retry={() => {}}
+                viewport={{ current: { center: [118, -2.5], zoom: 4, bearing: 0, pitch: 0 } }}
+            />,
+        );
         const cleanup = state.effects.map((effect) => effect());
         expect(onZoomChange).not.toHaveBeenCalled();
         state.handlers.get('zoomend')!();

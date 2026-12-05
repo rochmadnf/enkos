@@ -27,6 +27,7 @@ return RectorConfig::configure()
 See the [Rector package README](https://github.com/sandermuller/laravel-fluent-validation-rector) for the full rule reference, granular set options, base class trait propagation, and known limitations.
 
 After running Rector, review these manual follow-ups:
+
 - Files extending custom `Validator` subclasses (need `FluentValidator` base change)
 - Abstract FormRequests whose subclasses use `collect(parent::rules())->mergeRecursive(...)` (skipped by design — see Extending parent rules below)
 - Conditional tuples with enum cases written as arrays (`['exclude_unless', $field, Enum::CASE]`) — ensure enum cases use `->value` when moving to fluent form
@@ -39,20 +40,20 @@ After running Rector, review these manual follow-ups:
 
 ## Choosing the right type
 
-| Original rule | FluentRule | Why |
-|---|---|---|
-| `'required\|string\|max:255'` | `FluentRule::string()->required()->max(255)` | Has `string` type |
-| `'required\|integer'` | `FluentRule::integer()->required()` | Shorthand for `numeric()->integer()` |
-| `'required\|integer:strict'` | `FluentRule::integer(strict: true)->required()` | Strict mode rejects numeric strings (`"42"`); requires Laravel 12.23+ |
-| `'required\|email'` | `FluentRule::email()->required()` | Has `email` type |
-| `'required\|boolean'` | `FluentRule::boolean()->required()` | Has `boolean` type |
-| `'required\|accepted'` | `FluentRule::accepted()->required()` | Permissive; accepts `'yes'`/`'on'`. Do NOT chain `->accepted()` on `boolean()` — `boolean` rejects those values |
-| `'required\|date'` | `FluentRule::date()->required()` | Has `date` type |
-| `'required'` (no type) | `FluentRule::field()->required()` | No type constraint |
-| `'email'` (no required) | `FluentRule::email()` | Validates when present |
-| `'sometimes\|bool'` | `FluentRule::boolean()->sometimes()` | Chain order doesn't matter |
-| `['required', Rule::in([0,1])]` | `FluentRule::boolean()->required()` | `boolean()` accepts 0/1/"0"/"1" |
-| `['required', Rule::in([1,3,2])]` | `FluentRule::field()->required()->in([1,3,2])` | Use `field()` for integer enums |
+| Original rule                     | FluentRule                                      | Why                                                                                                             |
+| --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `'required\|string\|max:255'`     | `FluentRule::string()->required()->max(255)`    | Has `string` type                                                                                               |
+| `'required\|integer'`             | `FluentRule::integer()->required()`             | Shorthand for `numeric()->integer()`                                                                            |
+| `'required\|integer:strict'`      | `FluentRule::integer(strict: true)->required()` | Strict mode rejects numeric strings (`"42"`); requires Laravel 12.23+                                           |
+| `'required\|email'`               | `FluentRule::email()->required()`               | Has `email` type                                                                                                |
+| `'required\|boolean'`             | `FluentRule::boolean()->required()`             | Has `boolean` type                                                                                              |
+| `'required\|accepted'`            | `FluentRule::accepted()->required()`            | Permissive; accepts `'yes'`/`'on'`. Do NOT chain `->accepted()` on `boolean()` — `boolean` rejects those values |
+| `'required\|date'`                | `FluentRule::date()->required()`                | Has `date` type                                                                                                 |
+| `'required'` (no type)            | `FluentRule::field()->required()`               | No type constraint                                                                                              |
+| `'email'` (no required)           | `FluentRule::email()`                           | Validates when present                                                                                          |
+| `'sometimes\|bool'`               | `FluentRule::boolean()->sometimes()`            | Chain order doesn't matter                                                                                      |
+| `['required', Rule::in([0,1])]`   | `FluentRule::boolean()->required()`             | `boolean()` accepts 0/1/"0"/"1"                                                                                 |
+| `['required', Rule::in([1,3,2])]` | `FluentRule::field()->required()->in([1,3,2])`  | Use `field()` for integer enums                                                                                 |
 
 **Key rules:** If it has a type constraint, use the matching typed factory. If no type, use `field()`. If it has `max`/`min` on length, it's a `string()`. If the values are integers, use `field()->in()` not `string()->in()`.
 

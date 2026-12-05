@@ -16,6 +16,7 @@ Before every commit, follow the release-note requirements in [AGENT_RULES.md](AG
 This application is a Laravel application running on PHP 8.4. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
+
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
 - JS packages: check `package.json` for the installed versions.
 
@@ -86,7 +87,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
 - Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+    - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
 
 === php rules ===
 
@@ -215,15 +216,18 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 </laravel-boost-guidelines>
 
 <!-- DESIGN_RULES_START -->
+
 ## Design Rules
 
 ### Design system
+
 - `DESIGN.md` (repo root) is the single source of truth for colors, typography, radius, spacing, and component specs. Read it before writing any JSX, CSS, or Tailwind classes.
 - `resources/css/app.css` holds all design tokens. Do not rename or remove tokens, and do not add new ones without asking the user.
 - Never hardcode hex, `rgb()`, `px` font sizes, or default Tailwind palette colors (`bg-blue-500`, `text-gray-600`, ...). Use tokens only.
 - The app has **no dark mode**. Never write `dark:` classes, create a `.dark` block, or add a theme toggle. If leftover theme code already exists (an appearance hook or settings tab, or an inline script that sets the `dark` class in `resources/views/app.blade.php`), tell the user and remove it only with their approval.
 
 #### Tokens available
+
 - Colors (shadcn): `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `sidebar-*`, `chart-1..5` (each with `-foreground` where applicable).
 - Colors (Airbnb extras): `primary-active`, `primary-disabled`, `luxe`, `plus`, `body`, `muted-soft`, `hairline-soft`, `border-strong`, `legal-link`.
 - Typography: one utility per DESIGN.md style: `type-rating`, `type-display-xl|lg|md|sm`, `type-title-md|sm`, `type-body-md|sm`, `type-caption`, `type-caption-sm`, `type-badge`, `type-micro-label`, `type-uppercase-tag`, `type-button-md|sm`, `type-link`, `type-nav-link`.
@@ -236,6 +240,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 Every component added with `pnpm dlx shadcn@latest add <component>` MUST be adjusted to the rules below BEFORE it is used on any page. Components live in `resources/js/components/ui` (alias `@/components/ui`).
 
 #### Required steps after `add`
+
 1. Remove all `dark:` classes (rule 1).
 2. Apply sizes, radius, focus, shadow, and typography (rules 2-6).
 3. Run the checks in "Verification". Every command must print nothing.
@@ -244,6 +249,7 @@ Every component added with `pnpm dlx shadcn@latest add <component>` MUST be adju
 Do not run `shadcn apply`, or `shadcn add --overwrite` on an already customized component, without the user's approval. Both overwrite customizations. If a component gets overwritten, redo every step above.
 
 #### Project configuration (from `components.json`)
+
 - Style `base-vega` uses **Base UI**, not Radix. Never use `asChild`. Use the `render` prop instead, and add `nativeButton={false}` when the rendered element is not a `<button>`.
   Example with Inertia and Wayfinder (never hardcode URLs; use named routes):
   `<Button render={<Link href={index()} />} nativeButton={false}>View rooms</Button>`
@@ -253,65 +259,72 @@ Do not run `shadcn apply`, or `shadcn add --overwrite` on an already customized 
 - Sizes for Select triggers, Tabs, and similar are often written as `data-[size=default]:h-9` / `data-[size=sm]:h-8`. Change the numbers there; do not add a separate `h-*` class.
 
 #### 1. No dark mode
+
 - Delete every `dark:*` token from components (e.g. `dark:bg-input/30`, `dark:border-input`, `dark:hover:bg-accent/50`). Remove only the token; keep the other classes on the same attribute.
 - Never create `.dark`, a ThemeProvider, or a theme toggle. Never add `dark:` to new code.
 - Keep `@custom-variant dark` in `resources/css/app.css` (it stops `dark:` from following the OS setting).
 
 #### 2. Sizes and radius
-| Component | Rule |
-|---|---|
-| Button default | `h-10 px-4 rounded-md type-button-sm` (40px desktop; 44px minimum and `type-button-md` on mobile/touch) |
-| Button sm (pill) | `h-9 px-3 rounded-full type-button-sm`; 44px minimum on mobile/touch |
-| Button icon | `size-9 rounded-full` (36px); icon-sm: `size-8 rounded-full` (32px); 44px minimum on mobile/touch |
-| Input, Textarea, Select trigger | `h-11 px-3 rounded-md type-body-md` (44px); Textarea has no fixed height |
-| Card, Dialog, Sheet, Popover | `rounded-xl`; form/card/dialog padding `p-4 md:p-5` (16px mobile, 20px desktop); compact popovers retain `p-4` |
-| Badge | `rounded-full px-2.5 py-1 type-badge` |
-| Avatar, orb, circular buttons | `rounded-full` |
+
+| Component                       | Rule                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Button default                  | `h-10 px-4 rounded-md type-button-sm` (40px desktop; 44px minimum and `type-button-md` on mobile/touch)        |
+| Button sm (pill)                | `h-9 px-3 rounded-full type-button-sm`; 44px minimum on mobile/touch                                           |
+| Button icon                     | `size-9 rounded-full` (36px); icon-sm: `size-8 rounded-full` (32px); 44px minimum on mobile/touch              |
+| Input, Textarea, Select trigger | `h-11 px-3 rounded-md type-body-md` (44px); Textarea has no fixed height                                       |
+| Card, Dialog, Sheet, Popover    | `rounded-xl`; form/card/dialog padding `p-4 md:p-5` (16px mobile, 20px desktop); compact popovers retain `p-4` |
+| Badge                           | `rounded-full px-2.5 py-1 type-badge`                                                                          |
+| Avatar, orb, circular buttons   | `rounded-full`                                                                                                 |
 
 Primary CTAs use 40px height on desktop, including icon-only create actions (40x40px). Below 768px or on `pointer: coarse` devices, interactive targets must be at least 44x44px; checkbox labels supply the target around the small mark. Input text stays `type-body-md` (16px).
 Group spacing is 16px (`gap-4`), table cell padding is 12px (`px-3 py-3`), and both the app header and sidebar header are 64px (`h-16`).
 If a component is not in the table and DESIGN.md does not specify its size, keep the shadcn default and mention it in your summary. Do not invent sizes.
 
 #### 3. Color: tokens only
+
 - Use `bg-primary`, `text-primary-foreground`, `text-foreground`, `text-muted-foreground`, `bg-muted`, `border-border`, `bg-destructive`, `bg-luxe`, `bg-plus`, `bg-primary-active`, `bg-primary-disabled`.
 - Button variants:
-  - default: `bg-primary text-primary-foreground hover:bg-primary-active active:bg-primary-active disabled:bg-primary-disabled disabled:opacity-100`
-  - outline: `bg-background text-foreground border border-foreground`, accent background on hover/active, no underline.
-  - secondary: `bg-secondary text-secondary-foreground`, transparent border, accent background on hover/active, no underline.
-  - semantic variants: `success`, `warning`, `info`, `destructive`; use `appearance="soft"` (default) or `appearance="solid"`. Soft uses a 10% tinted background, 15% on hover/active, and semantic text mixed with 20% foreground for contrast. Solid uses the semantic background, background-token white text, and mixes 15% foreground into the background on hover/active. Warning overrides these defaults: vivid yellow base, foreground-token dark text, solid appearance by default, 15% soft fill (25% on hover/active) when explicitly selected; solid uses full warning fill with 10% foreground mixed into hover/active. Keep text contrast at least 4.5:1.
-  - Tooltips are for icon-only buttons. Disable responsive button tooltips whenever their label is visible; observe the inline-block label with ResizeObserver to follow container changes. Do not add duplicate tooltips to text breadcrumb links.
-  - Use semantic Button variants instead of repeating color classes in action wrappers. Table edit uses warning, password reset info, delete destructive; activation confirmations use success, deactivation warning. Confirmation submit actions use solid appearance.
-  - ghost / link: `text-foreground`, underline on hover, no background
+    - default: `bg-primary text-primary-foreground hover:bg-primary-active active:bg-primary-active disabled:bg-primary-disabled disabled:opacity-100`
+    - outline: `bg-background text-foreground border border-foreground`, accent background on hover/active, no underline.
+    - secondary: `bg-secondary text-secondary-foreground`, transparent border, accent background on hover/active, no underline.
+    - semantic variants: `success`, `warning`, `info`, `destructive`; use `appearance="soft"` (default) or `appearance="solid"`. Soft uses a 10% tinted background, 15% on hover/active, and semantic text mixed with 20% foreground for contrast. Solid uses the semantic background, background-token white text, and mixes 15% foreground into the background on hover/active. Warning overrides these defaults: vivid yellow base, foreground-token dark text, solid appearance by default, 15% soft fill (25% on hover/active) when explicitly selected; solid uses full warning fill with 10% foreground mixed into hover/active. Keep text contrast at least 4.5:1.
+    - Tooltips are for icon-only buttons. Disable responsive button tooltips whenever their label is visible; observe the inline-block label with ResizeObserver to follow container changes. Do not add duplicate tooltips to text breadcrumb links.
+    - Use semantic Button variants instead of repeating color classes in action wrappers. Table edit uses warning, password reset info, delete destructive; activation confirmations use success, deactivation warning. Confirmation submit actions use solid appearance.
+    - ghost / link: `text-foreground`, underline on hover, no background
 - DESIGN.md does not document hover colors, so hover may reuse the active color.
 
 #### 4. Focus
+
 Focus is a thick ink outline with no glow. Replace every `focus-visible:ring-*` and `focus-visible:border-ring` with:
 `focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground`
 (1px border + 1px ring = 2px without layout shift).
 
 #### 5. Shadow
+
 - There is exactly one shadow tier: `shadow-float`.
 - Use it only on floating surfaces: Popover, DropdownMenu, Select content, HoverCard, and the reservation card.
 - Remove every other `shadow-xs|sm|md|lg|xl`. A regular Card is flat with a `border`.
 - The modal overlay stays `bg-black/50`.
 
 #### 6. Typography
+
 Replace combinations like `text-sm font-medium` with the `type-*` utilities:
 
-| Role | Class |
-|---|---|
-| Field labels, medium small text | `type-caption` |
-| Small body text, descriptions (`+ text-muted-foreground`) | `type-body-sm` |
-| Main body text | `type-body-md` |
-| CardTitle | `type-title-md` |
-| DialogTitle, SheetTitle | `type-display-sm` |
-| Button labels | `type-button-md` / `type-button-sm` |
-| Badge | `type-badge` |
-| Nav links | `type-nav-link` |
+| Role                                                      | Class                               |
+| --------------------------------------------------------- | ----------------------------------- |
+| Field labels, medium small text                           | `type-caption`                      |
+| Small body text, descriptions (`+ text-muted-foreground`) | `type-body-sm`                      |
+| Main body text                                            | `type-body-md`                      |
+| CardTitle                                                 | `type-title-md`                     |
+| DialogTitle, SheetTitle                                   | `type-display-sm`                   |
+| Button labels                                             | `type-button-md` / `type-button-sm` |
+| Badge                                                     | `type-badge`                        |
+| Nav links                                                 | `type-nav-link`                     |
 
 Never use `text-[..px]` or `font-[..]`. The font family comes from the global `font-sans`.
 
 #### Verification (every command must print nothing)
+
 ```bash
 grep -rn "dark:" resources/js/components/ui
 grep -rnE "shadow-(xs|sm|md|lg|xl|2xl)" resources/js/components/ui
@@ -319,9 +332,11 @@ grep -rnE "#[0-9a-fA-F]{3,8}\b|(bg|text|border)-(red|blue|gray|slate|zinc|neutra
 grep -rnE "focus-visible:ring-(2|3)|ring-ring" resources/js/components/ui
 grep -rn "lucide-react\|asChild" resources/js/components/ui
 ```
+
 <!-- DESIGN_RULES_END -->
 
 <!-- CODEGRAPH_START -->
+
 ## CodeGraph
 
 In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:

@@ -1,6 +1,6 @@
 ---
 name: fluent-validation-migrate-messages
-description: "Migrate FormRequest `messages(): array` to inline `message:` on fluent chains. Dry-run, then apply. Activates when: user mentions migrate messages, messages array, inline message, remove messages()."
+description: 'Migrate FormRequest `messages(): array` to inline `message:` on fluent chains. Dry-run, then apply. Activates when: user mentions migrate messages, messages array, inline message, remove messages().'
 ---
 
 # Migrate `messages(): array` → inline `message:`
@@ -34,11 +34,11 @@ For every `'field.rule' => 'msg'` key, determine the migration path. Read the co
 
 ### Portable cases
 
-| Shape | Rewrite |
-|---|---|
-| Key `'field.rule'` matches a chain method like `->rule(…)` | Inline: `->rule(…, message: 'msg')` |
-| Key `'field.ruleName'` matches the factory's implicit constraint (e.g. `'field.email'` on `FluentRule::email()`) | Factory-level: `FluentRule::email(message: 'msg')` |
-| Key matches `->rule(someRule, …)` class-basename fallback | Stays as `->messageFor('someRule', 'msg')`; inline unavailable |
+| Shape                                                                                                            | Rewrite                                                        |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Key `'field.rule'` matches a chain method like `->rule(…)`                                                       | Inline: `->rule(…, message: 'msg')`                            |
+| Key `'field.ruleName'` matches the factory's implicit constraint (e.g. `'field.email'` on `FluentRule::email()`) | Factory-level: `FluentRule::email(message: 'msg')`             |
+| Key matches `->rule(someRule, …)` class-basename fallback                                                        | Stays as `->messageFor('someRule', 'msg')`; inline unavailable |
 
 ### Unportable cases — keep the `messages()` entry, flag with a comment
 

@@ -1,6 +1,6 @@
 ---
 name: fluent-validation-livewire
-description: "FluentRule in Livewire components via HasFluentValidation trait. Activates when: writing Livewire validate(), rules() in Component, assertHasErrors, or Livewire validation."
+description: 'FluentRule in Livewire components via HasFluentValidation trait. Activates when: writing Livewire validate(), rules() in Component, assertHasErrors, or Livewire validation.'
 ---
 
 # FluentRule in Livewire Components
@@ -120,6 +120,7 @@ $this->validate(RuleSet::compileToArrays($this->rules()));
 `compileToArrays()` guarantees `array<string, array<mixed>>` return type, matching Livewire's expected parameter type — no PHPStan baseline entries needed.
 
 For labels, extract metadata first:
+
 ```php
 $rules = $this->rules();
 [$messages, $attributes] = RuleSet::extractMetadata($rules);
@@ -130,11 +131,11 @@ Self-validation mode works correctly for Filament: rule identifiers are forwarde
 
 ## Common mistakes
 
-| Mistake | Fix |
-|---------|-----|
-| Missing `HasFluentValidation` trait | Add `use HasFluentValidation` to the component |
-| Trait collision with Filament | Use `HasFluentValidationForFilament` with the `insteadof` block above |
-| `assertHasErrors` can't find rule identifiers | Works automatically (self-validation forwards identifiers) |
-| Wrapping FluentRule in arrays `[FluentRule::string()]` | Don't wrap — put FluentRule directly as the value |
-| `each()` not expanding in Livewire | Make sure you're using the `HasFluentValidation` trait — it overrides `getRules()` to expand `each()` |
-| PHPStan errors on `$this->validate()` | The trait overrides `validate()` with correct types |
+| Mistake                                                | Fix                                                                                                   |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Missing `HasFluentValidation` trait                    | Add `use HasFluentValidation` to the component                                                        |
+| Trait collision with Filament                          | Use `HasFluentValidationForFilament` with the `insteadof` block above                                 |
+| `assertHasErrors` can't find rule identifiers          | Works automatically (self-validation forwards identifiers)                                            |
+| Wrapping FluentRule in arrays `[FluentRule::string()]` | Don't wrap — put FluentRule directly as the value                                                     |
+| `each()` not expanding in Livewire                     | Make sure you're using the `HasFluentValidation` trait — it overrides `getRules()` to expand `each()` |
+| PHPStan errors on `$this->validate()`                  | The trait overrides `validate()` with correct types                                                   |

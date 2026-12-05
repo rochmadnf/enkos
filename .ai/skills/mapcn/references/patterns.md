@@ -8,13 +8,13 @@ Pass `viewport` and `onViewportChange` together and the map follows your state. 
 
 ```tsx
 const [viewport, setViewport] = useState<MapViewport>({
-  center: [-74.006, 40.7128],
-  zoom: 8,
-  bearing: 0,
-  pitch: 0,
+    center: [-74.006, 40.7128],
+    zoom: 8,
+    bearing: 0,
+    pitch: 0,
 });
 
-<Map viewport={viewport} onViewportChange={setViewport} />
+<Map viewport={viewport} onViewportChange={setViewport} />;
 ```
 
 ## Fly to a place
@@ -24,7 +24,7 @@ To move the camera from outside the map, for example from a list item, pass a re
 ```tsx
 const mapRef = useRef<MapRef>(null);
 
-<Map ref={mapRef} center={[-74.006, 40.7128]} zoom={11} />
+<Map ref={mapRef} center={[-74.006, 40.7128]} zoom={11} />;
 
 mapRef.current?.flyTo({ center: [store.lng, store.lat], zoom: 14 });
 ```
@@ -33,8 +33,8 @@ Inside `<Map>`, use `useMap()`:
 
 ```tsx
 function FlyButton({ to }: { to: [number, number] }) {
-  const { map } = useMap();
-  return <Button onClick={() => map?.flyTo({ center: to, zoom: 14 })}>Go</Button>;
+    const { map } = useMap();
+    return <Button onClick={() => map?.flyTo({ center: to, zoom: 14 })}>Go</Button>;
 }
 ```
 
@@ -46,14 +46,14 @@ To show a set of points, fit their bounds: `map.fitBounds([[minLng, minLat], [ma
 
 ```tsx
 const res = await fetch(
-  `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`,
+    `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`,
 );
 const { routes } = await res.json();
 const coordinates: [number, number][] = routes[0].geometry.coordinates;
 
 <Map loading={!coordinates}>
-  <MapRoute coordinates={coordinates} />
-</Map>
+    <MapRoute coordinates={coordinates} />
+</Map>;
 ```
 
 For live tracking (a courier moving along the route), use `RouteProgress` and `RouteMarker` inside `MapRoute`. Drive the progress from your own state. See the route progress example in `components.md` and the `delivery-tracker` block.
@@ -64,19 +64,19 @@ For anything the components don't cover, such as heatmaps, 3D buildings or raste
 
 ```tsx
 function Heat({ data }: { data: GeoJSON.FeatureCollection }) {
-  const { map, isLoaded } = useMap();
+    const { map, isLoaded } = useMap();
 
-  useEffect(() => {
-    if (!map || !isLoaded) return;
-    map.addSource("heat", { type: "geojson", data });
-    map.addLayer({ id: "heat", type: "heatmap", source: "heat" });
-    return () => {
-      if (map.getLayer("heat")) map.removeLayer("heat");
-      if (map.getSource("heat")) map.removeSource("heat");
-    };
-  }, [map, isLoaded, data]);
+    useEffect(() => {
+        if (!map || !isLoaded) return;
+        map.addSource('heat', { type: 'geojson', data });
+        map.addLayer({ id: 'heat', type: 'heatmap', source: 'heat' });
+        return () => {
+            if (map.getLayer('heat')) map.removeLayer('heat');
+            if (map.getSource('heat')) map.removeSource('heat');
+        };
+    }, [map, isLoaded, data]);
 
-  return null;
+    return null;
 }
 ```
 

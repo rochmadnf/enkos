@@ -1,6 +1,6 @@
 ---
 name: mapcn
-description: "Build maps in React with mapcn, themeable shadcn-style map components on MapLibre GL and Tailwind CSS. Use when the user wants to add, customize or theme a map: markers, popups, tooltips, routes, arcs, GeoJSON or choropleth layers, clusters, a globe, custom basemap styles or light/dark theming, or a full map page (analytics dashboard, delivery tracker, store locator) in a React, Next.js or Vite project using shadcn/ui or Tailwind. Also use when they ask where a map would fit in their app."
+description: 'Build maps in React with mapcn, themeable shadcn-style map components on MapLibre GL and Tailwind CSS. Use when the user wants to add, customize or theme a map: markers, popups, tooltips, routes, arcs, GeoJSON or choropleth layers, clusters, a globe, custom basemap styles or light/dark theming, or a full map page (analytics dashboard, delivery tracker, store locator) in a React, Next.js or Vite project using shadcn/ui or Tailwind. Also use when they ask where a map would fit in their app.'
 ---
 
 # mapcn
@@ -13,10 +13,10 @@ If they ask what mapcn could do for their app, or where a map would fit:
 
 1. Read the stack (`package.json`, `components.json`) and skim the pages and data models.
 2. Suggest 2–4 places a map fits, most noticeable first. Tie each one to something real in their code and name what you'd use, for example:
-   - addresses or locations, leading to a **Store Locator** or markers with popups
-   - orders or shipments, leading to **Delivery Tracker** (`MapRoute` + `RouteProgress`)
-   - per-country or per-region stats, leading to **Choropleth** or **Analytics Map**
-   - links between places (flights, traffic, supply chains), leading to `MapArc` or **Logistics Network**
+    - addresses or locations, leading to a **Store Locator** or markers with popups
+    - orders or shipments, leading to **Delivery Tracker** (`MapRoute` + `RouteProgress`)
+    - per-country or per-region stats, leading to **Choropleth** or **Analytics Map**
+    - links between places (flights, traffic, supply chains), leading to `MapArc` or **Logistics Network**
 3. Install and build only what the user picks.
 
 ## Before you start
@@ -46,12 +46,14 @@ Never write or paste `map.tsx` by hand. If the CLI fails, read https://mapcn.dev
 - **Raw MapLibre when you need it:** `useMap()` inside `<Map>` returns `{ map, isLoaded }`, or pass a `ref` (`MapRef`) to `<Map>`. Wait for `isLoaded` before adding sources or layers, and remove them on cleanup.
 
 <!-- generated:basemap -->
+
 ## Basemap Selection
 
 - Use `<Map>` without `blank` for the default free CARTO basemap tiles. This is best for store locators, delivery tracking, logistics maps, address maps, and any UI where users need streets, place labels, or geographic context.
 - Use `<Map blank>` for a transparent, tile-less canvas. Used alone it renders nothing; add your own layers such as `MapGeoJSON`, `MapArc`, markers, clusters, or custom MapLibre layers. Globes get a tinted sphere. This is best for choropleths, arc maps, dot maps, dashboards, and data visualizations where the data should define the geography.
 - If the user wants a blank map with only countries or country borders, use `<Map blank>` with `<MapGeoJSON data={WORLD_GEOJSON} />`. For world countries, a Natural Earth GeoJSON source works well: `https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_110m_admin_0_countries.geojson`. Users can also provide their own GeoJSON URL or GeoJSON object to `MapGeoJSON`.
 - Use the `styles` prop for custom MapLibre-compatible style URLs or style objects, for example MapTiler, OpenFreeMap, CARTO, or a self-hosted style. Explicit `styles` override `blank`.
+
 <!-- /generated:basemap -->
 
 ## Components
@@ -59,6 +61,7 @@ Never write or paste `map.tsx` by hand. If the CLI fails, read https://mapcn.dev
 Everything is imported from `@/components/ui/map`:
 
 <!-- generated:components -->
+
 - **Map:** `Map`, `useMap`
 - **Controls:** `MapControls`
 - **Markers:** `MapMarker`, `MarkerContent`, `MarkerPopup`, `MarkerTooltip`, `MarkerLabel`
@@ -67,6 +70,7 @@ Everything is imported from `@/components/ui/map`:
 - **Arcs:** `MapArc`
 - **GeoJSON:** `MapGeoJSON`
 - **Clusters:** `MapClusterLayer`
+
 <!-- /generated:components -->
 
 ## References

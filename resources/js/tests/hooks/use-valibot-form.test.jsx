@@ -42,7 +42,7 @@ describe('validated requests', () => {
             name: ' Draft ',
             username: 'draft_01',
             email: 'draft@example.test',
-            role_id: '2',
+            role_id: '01900000-0000-7000-8000-000000000002',
             is_active: true,
         });
         const onError = vi.fn();

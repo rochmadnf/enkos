@@ -6,10 +6,10 @@ Read this file at the start of every task in this repository, before planning, i
 
 - All Vitest test files MUST live under `resources/js/tests`.
 - Mirror the source directory structure inside the test directory:
-  - `resources/js/components/confirm-action.tsx` → `resources/js/tests/components/confirm-action.test.tsx`.
-  - `resources/js/components/ui/button.tsx` → `resources/js/tests/components/ui/button.test.tsx`.
-  - `resources/js/hooks/use-valibot-form.ts` → `resources/js/tests/hooks/use-valibot-form.test.ts`.
-  - `resources/js/schemas/forms.ts` → `resources/js/tests/schemas/forms.test.ts`.
+    - `resources/js/components/confirm-action.tsx` → `resources/js/tests/components/confirm-action.test.tsx`.
+    - `resources/js/components/ui/button.tsx` → `resources/js/tests/components/ui/button.test.tsx`.
+    - `resources/js/hooks/use-valibot-form.ts` → `resources/js/tests/hooks/use-valibot-form.test.ts`.
+    - `resources/js/schemas/forms.ts` → `resources/js/tests/schemas/forms.test.ts`.
 - Do not create colocated `.test.*` or `.spec.*` files, or `__tests__` directories, outside `resources/js/tests`.
 - New tests MUST use TypeScript: `.test.ts` for tests without JSX and `.test.tsx` for tests containing JSX.
 - Store test-only setup, helpers, mocks, and fixtures under `resources/js/tests`, using dedicated subdirectories when needed. Keep test-only utilities out of production modules.
@@ -23,10 +23,10 @@ Read this file at the start of every task in this repository, before planning, i
 
 - Before creating or modifying any TSX component or page, read `DESIGN.md`, the applicable project rules, and relevant existing components.
 - Follow this selection order:
-  1. Reuse an existing application component that meets the need.
-  2. Compose the interface using local shadcn components imported from `@/components/ui`.
-  3. If a suitable shadcn component is missing, add it using the project's established installation process and complete all required project customizations before using it.
-  4. Build a custom component only when existing components and their composition cannot reasonably satisfy the requirement.
+    1. Reuse an existing application component that meets the need.
+    2. Compose the interface using local shadcn components imported from `@/components/ui`.
+    3. If a suitable shadcn component is missing, add it using the project's established installation process and complete all required project customizations before using it.
+    4. Build a custom component only when existing components and their composition cannot reasonably satisfy the requirement.
 - Do not manually recreate buttons, inputs, dialogs, selects, dropdowns, or other UI primitives when suitable local components already exist.
 - Semantic HTML elements such as `main`, `section`, `form`, and layout containers may be used directly. They do not require shadcn wrappers.
 - A custom component should compose existing primitives wherever possible. Briefly explain any necessary custom primitive in the implementation summary.
@@ -99,9 +99,9 @@ Read this file at the start of every task in this repository, before planning, i
 ## Rule Ownership and Consistency
 
 - Keep each rule in its authoritative location:
-  - Visual specifications belong in `DESIGN.md`.
-  - Design token definitions belong in `resources/css/app.css`.
-  - Agent workflow and code organization rules belong in this file, linked from `AGENTS.md`, or the project's established scoped rule system.
+    - Visual specifications belong in `DESIGN.md`.
+    - Design token definitions belong in `resources/css/app.css`.
+    - Agent workflow and code organization rules belong in this file, linked from `AGENTS.md`, or the project's established scoped rule system.
 - Reference authoritative rules instead of copying their detailed specifications into multiple files.
 - Before adding a rule, check for existing requirements covering the same behavior. Extend the existing rule when appropriate.
 - Do not silently resolve conflicting project rules by introducing another competing rule. Identify the conflict and seek clarification when instruction precedence does not resolve it.
