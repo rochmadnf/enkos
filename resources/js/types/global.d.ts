@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { MapSettings } from '@/lib/maps/initial-viewport';
 
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
@@ -8,6 +9,7 @@ declare module '@inertiajs/core' {
             app: {
                 name: string;
                 version: string;
+                map: MapSettings;
                 login_image_url: string | null;
                 password_image_url: string | null;
             };

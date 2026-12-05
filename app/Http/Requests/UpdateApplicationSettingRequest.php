@@ -19,6 +19,9 @@ class UpdateApplicationSettingRequest extends FormRequest
     {
         return [
             'name' => FluentRule::string('Nama aplikasi')->required()->max(255),
+            'map_latitude' => FluentRule::numeric('Lintang')->required()->between(-90, 90),
+            'map_longitude' => FluentRule::numeric('Bujur')->required()->between(-180, 180),
+            'map_zoom' => FluentRule::numeric('Zoom awal')->required()->between(0, 19),
             'password' => FluentRule::string('Kata sandi awal pengguna')->nullable()->min(8)->max(255),
             'login_image' => FluentRule::image('Gambar halaman masuk')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max('2mb'),
             'password_image' => FluentRule::image('Gambar halaman ganti kata sandi')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max('2mb'),

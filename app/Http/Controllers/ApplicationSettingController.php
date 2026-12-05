@@ -13,7 +13,9 @@ class ApplicationSettingController extends Controller
 {
     public function edit(): Response
     {
-        return inertia('settings/application', ['settings' => ApplicationSetting::current()->branding()]);
+        $settings = ApplicationSetting::current();
+
+        return inertia('settings/application', ['settings' => [...$settings->branding(), 'map' => $settings->mapSettings()]]);
     }
 
     public function update(UpdateApplicationSettingRequest $request): RedirectResponse

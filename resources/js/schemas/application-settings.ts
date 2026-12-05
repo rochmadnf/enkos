@@ -9,6 +9,24 @@ const image = (label: string) =>
         ),
     );
 export const ApplicationSettingsSchema = v.object({
+    map_latitude: v.pipe(
+        v.number('Lintang harus berupa angka.'),
+        v.finite('Lintang harus berupa angka terbatas.'),
+        v.minValue(-90, 'Lintang minimal -90.'),
+        v.maxValue(90, 'Lintang maksimal 90.'),
+    ),
+    map_longitude: v.pipe(
+        v.number('Bujur harus berupa angka.'),
+        v.finite('Bujur harus berupa angka terbatas.'),
+        v.minValue(-180, 'Bujur minimal -180.'),
+        v.maxValue(180, 'Bujur maksimal 180.'),
+    ),
+    map_zoom: v.pipe(
+        v.number('Zoom awal harus berupa angka.'),
+        v.finite('Zoom awal harus berupa angka terbatas.'),
+        v.minValue(0, 'Zoom awal minimal 0.'),
+        v.maxValue(19, 'Zoom awal maksimal 19.'),
+    ),
     name: v.pipe(
         v.string('Nama aplikasi harus berupa teks.'),
         v.trim(),

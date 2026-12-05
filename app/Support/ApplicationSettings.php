@@ -11,7 +11,7 @@ use Throwable;
 
 class ApplicationSettings
 {
-    /** @param array{name: string, password?: ?string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
+    /** @param array{name: string, map_latitude: float|string, map_longitude: float|string, map_zoom: float|string, password?: ?string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
     public static function update(array $data): void
     {
         $uploaded = [];
@@ -36,6 +36,9 @@ class ApplicationSettings
                 ApplicationSetting::firstOrCreate(['id' => 1], ApplicationSetting::defaults());
                 $settings = ApplicationSetting::query()->lockForUpdate()->findOrFail(1);
                 $settings->name = $data['name'];
+                $settings->map_latitude = $data['map_latitude'];
+                $settings->map_longitude = $data['map_longitude'];
+                $settings->map_zoom = $data['map_zoom'];
                 if (isset($data['password']) && $data['password'] !== '') {
                     $settings->initial_password = $data['password'];
                 }

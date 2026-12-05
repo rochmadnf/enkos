@@ -37,10 +37,13 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $settings = ApplicationSetting::current();
+
         return [
             ...parent::share($request),
             'app' => [
-                ...ApplicationSetting::current()->branding(),
+                ...$settings->branding(),
+                'map' => $settings->mapSettings(),
                 'version' => config('app.version'),
             ],
             'auth' => [

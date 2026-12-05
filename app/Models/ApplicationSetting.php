@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'initial_password', 'login_image_path', 'password_image_path'])]
+#[Fillable(['name', 'initial_password', 'login_image_path', 'password_image_path', 'map_latitude', 'map_longitude', 'map_zoom'])]
 #[Hidden(['initial_password'])]
 class ApplicationSetting extends Model
 {
@@ -17,18 +17,27 @@ class ApplicationSetting extends Model
 
     protected function casts(): array
     {
-        return ['initial_password' => 'encrypted'];
+        return ['initial_password' => 'encrypted', 'map_latitude' => 'double', 'map_longitude' => 'double', 'map_zoom' => 'double'];
     }
 
-    /** @return array{name: string, initial_password: string} */
+    /** @return array{name: string, initial_password: string, map_latitude: float, map_longitude: float, map_zoom: float} */
     public static function defaults(): array
     {
-        return ['name' => config('app.name'), 'initial_password' => Access::DEFAULT_PASSWORD];
+        return ['name' => config('app.name'), 'initial_password' => Access::DEFAULT_PASSWORD, 'map_latitude' => -2.5, 'map_longitude' => 118.0, 'map_zoom' => 4.0];
     }
 
     public static function current(): self
     {
         return self::find(1) ?? new self(self::defaults());
+    }
+
+    /** @return array{center: array{latitude: float, longitude: float}, zoom: float} */
+    public function mapSettings(): array
+    {
+        return [
+            'center' => ['latitude' => $this->map_latitude, 'longitude' => $this->map_longitude],
+            'zoom' => $this->map_zoom,
+        ];
     }
 
     /** @return array{name: string, login_image_url: ?string, password_image_url: ?string} */

@@ -1,9 +1,11 @@
 import { setLayoutProps, usePage } from '@inertiajs/react';
-import { ComputerSettingsIcon, Image03Icon, ShieldKeyIcon } from '@hugeicons/core-free-icons';
+import { ComputerSettingsIcon, Image03Icon, ShieldKeyIcon, MapsIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import type { AppLayoutProps } from '@/types/ui';
 import { AppHead } from '@/components/app-head';
+import { LocationMap } from '@/components/map/location-map';
+import type { MapSettings } from '@/lib/maps/initial-viewport';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,13 +17,14 @@ import { focusFirstError } from '@/lib/validation';
 import { ApplicationSettingsSchema } from '@/schemas/application-settings';
 import { edit, update } from '@/actions/App/Http/Controllers/ApplicationSettingController';
 
-type Settings = { name: string; login_image_url: string | null; password_image_url: string | null };
-type SettingsTab = 'identity' | 'security' | 'appearance';
+type Settings = { name: string; login_image_url: string | null; password_image_url: string | null; map: MapSettings };
+type SettingsTab = 'identity' | 'security' | 'appearance' | 'map';
 
 const tabs = [
     { value: 'identity', label: 'Identitas aplikasi', icon: ComputerSettingsIcon },
     { value: 'security', label: 'Keamanan akun', icon: ShieldKeyIcon },
     { value: 'appearance', label: 'Tampilan autentikasi', icon: Image03Icon },
+    { value: 'map', label: 'Peta', icon: MapsIcon },
 ] as const;
 
 function SettingsSection({
@@ -58,6 +61,9 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
         ApplicationSettingsSchema,
         {
             name: settings.name,
+            map_latitude: settings.map.center.latitude,
+            map_longitude: settings.map.center.longitude,
+            map_zoom: settings.map.zoom,
             password: '',
             login_image: null,
             password_image: null,
@@ -68,11 +74,20 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
             onValidationError: (errors) => {
                 const field = Object.keys(errors)[0];
                 if (!field) return;
-                const tab = field === 'name' ? 'identity' : field === 'password' ? 'security' : 'appearance';
+                const tab = field.startsWith('map_')
+                    ? 'map'
+                    : field === 'name'
+                      ? 'identity'
+                      : field === 'password'
+                        ? 'security'
+                        : 'appearance';
                 setActiveTab(tab);
                 setValidationErrors(
                     Object.fromEntries(
-                        Object.entries(errors).map(([key, message]) => [key.replace(/^remove_/, ''), message]),
+                        Object.entries(errors).map(([key, message]) => [
+                            key.startsWith('map_') ? 'map_settings' : key.replace(/^remove_/, ''),
+                            message,
+                        ]),
                     ),
                 );
             },
@@ -112,7 +127,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                     <div className="flex min-w-0 flex-col gap-2">
                         <h1 className="type-display-lg">Pengaturan aplikasi</h1>
                         <p className="type-body-sm text-muted-foreground">
-                            Kelola identitas aplikasi, keamanan akun, dan tampilan autentikasi.
+                            Kelola identitas aplikasi, keamanan akun, tampilan autentikasi, dan peta.
                         </p>
                     </div>
                     {canUpdate && (
@@ -198,6 +213,57 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                                     />
                                 </div>
                             ))}
+                        </SettingsSection>
+                    </TabsContent>
+                    <TabsContent value="map" keepMounted>
+                        <SettingsSection
+                            title="Peta"
+                            description="Atur pusat dan zoom awal untuk peta lokasi pada aplikasi."
+                        >
+                            {activeTab === 'map' && (
+                                <LocationMap
+                                    id="map_settings"
+                                    value={{ latitude: form.data.map_latitude, longitude: form.data.map_longitude }}
+                                    initialZoom={form.data.map_zoom}
+                                    error={
+                                        [form.errors.map_latitude, form.errors.map_longitude, form.errors.map_zoom]
+                                            .filter(Boolean)
+                                            .join(' ') || undefined
+                                    }
+                                    {...(disabled
+                                        ? { mode: 'readonly' as const }
+                                        : {
+                                              mode: 'edit' as const,
+                                              onChange: (point) => {
+                                                  if (!point) return;
+                                                  form.setData((data) => ({
+                                                      ...data,
+                                                      map_latitude: point.latitude,
+                                                      map_longitude: point.longitude,
+                                                  }));
+                                                  form.clearErrors('map_latitude', 'map_longitude');
+                                              },
+                                              onZoomChange: (zoom) => {
+                                                  form.setData('map_zoom', zoom);
+                                                  form.clearErrors('map_zoom');
+                                              },
+                                          })}
+                                />
+                            )}
+                            <dl className="grid min-w-0 gap-4 md:grid-cols-3">
+                                {(
+                                    [
+                                        ['Lintang', form.data.map_latitude],
+                                        ['Bujur', form.data.map_longitude],
+                                        ['Zoom awal', form.data.map_zoom],
+                                    ] as const
+                                ).map(([label, value]) => (
+                                    <div key={label} className="flex min-w-0 flex-col gap-1">
+                                        <dt className="type-caption text-muted-foreground">{label}</dt>
+                                        <dd className="type-body-md wrap-anywhere">{value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
                         </SettingsSection>
                     </TabsContent>
                 </Tabs>

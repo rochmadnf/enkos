@@ -4,6 +4,9 @@ import { ApplicationSettingsSchema } from '@/schemas/application-settings';
 
 const values = {
     name: 'Aplikasi',
+    map_latitude: -2.5,
+    map_longitude: 118,
+    map_zoom: 4,
     password: '',
     login_image: null,
     password_image: null,
@@ -11,6 +14,37 @@ const values = {
     remove_password_image: false,
 };
 describe('application settings validation', () => {
+    it.each([
+        ['map_latitude', -91],
+        ['map_latitude', 91],
+        ['map_longitude', -181],
+        ['map_longitude', 181],
+        ['map_zoom', -0.1],
+        ['map_zoom', 19.1],
+        ['map_zoom', NaN],
+        ['map_latitude', Infinity],
+        ['map_longitude', -Infinity],
+        ['map_zoom', '4'],
+        ['map_zoom', undefined],
+    ])('rejects invalid %s: %s', (field, value) => {
+        const result = validate(ApplicationSettingsSchema, { ...values, [field]: value });
+        expect(result.success).toBe(false);
+        if (!result.success) expect(result.errors[field]).toBeTruthy();
+    });
+    it.each([
+        [0, 0, 8.75],
+        [-90, -180, 0],
+        [90, 180, 19],
+    ])('accepts map limits and zero', (latitude, longitude, zoom) => {
+        expect(
+            validate(ApplicationSettingsSchema, {
+                ...values,
+                map_latitude: latitude,
+                map_longitude: longitude,
+                map_zoom: zoom,
+            }).success,
+        ).toBe(true);
+    });
     it('allows an unchanged password and optional images', () =>
         expect(validate(ApplicationSettingsSchema, values).success).toBe(true));
     it.each([
