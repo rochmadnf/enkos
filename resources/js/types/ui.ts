@@ -15,4 +15,5 @@ export type AuthLayoutProps = {
     title?: string;
     description?: string;
     illustration?: 'login' | 'password';
+    centered?: boolean;
 };

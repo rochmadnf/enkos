@@ -8,7 +8,7 @@ export default function AccessUnavailable() {
     return (
         <>
             <Head title="Akses belum diberikan" />
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap justify-center gap-3">
                 <Button render={<Link href={unavailable()} />} nativeButton={false}>
                     Periksa akses
                 </Button>
@@ -20,6 +20,7 @@ export default function AccessUnavailable() {
     );
 }
 AccessUnavailable.layout = {
+    centered: true,
     title: 'Akses belum diberikan',
     description:
         'Akun Anda belum memiliki akses ke halaman aplikasi. Hubungi administrator untuk meminta akses, lalu pilih Periksa akses setelah akses diberikan.',
