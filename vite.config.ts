@@ -25,6 +25,9 @@ export default defineConfig({
             command: 'php artisan wayfinder:generate',
         }),
     ]),
+    resolve: {
+        tsconfigPaths: true,
+    },
     server: {
         watch: {
             ignored: [

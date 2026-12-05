@@ -25,7 +25,8 @@
         /* Completeness */
         "skipLibCheck": true /* Skip type checking all .d.ts files. */,
         "paths": {
-            "@/*": ["./resources/js/*"]
+            "@/*": ["./resources/js/*"],
+            "@public/*": ["./public/*"]
         },
         "jsx": "react-jsx"
     },
