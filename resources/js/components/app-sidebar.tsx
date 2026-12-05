@@ -1,3 +1,4 @@
+import { AppLogo } from '@/components/app-logo';
 import { navigationItems, isNavigationActive } from '@/navigation';
 import { NavUser } from '@/components/nav-user';
 import { Separator } from '@/components/ui/separator';
@@ -15,7 +16,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
-import { ArrowLeftDoubleIcon, Cancel01Icon, GasPipeIcon } from '@hugeicons/core-free-icons';
+import { ArrowLeftDoubleIcon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -77,6 +78,7 @@ function AppBrand({ collapsed }: { collapsed: boolean }) {
     return (
         <Link
             href={dashboard()}
+            aria-label={app.name}
             onClick={() => setOpenMobile(false)}
             aria-hidden={collapsed}
             tabIndex={collapsed ? -1 : undefined}
@@ -85,10 +87,13 @@ function AppBrand({ collapsed }: { collapsed: boolean }) {
                 collapsed && 'pointer-events-none opacity-0',
             )}
         >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <HugeiconsIcon icon={GasPipeIcon} className="size-5" aria-hidden="true" />
-            </span>
-            <span className="truncate type-display-sm">{app.name}</span>
+            <AppLogo
+                url={app.logo_url}
+                name={app.name}
+                className={app.logo_url ? 'h-12' : 'size-8'}
+                iconClassName="size-5"
+            />
+            {!app.logo_url && <span className="truncate type-display-sm">{app.name}</span>}
         </Link>
     );
 }

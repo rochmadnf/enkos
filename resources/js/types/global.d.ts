@@ -10,6 +10,7 @@ declare module '@inertiajs/core' {
                 name: string;
                 version: string;
                 map: MapSettings;
+                logo_url: string | null;
                 login_image_url: string | null;
                 password_image_url: string | null;
             };

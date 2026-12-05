@@ -23,8 +23,10 @@ class UpdateApplicationSettingRequest extends FormRequest
             'map_longitude' => FluentRule::numeric('Bujur')->required()->between(-180, 180),
             'map_zoom' => FluentRule::numeric('Zoom awal')->required()->between(0, 19),
             'password' => FluentRule::string('Kata sandi awal pengguna')->nullable()->min(8)->max(255),
-            'login_image' => FluentRule::image('Gambar halaman masuk')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max('2mb'),
-            'password_image' => FluentRule::image('Gambar halaman ganti kata sandi')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max('2mb'),
+            'logo' => FluentRule::image('Logo aplikasi')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max(5120)->width(800, message: 'Logo aplikasi harus berukuran 800 × 312 piksel.')->height(312, message: 'Logo aplikasi harus berukuran 800 × 312 piksel.'),
+            'remove_logo' => FluentRule::boolean('Hapus logo aplikasi')->sometimes(),
+            'login_image' => FluentRule::image('Gambar halaman masuk')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max(5120)->width(1200)->height(900),
+            'password_image' => FluentRule::image('Gambar halaman ganti kata sandi')->nullable()->mimes('jpg', 'jpeg', 'png', 'webp')->max(5120)->width(1200)->height(900),
             'remove_login_image' => FluentRule::boolean('Hapus gambar halaman masuk')->sometimes(),
             'remove_password_image' => FluentRule::boolean('Hapus gambar halaman ganti kata sandi')->sometimes(),
         ];

@@ -8,12 +8,27 @@ const values = {
     map_longitude: 118,
     map_zoom: 4,
     password: '',
+    logo: null,
+    remove_logo: false,
     login_image: null,
     password_image: null,
     remove_login_image: false,
     remove_password_image: false,
 };
 describe('application settings validation', () => {
+    it.each(['logo', 'login_image', 'password_image'] as const)(
+        'accepts %s up to five megabytes and rejects larger files',
+        (field) => {
+            const file = (size: number) => new File([new Uint8Array(size)], 'branding.png', { type: 'image/png' });
+            const accepted = validate(ApplicationSettingsSchema, { ...values, [field]: file(5 * 1024 * 1024) });
+            expect(accepted.success).toBe(true);
+            if (accepted.success) expect(accepted.data[field]).toBeInstanceOf(File);
+            const rejected = validate(ApplicationSettingsSchema, { ...values, [field]: file(5 * 1024 * 1024 + 1) });
+            expect(rejected.success).toBe(false);
+            if (!rejected.success) expect(rejected.errors[field]).toBeTruthy();
+        },
+    );
+
     it.each([
         ['map_latitude', -91],
         ['map_latitude', 91],
@@ -71,9 +86,9 @@ describe('application settings validation', () => {
             'Gambar halaman masuk harus berformat JPEG, PNG, atau WebP.',
         ],
         [
-            { password_image: new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }) },
+            { password_image: new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }) },
             'password_image',
-            'Gambar halaman ganti kata sandi berukuran maksimal 2 MB.',
+            'Gambar halaman ganti kata sandi berukuran maksimal 5 MB.',
         ],
     ])('rejects invalid settings', (changes, field, message) => {
         const result = validate(ApplicationSettingsSchema, { ...values, ...changes });

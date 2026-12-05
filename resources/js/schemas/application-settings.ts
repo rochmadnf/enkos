@@ -5,7 +5,7 @@ const image = (label: string) =>
         v.pipe(
             v.file(`${label} harus berupa berkas gambar.`),
             v.mimeType(['image/jpeg', 'image/png', 'image/webp'], `${label} harus berformat JPEG, PNG, atau WebP.`),
-            v.maxSize(2 * 1024 * 1024, `${label} berukuran maksimal 2 MB.`),
+            v.maxSize(5 * 1024 * 1024, `${label} berukuran maksimal 5 MB.`),
         ),
     );
 const mapNumber = (label: string) =>
@@ -56,6 +56,8 @@ export const ApplicationSettingsSchema = v.object({
         v.check((value) => value === '' || value.length >= 8, 'Kata sandi awal pengguna minimal 8 karakter.'),
         v.maxLength(255, 'Kata sandi awal pengguna tidak boleh lebih dari 255 karakter.'),
     ),
+    logo: image('Logo aplikasi'),
+    remove_logo: v.boolean('Hapus logo aplikasi harus memiliki nilai benar atau salah.'),
     login_image: image('Gambar halaman masuk'),
     password_image: image('Gambar halaman ganti kata sandi'),
     remove_login_image: v.boolean('Hapus gambar halaman masuk harus memiliki nilai benar atau salah.'),

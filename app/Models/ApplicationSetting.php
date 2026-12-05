@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'initial_password', 'login_image_path', 'password_image_path', 'map_latitude', 'map_longitude', 'map_zoom'])]
+#[Fillable(['name', 'initial_password', 'logo_path', 'login_image_path', 'password_image_path', 'map_latitude', 'map_longitude', 'map_zoom'])]
 #[Hidden(['initial_password'])]
 class ApplicationSetting extends Model
 {
@@ -40,11 +40,12 @@ class ApplicationSetting extends Model
         ];
     }
 
-    /** @return array{name: string, login_image_url: ?string, password_image_url: ?string} */
+    /** @return array{name: string, logo_url: ?string, login_image_url: ?string, password_image_url: ?string} */
     public function branding(): array
     {
         return [
             'name' => $this->name,
+            'logo_url' => $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null,
             'login_image_url' => $this->login_image_path ? Storage::disk('public')->url($this->login_image_path) : null,
             'password_image_url' => $this->password_image_path ? Storage::disk('public')->url($this->password_image_path) : null,
         ];

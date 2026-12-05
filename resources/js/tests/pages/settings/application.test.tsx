@@ -12,6 +12,7 @@ vi.mock('@/components/app-head', () => ({ AppHead: () => null }));
 
 const settings = {
     name: 'Aplikasi',
+    logo_url: null,
     initial_password: 'SavedPassword123',
     login_image_url: null,
     password_image_url: null,
@@ -19,6 +20,27 @@ const settings = {
 };
 
 describe('application settings fields', () => {
+    it('places the horizontal logo above the name and offers crop actions for persisted branding', () => {
+        const html = renderToStaticMarkup(
+            <ApplicationSettings
+                settings={{
+                    ...settings,
+                    logo_url: '/logo.webp',
+                    login_image_url: '/login.webp',
+                    password_image_url: '/password.webp',
+                }}
+            />,
+        );
+        expect(html.indexOf('for="logo"')).toBeLessThan(html.indexOf('for="name"'));
+        expect(html).not.toContain('data-shape="circle"');
+        for (const label of ['logo aplikasi', 'gambar halaman masuk', 'gambar halaman ganti kata sandi']) {
+            expect(html).toContain(`aria-label="Ganti ${label}"`);
+            expect(html).toContain(`aria-label="Hapus ${label}"`);
+        }
+        expect(html).toContain('800 × 312 piksel');
+        expect(html).toContain('1200 × 900 piksel');
+    });
+
     it('prefills a masked password with an accessible non-submit visibility action for editors', () => {
         auth.can['settings.update'] = true;
         const html = renderToStaticMarkup(<ApplicationSettings settings={settings} />);

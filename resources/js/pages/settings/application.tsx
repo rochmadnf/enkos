@@ -10,12 +10,15 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import type { AppLayoutProps } from '@/types/ui';
+import { AppLogo } from '@/components/app-logo';
+import { PHOTO_PRESETS } from '@/lib/photos/editor';
 import { AppHead } from '@/components/app-head';
 import { LocationMap } from '@/components/map/location-map';
 import type { MapSettings } from '@/lib/maps/initial-viewport';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Frame, FrameHeader, FrameTitle, FramePanel } from '@/components/ui/frame';
 import { Separator } from '@/components/ui/separator';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -30,6 +33,7 @@ import { edit, update } from '@/actions/App/Http/Controllers/ApplicationSettingC
 type Settings = {
     name: string;
     initial_password?: string;
+    logo_url: string | null;
     login_image_url: string | null;
     password_image_url: string | null;
     map: MapSettings;
@@ -83,6 +87,8 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
             map_longitude: settings.map.center.longitude,
             map_zoom: settings.map.zoom,
             password: canUpdate ? (settings.initial_password ?? '') : '',
+            logo: null,
+            remove_logo: false,
             login_image: null,
             password_image: null,
             remove_login_image: false,
@@ -94,7 +100,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                 if (!field) return;
                 const tab = field.startsWith('map_')
                     ? 'map'
-                    : field === 'name'
+                    : ['name', 'logo', 'remove_logo'].includes(field)
                       ? 'identity'
                       : field === 'password'
                         ? 'security'
@@ -146,7 +152,14 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                             form.setData('password', saved.initial_password ?? '');
                             form.setDefaults('password', saved.initial_password ?? '');
                             setPasswordVisible(false);
-                            form.reset('login_image', 'password_image', 'remove_login_image', 'remove_password_image');
+                            form.reset(
+                                'logo',
+                                'remove_logo',
+                                'login_image',
+                                'password_image',
+                                'remove_login_image',
+                                'remove_password_image',
+                            );
                         },
                     });
                 }}
@@ -176,8 +189,29 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                     <TabsContent value="identity" keepMounted>
                         <SettingsSection
                             title="Identitas aplikasi"
-                            description="Atur nama yang digunakan pada aplikasi."
+                            description="Atur logo dan nama yang digunakan pada aplikasi."
                         >
+                            <SettingsImageField
+                                id="logo"
+                                label="Logo aplikasi"
+                                file={form.data.logo}
+                                currentUrl={settings.logo_url}
+                                removed={form.data.remove_logo}
+                                output={PHOTO_PRESETS.logo}
+                                previewClassName="min-h-0 w-full max-h-none"
+                                fallback={<AppLogo className="size-24" iconClassName="size-16" />}
+                                error={form.errors.logo ?? form.errors.remove_logo}
+                                disabled={disabled}
+                                onChange={(file) => {
+                                    form.setData((data) => ({ ...data, logo: file, remove_logo: false }));
+                                    form.clearErrors('logo', 'remove_logo');
+                                }}
+                                onRemove={() => {
+                                    form.setData((data) => ({ ...data, logo: null, remove_logo: true }));
+                                    form.clearErrors('logo', 'remove_logo');
+                                }}
+                            />
+                            <Separator />
                             <FormField
                                 {...bind('name')}
                                 label="Nama aplikasi"
@@ -264,39 +298,66 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                         </SettingsSection>
                     </TabsContent>
                     <TabsContent value="appearance" keepMounted>
-                        <SettingsSection
-                            title="Tampilan autentikasi"
-                            description="Atur gambar pada halaman masuk dan penggantian kata sandi."
-                        >
-                            {(['login_image', 'password_image'] as const).map((field, index) => (
-                                <div key={field} className="flex min-w-0 flex-col gap-4">
-                                    {index > 0 && <Separator />}
-                                    <SettingsImageField
-                                        id={field}
-                                        label={
-                                            field === 'login_image'
-                                                ? 'Gambar halaman masuk'
-                                                : 'Gambar halaman ganti kata sandi'
-                                        }
-                                        file={form.data[field]}
-                                        currentUrl={settings[`${field}_url`]}
-                                        removed={form.data[`remove_${field}`]}
-                                        error={form.errors[field] ?? form.errors[`remove_${field}`]}
-                                        disabled={disabled}
-                                        onChange={(file) => {
-                                            form.setData(field, file);
-                                            form.setData(`remove_${field}`, false);
-                                            form.clearErrors(field, `remove_${field}`);
-                                        }}
-                                        onRemove={() => {
-                                            form.setData(field, null);
-                                            form.setData(`remove_${field}`, true);
-                                            form.clearErrors(field, `remove_${field}`);
-                                        }}
-                                    />
-                                </div>
-                            ))}
-                        </SettingsSection>
+                        <section aria-label="Tampilan autentikasi" className="flex min-w-0 flex-col gap-4">
+                            <div className="flex flex-col gap-2">
+                                <h2 className="type-title-md">Tampilan autentikasi</h2>
+                                <p className="type-body-sm text-muted-foreground">
+                                    Atur gambar pada halaman masuk dan penggantian kata sandi.
+                                </p>
+                            </div>
+                            <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                                {(['login_image', 'password_image'] as const).map((field) => (
+                                    <Frame
+                                        key={field}
+                                        stacked
+                                        dense
+                                        role="region"
+                                        aria-labelledby={`${field}-title`}
+                                        className="min-w-0"
+                                    >
+                                        <FrameHeader>
+                                            <FrameTitle id={`${field}-title`}>
+                                                {field === 'login_image'
+                                                    ? 'Gambar halaman masuk'
+                                                    : 'Gambar halaman ganti kata sandi'}
+                                            </FrameTitle>
+                                        </FrameHeader>
+                                        <FramePanel className="flex min-w-0 items-center justify-center **:data-[slot=field-label]:sr-only">
+                                            <SettingsImageField
+                                                id={field}
+                                                label={
+                                                    field === 'login_image'
+                                                        ? 'Gambar halaman masuk'
+                                                        : 'Gambar halaman ganti kata sandi'
+                                                }
+                                                file={form.data[field]}
+                                                currentUrl={settings[`${field}_url`]}
+                                                removed={form.data[`remove_${field}`]}
+                                                error={form.errors[field] ?? form.errors[`remove_${field}`]}
+                                                disabled={disabled}
+                                                previewClassName="mx-auto min-h-0 w-full max-w-[calc(20rem*4/3)]"
+                                                onChange={(file) => {
+                                                    form.setData((data) => ({
+                                                        ...data,
+                                                        [field]: file,
+                                                        [`remove_${field}`]: false,
+                                                    }));
+                                                    form.clearErrors(field, `remove_${field}`);
+                                                }}
+                                                onRemove={() => {
+                                                    form.setData((data) => ({
+                                                        ...data,
+                                                        [field]: null,
+                                                        [`remove_${field}`]: true,
+                                                    }));
+                                                    form.clearErrors(field, `remove_${field}`);
+                                                }}
+                                            />
+                                        </FramePanel>
+                                    </Frame>
+                                ))}
+                            </div>
+                        </section>
                     </TabsContent>
                     <TabsContent value="map" keepMounted>
                         <SettingsSection

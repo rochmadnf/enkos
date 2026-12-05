@@ -11,13 +11,13 @@ use Throwable;
 
 class ApplicationSettings
 {
-    /** @param array{name: string, map_latitude: float|string, map_longitude: float|string, map_zoom: float|string, password?: ?string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
+    /** @param array{name: string, map_latitude: float|string, map_longitude: float|string, map_zoom: float|string, password?: ?string, logo?: ?UploadedFile, remove_logo?: bool|string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
     public static function update(array $data): void
     {
         $uploaded = [];
         $oldPaths = [];
         try {
-            foreach (['login_image' => 'Gambar halaman masuk', 'password_image' => 'Gambar halaman ganti kata sandi'] as $field => $label) {
+            foreach (['logo' => 'Logo aplikasi', 'login_image' => 'Gambar halaman masuk', 'password_image' => 'Gambar halaman ganti kata sandi'] as $field => $label) {
                 if (! isset($data[$field])) {
                     continue;
                 }
@@ -42,7 +42,7 @@ class ApplicationSettings
                 if (isset($data['password']) && $data['password'] !== '') {
                     $settings->initial_password = $data['password'];
                 }
-                foreach (['login_image', 'password_image'] as $field) {
+                foreach (['logo', 'login_image', 'password_image'] as $field) {
                     if (isset($uploaded[$field]) || filter_var($data["remove_{$field}"] ?? false, FILTER_VALIDATE_BOOLEAN)) {
                         if ($old = $settings->getAttribute("{$field}_path")) {
                             $oldPaths[] = $old;
