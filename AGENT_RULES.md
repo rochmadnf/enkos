@@ -51,14 +51,14 @@ Read this file at the start of every task in this repository, before planning, i
 - Extend a shared component only when the requirement belongs to its reusable responsibility. Preserve existing callers and accessibility behavior.
 - Extract shared components when there is a concrete reuse need or a clear responsibility boundary, rather than for hypothetical future use.
 
-## Pilihan pada Input Baru atau yang Diubah
+## Choices for New or Modified Inputs
 
-- Gunakan pilihan sederhana untuk himpunan tetap dengan paling banyak lima pilihan.
-- Gunakan combobox dengan pencarian lokal untuk himpunan tetap yang memiliki lebih dari lima pilihan, seperti Agama dan Hubungan.
-- Gunakan combobox remote untuk data yang berasal dari basis data, seperti Jabatan, Peran, dan Akun. Pencarian dilakukan di server dengan pagination, keadaan memuat, hasil kosong, kegagalan, dan aksi coba lagi.
-- Pertahankan label pilihan yang sedang tersimpan meskipun tidak ada pada halaman hasil pencarian. Terapkan pola yang sama pada filter terkait.
-- Gunakan Wayfinder dan validasi Valibot sebelum permintaan pencarian, termasuk permintaan debounced. Izin, keberadaan data, dan pembatasan bisnis tetap diperiksa di server.
-- Aturan ini berlaku pada input baru atau yang sedang diubah. Jangan memigrasikan seluruh form lama di luar cakupan pekerjaan.
+- Use a simple choice control for fixed sets with at most five options.
+- Use a combobox with local search for fixed sets with more than five options, such as religion and relationship.
+- Use a remote combobox for data sourced from the database, such as job positions, roles, and accounts. Perform searches on the server with pagination, loading, empty results, failure feedback, and a retry action.
+- Preserve the saved option's label even when it is absent from the current search results page. Apply the same pattern to related filters.
+- Use Wayfinder and Valibot validation before search requests, including debounced requests. Keep permission checks, data existence checks, and business restrictions on the server.
+- Apply these rules to new inputs and inputs being modified. Do not migrate existing forms outside the task's scope.
 
 ## Task Scope and Change Discipline
 
@@ -91,7 +91,7 @@ Read this file at the start of every task in this repository, before planning, i
 - Before every commit, including documentation, test, refactor, and tooling commits, resolve the current `app.version` with `php artisan config:show app.version`. Do not infer the version from Git tags, package versions, or the latest release filename. If an approved version change is part of the commit, use the resulting `app.version`.
 - Read `resources/releases/{app.version}.md` before preparing the commit. Create the file if it does not exist; maintaining this file is required by this workflow.
 - Record the actual additions, changes, and fixes included in that commit. For multiple commits, update the release notes separately for each commit's scope instead of recording all pending work in the first commit.
-- Write in Bahasa Indonesia. Use `## Feature title` followed by bullet points for additions and changes. Put fixes under `### Perbaikan` within the related feature section, before the next `##` heading. Do not collect fixes in a standalone `## Perbaikan` section or add an empty corrections subsection. Follow the existing release format and do not add an introductory paragraph about development history or commit ranges.
+- Write release notes in Indonesian. Use `## Feature title` followed by bullet points for additions and changes. Put fixes under `### Perbaikan` within the related feature section, before the next `##` heading. Do not collect fixes in a standalone `## Perbaikan` section or add an empty corrections subsection. Follow the existing release format and do not add an introductory paragraph about development history or commit ranges.
 - Preserve existing release notes and avoid duplicate entries. Extend an existing item when it already covers the same change, while keeping the new result clear.
 - Stage the release-note update together with its related changes and include it in the same commit. Check the staged diff against the notes before committing; do not defer the notes to a later commit.
 - Do not change `app.version` solely to write release notes. Version changes require the user's instruction or approval.
