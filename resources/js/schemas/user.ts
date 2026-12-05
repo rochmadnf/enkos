@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 
 export const UserSchema = v.object({
+    sync_employee_email: v.optional(v.boolean()),
     name: v.pipe(
         v.string('Nama harus berupa teks.'),
         v.trim(),

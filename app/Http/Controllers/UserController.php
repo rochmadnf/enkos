@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Role;
@@ -22,7 +23,7 @@ class UserController extends Controller
     {
         $filters = $request->validated();
         $actor = $request->user();
-        $query = User::query()->whereKeyNot($actor->getKey())->with('roles')->orderBy('name')->orderBy('id');
+        $query = User::query()->whereKeyNot($actor->getKey())->with(['roles', 'employee:id,user_id,is_active'])->orderBy('name')->orderBy('id');
         if ($keyword = $filters['keyword'] ?? null) {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$keyword}%")->orWhere('username', 'like', "%{$keyword}%")->orWhere('email', 'like', "%{$keyword}%"));
         }
@@ -38,7 +39,8 @@ class UserController extends Controller
             ...$user->toArray(),
             'can' => ['change_status' => $actor->can('users.update') && ! $actor->is($user)
                 && ($actor->hasRole('Super Admin') || ! $user->hasRole('Super Admin'))
-                && ! ($user->is_active && $user->hasRole('Super Admin') && $activeSuperAdmins <= 1)],
+                && ! ($user->is_active && $user->hasRole('Super Admin') && $activeSuperAdmins <= 1)
+                && ($user->is_active || ! $user->employee || $user->employee->is_active || $actor->can('users.activate-inactive-employee'))],
         ]);
 
         return inertia('users/index', ['resources' => $resources, 'filters' => $filters, 'roles' => fn () => $this->roles($request)]);
@@ -58,7 +60,7 @@ class UserController extends Controller
     {
         Access::protect($request->user(), $user);
 
-        return inertia('users/form', ['record' => $user->load('roles'), 'roles' => fn () => $this->roles($request)]);
+        return inertia('users/form', ['record' => $user->load(['roles', 'employee:id,user_id,name,is_active']), 'canActivate' => $user->is_active || ! $user->employee || $user->employee->is_active || $request->user()->can('users.activate-inactive-employee'), 'roles' => fn () => $this->roles($request)]);
     }
 
     public function store(SaveUserRequest $request): RedirectResponse
@@ -69,7 +71,7 @@ class UserController extends Controller
             $data = $request->validated();
             $role = Role::findById($data['role_id'], 'web');
             Access::protect($request->user(), role: $role->name);
-            $user = User::create([...$request->safe()->except(['role_id']), 'password' => $initialPassword, 'must_change_password' => true]);
+            $user = User::create([...$request->safe()->except(['role_id', 'sync_employee_email']), 'password' => $initialPassword, 'must_change_password' => true]);
             $user->syncRoles([$role]);
         });
 
@@ -89,7 +91,11 @@ class UserController extends Controller
                 Access::protectLast($user);
             }
             abort_if($request->user()->is($user) && ! $request->boolean('is_active'), 403);
-            $user->update($request->safe()->except(['role_id']));
+            Access::protectAccountActivation($request->user(), $user, $request->boolean('is_active'));
+            if ($user->email !== $request->input('email') && $request->boolean('sync_employee_email')) {
+                $user->employee()->update(['email' => $request->input('email')]);
+            }
+            $user->update($request->safe()->except(['role_id', 'sync_employee_email']));
             $user->syncRoles([$role]);
             if (! $user->is_active) {
                 Access::revokeSessions($user);
@@ -109,6 +115,9 @@ class UserController extends Controller
             Access::protect($request->user(), $user);
             Access::protectLast($user);
             abort_if($request->user()->is($user), 403);
+            if ($user->employee()->exists()) {
+                throw ValidationException::withMessages(['user' => 'Akun ini masih terhubung ke pegawai dan tidak dapat dihapus.']);
+            }
             Access::revokeSessions($user);
             $user->delete();
         });
@@ -125,6 +134,7 @@ class UserController extends Controller
             $user->refresh();
             Access::protect($request->user(), $user);
             $active = $request->boolean('is_active');
+            Access::protectAccountActivation($request->user(), $user, $active);
             if (! $active) {
                 Access::protectLast($user);
                 abort_if($request->user()->is($user), 403);

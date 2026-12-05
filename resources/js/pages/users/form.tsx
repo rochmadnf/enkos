@@ -2,6 +2,7 @@ import { setLayoutProps } from '@inertiajs/react';
 import type { AppLayoutProps } from '@/types/ui';
 import { AppHead as Head } from '@/components/app-head';
 import { useValibotForm } from '@/hooks/use-valibot-form';
+import { validate, focusFirstError } from '@/lib/validation';
 import { UserSchema } from '@/schemas/user';
 import { Link, router } from '@inertiajs/react';
 import { BackButton } from '@/components/back-button';
@@ -11,6 +12,16 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useEffect, useRef, useState } from 'react';
 import { RoleCombobox } from '@/components/role-combobox';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from '@/components/ui/dialog';
 import { RequiredMark } from '@/components/required-mark';
 import { index, create, edit, store, update } from '@/actions/App/Http/Controllers/UserController';
 import type { UserRecord } from './index';
@@ -18,18 +29,28 @@ export default function UserForm({
     record,
     roles,
     initialPassword,
+    canActivate = true,
 }: {
     initialPassword?: string;
+    canActivate?: boolean;
     record: UserRecord | null;
     roles: { id: number; name: string }[];
 }) {
     const { form, submit, bind } = useValibotForm(UserSchema, {
+        sync_employee_email: false,
         name: record?.name ?? '',
         username: record?.username ?? '',
         email: record?.email ?? '',
         role_id: String(record?.roles[0]?.id ?? ''),
         is_active: record?.is_active ?? true,
     });
+    const [emailDialog, setEmailDialog] = useState(false);
+    const [emailDecision, setEmailDecision] = useState<boolean | null>(null);
+    useEffect(() => {
+        if (emailDecision === null || !record) return;
+        submit('put', update.url(record.id));
+        setEmailDecision(null);
+    }, [emailDecision, record, submit]);
     const [loadingRoles, setLoadingRoles] = useState(false);
     const [rolesError, setRolesError] = useState('');
     const roleRequest = useRef<{ cancel: () => void } | null>(null);
@@ -81,7 +102,16 @@ export default function UserForm({
                 className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (record) {
+                    const result = validate(UserSchema, form.data);
+                    if (!result.success) {
+                        form.clearErrors();
+                        form.setError(result.errors);
+                        focusFirstError(result.errors);
+                        return;
+                    }
+                    if (record?.employee && form.data.email !== record.email) {
+                        setEmailDialog(true);
+                    } else if (record) {
                         submit('put', update.url(record.id));
                     } else {
                         submit('post', store.url());
@@ -128,6 +158,7 @@ export default function UserForm({
                             <Checkbox
                                 id="is_active"
                                 name="is_active"
+                                disabled={!canActivate && !record?.is_active}
                                 aria-invalid={Boolean(form.errors.is_active)}
                                 aria-describedby={form.errors.is_active ? 'is_active-error' : undefined}
                                 checked={form.data.is_active}
@@ -141,6 +172,11 @@ export default function UserForm({
                     </Field>
                     {form.errors.is_active && <FieldError id="is_active-error">{form.errors.is_active}</FieldError>}
                 </Field>
+                {!canActivate && (
+                    <p className="type-body-sm text-muted-foreground">
+                        Aktivasi akun pegawai Tidak Aktif memerlukan hak akses khusus.
+                    </p>
+                )}
                 {!record && (
                     <p className="rounded-md bg-muted p-4 type-body-sm">
                         Kata sandi awal: <strong>{initialPassword}</strong>. Pengguna wajib menggantinya setelah masuk
@@ -156,6 +192,39 @@ export default function UserForm({
                     </Button>
                 </div>
             </form>
+            <Dialog open={emailDialog} onOpenChange={setEmailDialog}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Samakan email pegawai?</DialogTitle>
+                        <DialogDescription>Apakah email pada data pegawaimu mengikuti email baru?</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex flex-wrap gap-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                form.setData('sync_employee_email', false);
+                                setEmailDecision(false);
+                                setEmailDialog(false);
+                            }}
+                        >
+                            <HugeiconsIcon icon={Cancel01Icon} className="size-5" />
+                            Tidak, simpan akun saja
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                form.setData('sync_employee_email', true);
+                                setEmailDecision(true);
+                                setEmailDialog(false);
+                            }}
+                        >
+                            <HugeiconsIcon icon={Tick02Icon} className="size-5" />
+                            Ya, samakan
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

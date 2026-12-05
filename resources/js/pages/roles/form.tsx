@@ -13,6 +13,7 @@ import { index, create, edit, store, update } from '@/actions/App/Http/Controlle
 const groups: Record<string, string> = {
     dashboard: 'Dashboard',
     users: 'Pengguna',
+    employees: 'Pegawai',
     roles: 'Peran dan Hak Akses',
     'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',
@@ -23,6 +24,7 @@ const actions: Record<string, string> = {
     update: 'Ubah',
     delete: 'Hapus',
     'reset-password': 'Atur ulang kata sandi',
+    'activate-inactive-employee': 'Aktifkan akun milik pegawai tidak aktif',
 };
 export default function RoleForm({
     record,

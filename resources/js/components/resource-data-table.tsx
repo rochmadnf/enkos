@@ -9,7 +9,15 @@ import { DataTableFooter } from '@/components/data-table/footer';
 import { DataTableSearch } from '@/components/data-table/search';
 import { FieldError } from '@/components/ui/field';
 import type { ReactNode } from 'react';
-export type ListingFilters = { keyword?: string; role_id?: string; status?: string; per_page?: number; page?: number };
+export type ListingFilters = {
+    job_position_id?: string;
+    employment_type?: string;
+    keyword?: string;
+    role_id?: string;
+    status?: string;
+    per_page?: number;
+    page?: number;
+};
 export type DataTableToolbarContext = {
     isLoading: boolean;
     applyFilters: (changes: Partial<ListingFilters>, onSuccess?: () => void) => void;

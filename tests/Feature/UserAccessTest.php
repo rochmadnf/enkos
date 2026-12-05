@@ -30,7 +30,8 @@ function userPayload(): array
 it('grants the initial permission matrix through Gate', function (string $role, bool $manage) {
     $user = manager($role);
     expect($user->can('dashboard.view'))->toBeTrue();
-    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update']) as $permission) {
+    expect($user->can('users.activate-inactive-employee'))->toBe($role === 'Super Admin');
+    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update', 'users.activate-inactive-employee']) as $permission) {
         expect($user->can($permission))->toBe($manage);
     }
 })->with([['Super Admin', true], ['Owner', true], ['Admin', true], ['Finance', false], ['Kasir', false]]);

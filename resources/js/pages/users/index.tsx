@@ -24,6 +24,7 @@ export type UserRecord = {
     email: string;
     is_active: boolean;
     can: { change_status: boolean };
+    employee?: { id: number; name?: string; is_active: boolean } | null;
     roles: { id: number; name: string }[];
 };
 export default function UsersIndex({

@@ -8,7 +8,11 @@ describe('job position navigation', () => {
         expect(position).toMatchObject({ section: 'Data Master', placement: 'main', title: 'Jabatan' });
         expect(titles.indexOf('Jabatan')).toBeGreaterThan(titles.indexOf('Peran dan Hak Akses'));
         expect(titles.indexOf('Jabatan')).toBeLessThan(titles.indexOf('Pengaturan'));
-        for (const title of ['Pegawai', 'Mitra', 'Lokasi']) expect(titles).not.toContain(title);
+        expect(navigationItems.find((item) => item.title === 'Pegawai')).toMatchObject({
+            permission: 'employees.view',
+            section: 'Tim & Mitra',
+        });
+        for (const title of ['Mitra', 'Lokasi']) expect(titles).not.toContain(title);
         if (!position) throw new Error('Menu Jabatan tidak ditemukan');
         expect(isNavigationActive('/job-positions/5/edit?source=list', position)).toBe(true);
         expect(isNavigationActive('/job-positions/create', position)).toBe(true);

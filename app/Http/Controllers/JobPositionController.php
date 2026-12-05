@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ListingRequest;
 use App\Http\Requests\SaveJobPositionRequest;
 use App\Models\MasterData\JobPosition;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,15 +49,32 @@ class JobPositionController extends Controller
 
     public function update(SaveJobPositionRequest $request, JobPosition $jobPosition): RedirectResponse
     {
-        $jobPosition->update($request->validated());
+        DB::transaction(function () use ($request, $jobPosition): void {
+            $position = JobPosition::whereKey($jobPosition->id)->lockForUpdate()->firstOrFail();
+            if ($request->boolean('only_one') && $position->employees()->where('is_active', true)->count() > 1) {
+                throw ValidationException::withMessages(['only_one' => 'Jabatan ini masih digunakan lebih dari satu pegawai aktif.']);
+            }
+            $position->update($request->validated());
+        });
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Jabatan berhasil diperbarui.']);
 
         return to_route('job-positions.index');
     }
 
+    public function employees(ListingRequest $request, JobPosition $jobPosition): JsonResponse
+    {
+        return response()->json($jobPosition->employees()->orderBy('name')->orderBy('id')->paginate(15, ['id', 'name', 'is_active']));
+    }
+
     public function destroy(JobPosition $jobPosition): RedirectResponse
     {
-        $jobPosition->delete();
+        DB::transaction(function () use ($jobPosition): void {
+            $position = JobPosition::whereKey($jobPosition->id)->lockForUpdate()->firstOrFail();
+            if ($position->employees()->exists()) {
+                throw ValidationException::withMessages(['job_position' => 'Jabatan ini sudah digunakan pegawai dan tidak dapat dihapus.']);
+            }
+            $position->delete();
+        });
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Jabatan berhasil dihapus.']);
 
         return to_route('job-positions.index');

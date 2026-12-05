@@ -16,6 +16,8 @@ const positiveInteger = (label: string) =>
         v.safeInteger(`${label} harus berupa bilangan bulat yang valid.`),
     );
 export const ListingSchema = v.object({
+    job_position_id: v.optional(optionalRole),
+    employment_type: v.optional(v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.')),
     keyword: v.optional(
         v.pipe(
             v.string('Pencarian harus berupa teks.'),

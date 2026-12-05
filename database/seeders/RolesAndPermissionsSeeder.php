@@ -14,8 +14,16 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         $newJobPositionPermissions = [];
+        $newEmployeePermissions = [];
+        $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::EMPLOYEE_PERMISSIONS, true)) {
+                $newEmployeePermissions[] = $name;
+            }
+            if ($permission->wasRecentlyCreated && $name === 'users.activate-inactive-employee') {
+                $newExceptionPermission = true;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::JOB_POSITION_PERMISSIONS, true)) {
                 $newJobPositionPermissions[] = $name;
             }
@@ -24,10 +32,16 @@ class RolesAndPermissionsSeeder extends Seeder
         foreach (Access::ROLES as $name) {
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
-                $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update']));
+                $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
                 $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ['dashboard.view']);
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            if ($newEmployeePermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
+                $role->givePermissionTo($newEmployeePermissions);
+            }
+            if ($newExceptionPermission && $name === 'Super Admin') {
+                $role->givePermissionTo('users.activate-inactive-employee');
             }
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();

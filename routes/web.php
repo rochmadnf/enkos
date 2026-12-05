@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/settings/application', [ApplicationSettingController::class, 'edit'])->name('settings.application.edit')->can('settings.view');
@@ -25,6 +27,13 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::delete("{$prefix}/{{$parameter}}", [$controller, 'destroy'])->name("{$prefix}.destroy")->can("{$prefix}.delete");
     }
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status.update')->can('users.update');
+    Route::get('/employees/accounts', [EmployeeController::class, 'accounts'])->name('employees.accounts')->middleware(PermissionMiddleware::class.':employees.create|employees.update');
+    Route::get('/employees/positions', [EmployeeController::class, 'positions'])->name('employees.positions')->middleware(PermissionMiddleware::class.':employees.create|employees.update');
+    Route::get('/employees/filter-positions', [EmployeeController::class, 'filterPositions'])->name('employees.filter-positions')->can('employees.view');
+    Route::get('/employees/roles', [EmployeeController::class, 'roles'])->name('employees.roles')->middleware(PermissionMiddleware::class.':employees.create|employees.update');
+    Route::get('/employees/{employee}/photo', [EmployeeController::class, 'photo'])->name('employees.photo')->middleware(PermissionMiddleware::class.':employees.view|employees.update');
+    Route::resource('employees', EmployeeController::class)->except('destroy')->middlewareFor(['index', 'show'], 'can:employees.view')->middlewareFor(['create', 'store'], 'can:employees.create')->middlewareFor(['edit', 'update'], 'can:employees.update');
+    Route::get('/job-positions/{job_position}/employees', [JobPositionController::class, 'employees'])->name('job-positions.employees')->can('employees.view');
     Route::resource('job-positions', JobPositionController::class)->except('show')->middlewareFor(['index'], 'can:job-positions.view')->middlewareFor(['create', 'store'], 'can:job-positions.create')->middlewareFor(['edit', 'update'], 'can:job-positions.update')->middlewareFor(['destroy'], 'can:job-positions.delete');
     Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password')->can('users.reset-password')->middleware('throttle:6,1');
 });

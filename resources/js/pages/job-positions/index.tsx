@@ -27,7 +27,12 @@ export default function JobPositionsIndex({
     const columns = helper.columns([
         helper.accessor('name', {
             header: 'Nama jabatan',
-            cell: ({ row }) => <JobPositionEmployeesDialog name={row.original.name} />,
+            cell: ({ row }) =>
+                auth.can['employees.view'] ? (
+                    <JobPositionEmployeesDialog positionId={row.original.id} name={row.original.name} />
+                ) : (
+                    row.original.name
+                ),
         }),
         helper.accessor('is_active', {
             header: 'Status',

@@ -1,10 +1,12 @@
 import { dashboard } from '@/routes';
+import { index as employeesIndex } from '@/actions/App/Http/Controllers/EmployeeController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/UserController';
 import { index as rolesIndex } from '@/actions/App/Http/Controllers/RoleController';
 import { index as jobPositionsIndex } from '@/actions/App/Http/Controllers/JobPositionController';
 import { edit as settingsEdit } from '@/actions/App/Http/Controllers/ApplicationSettingController';
 import {
     CircleGaugeIcon,
+    FileUserIcon,
     UserGroup02Icon,
     UserKeyIcon,
     Settings02Icon,
@@ -19,6 +21,15 @@ export const navigationItems = [
         permission: 'dashboard.view',
         section: null,
         group: false,
+        placement: 'main',
+    },
+    {
+        title: 'Pegawai',
+        href: employeesIndex(),
+        icon: FileUserIcon,
+        permission: 'employees.view',
+        section: 'Tim & Mitra',
+        group: true,
         placement: 'main',
     },
     {
