@@ -18,12 +18,21 @@ beforeEach(function () {
     $this->admin->syncRoles(['Super Admin']);
 });
 
-it('renders settings without exposing the existing password', function () {
+it('provides the existing password to settings editors', function () {
     ApplicationSetting::factory()->create(['initial_password' => 'PrivateDefault123']);
 
     $this->actingAs($this->admin)->get('/settings/application')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('settings/application')
-            ->missing('settings.initial_password')->missing('settings.password'))
+            ->where('settings.initial_password', 'PrivateDefault123')
+            ->missing('app.initial_password')->missing('settings.password'));
+});
+
+it('does not expose the existing password to settings readers', function () {
+    ApplicationSetting::factory()->create(['initial_password' => 'PrivateDefault123']);
+    $reader = User::factory()->create();
+    $reader->givePermissionTo('settings.view');
+    $this->actingAs($reader)->get(route('settings.application.edit'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->missing('settings.initial_password')->missing('app.initial_password'))
         ->assertDontSee('PrivateDefault123');
 });
 

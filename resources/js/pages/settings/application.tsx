@@ -4,6 +4,8 @@ import {
     Image03Icon,
     ShieldKeyIcon,
     MapsIcon,
+    ViewIcon,
+    ViewOffIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
@@ -15,6 +17,9 @@ import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SettingsImageField } from '@/components/settings-image-field';
 import { useValibotForm } from '@/hooks/use-valibot-form';
@@ -24,6 +29,7 @@ import { edit, update } from '@/actions/App/Http/Controllers/ApplicationSettingC
 
 type Settings = {
     name: string;
+    initial_password?: string;
     login_image_url: string | null;
     password_image_url: string | null;
     map: MapSettings;
@@ -63,6 +69,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
     const { auth } = usePage().props;
     const canUpdate = auth.can['settings.update'];
     const [activeTab, setActiveTab] = useState<SettingsTab>('identity');
+    const [passwordVisible, setPasswordVisible] = useState(false);
     const [mapPreview, setMapPreview] = useState(settings.map);
     const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
     useLayoutEffect(() => {
@@ -75,7 +82,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
             map_latitude: settings.map.center.latitude,
             map_longitude: settings.map.center.longitude,
             map_zoom: settings.map.zoom,
-            password: '',
+            password: canUpdate ? (settings.initial_password ?? '') : '',
             login_image: null,
             password_image: null,
             remove_login_image: false,
@@ -134,14 +141,13 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                     if (!canUpdate) return;
                     submit('post', update.url(), {
                         forceFormData: true,
-                        onSuccess: () =>
-                            form.reset(
-                                'password',
-                                'login_image',
-                                'password_image',
-                                'remove_login_image',
-                                'remove_password_image',
-                            ),
+                        onSuccess: (page) => {
+                            const saved = page.props.settings as Settings;
+                            form.setData('password', saved.initial_password ?? '');
+                            form.setDefaults('password', saved.initial_password ?? '');
+                            setPasswordVisible(false);
+                            form.reset('login_image', 'password_image', 'remove_login_image', 'remove_password_image');
+                        },
                     });
                 }}
             >
@@ -189,17 +195,72 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                             title="Keamanan akun"
                             description="Kelola kata sandi awal untuk akun pengguna."
                         >
-                            <FormField
-                                {...bind('password')}
-                                label="Kata sandi awal pengguna"
-                                description="Digunakan untuk akun baru dan pengaturan ulang kata sandi. Pengguna wajib menggantinya saat masuk pertama. Kosongkan jika tidak ingin mengubah."
-                                layout="horizontal"
-                                type="password"
-                                autoComplete="new-password"
-                                maxLength={255}
-                                disabled={disabled}
-                                error={form.errors.password}
-                            />
+                            <Field
+                                data-invalid={!!form.errors.password}
+                                data-disabled={disabled}
+                                className="grid min-w-0 gap-4 md:grid-cols-2"
+                            >
+                                <FieldContent className="min-w-0 gap-2">
+                                    <FieldLabel htmlFor="password">Kata sandi awal pengguna</FieldLabel>
+                                    <FieldDescription id="password-help">
+                                        Digunakan untuk akun baru dan pengaturan ulang kata sandi. Pengguna wajib
+                                        menggantinya saat masuk pertama. Kosongkan jika tidak ingin mengubah.
+                                        {!canUpdate &&
+                                            ' Nilai kata sandi hanya tersedia bagi pengguna yang dapat mengubah pengaturan.'}
+                                    </FieldDescription>
+                                </FieldContent>
+                                <FieldContent className="min-w-0 gap-2">
+                                    <InputGroup>
+                                        <InputGroupInput
+                                            {...bind('password')}
+                                            type={passwordVisible ? 'text' : 'password'}
+                                            autoComplete="new-password"
+                                            maxLength={255}
+                                            disabled={disabled}
+                                            aria-describedby={
+                                                form.errors.password ? 'password-help password-error' : 'password-help'
+                                            }
+                                        />
+                                        {canUpdate && (
+                                            <InputGroupAddon align="inline-end">
+                                                <Tooltip>
+                                                    <TooltipTrigger
+                                                        render={
+                                                            <InputGroupButton
+                                                                type="button"
+                                                                aria-label={
+                                                                    passwordVisible
+                                                                        ? 'Sembunyikan kata sandi'
+                                                                        : 'Tampilkan kata sandi'
+                                                                }
+                                                                aria-pressed={passwordVisible}
+                                                                aria-controls="password"
+                                                                disabled={form.processing}
+                                                                onClick={() =>
+                                                                    setPasswordVisible((visible) => !visible)
+                                                                }
+                                                            >
+                                                                <HugeiconsIcon
+                                                                    icon={passwordVisible ? ViewOffIcon : ViewIcon}
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </InputGroupButton>
+                                                        }
+                                                    />
+                                                    <TooltipContent>
+                                                        {passwordVisible
+                                                            ? 'Sembunyikan kata sandi'
+                                                            : 'Tampilkan kata sandi'}
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </InputGroupAddon>
+                                        )}
+                                    </InputGroup>
+                                    {form.errors.password && (
+                                        <FieldError id="password-error">{form.errors.password}</FieldError>
+                                    )}
+                                </FieldContent>
+                            </Field>
                         </SettingsSection>
                     </TabsContent>
                     <TabsContent value="appearance" keepMounted>

@@ -37,7 +37,7 @@ it('saves and reloads zero coordinates and fractional zoom without changing the 
     expect($setting->fresh()->password_image_path)->toBe('branding/password.png');
     $this->get(route('settings.application.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('settings.map.center.latitude', 0)->where('settings.map.center.longitude', 0)
-        ->where('settings.map.zoom', 8.75)->where('app.map.zoom', 8.75)->missing('settings.initial_password'));
+        ->where('settings.map.zoom', 8.75)->where('app.map.zoom', 8.75)->where('settings.initial_password', 'PrivatePassword123'));
 });
 
 it('rejects missing map settings', function () {

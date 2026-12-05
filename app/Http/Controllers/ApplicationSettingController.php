@@ -6,16 +6,21 @@ use App\Http\Requests\UpdateApplicationSettingRequest;
 use App\Models\ApplicationSetting;
 use App\Support\ApplicationSettings;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ApplicationSettingController extends Controller
 {
-    public function edit(): Response
+    public function edit(Request $request): Response
     {
         $settings = ApplicationSetting::current();
 
-        return inertia('settings/application', ['settings' => [...$settings->branding(), 'map' => $settings->mapSettings()]]);
+        return inertia('settings/application', ['settings' => [
+            ...$settings->branding(),
+            'map' => $settings->mapSettings(),
+            ...($request->user()->can('settings.update') ? ['initial_password' => $settings->initial_password] : []),
+        ]]);
     }
 
     public function update(UpdateApplicationSettingRequest $request): RedirectResponse

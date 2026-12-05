@@ -19,6 +19,23 @@ const settings = {
 };
 
 describe('application settings fields', () => {
+    it('prefills a masked password with an accessible non-submit visibility action for editors', () => {
+        auth.can['settings.update'] = true;
+        const html = renderToStaticMarkup(<ApplicationSettings settings={settings} />);
+        expect(html).toMatch(/<input[^>]*type="password"[^>]*value="SavedPassword123"/);
+        expect(html).toContain('aria-label="Tampilkan kata sandi"');
+        expect(html).toContain('aria-pressed="false"');
+        expect(html).toMatch(/<button[^>]*type="button"[^>]*aria-label="Tampilkan kata sandi"/);
+    });
+
+    it('does not render a password or visibility action for readers even if a value is passed', () => {
+        auth.can['settings.update'] = false;
+        const html = renderToStaticMarkup(<ApplicationSettings settings={settings} />);
+        expect(html).not.toContain('SavedPassword123');
+        expect(html).not.toContain('Tampilkan kata sandi');
+        auth.can['settings.update'] = true;
+    });
+
     it('provides individually labelled editable map inputs with decimal precision', () => {
         const html = renderToStaticMarkup(<ApplicationSettings settings={settings} />);
         for (const field of ['map_latitude', 'map_longitude', 'map_zoom']) {
