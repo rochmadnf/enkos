@@ -1,5 +1,10 @@
 import { setLayoutProps, usePage } from '@inertiajs/react';
-import { ComputerSettingsIcon, Image03Icon, ShieldKeyIcon, MapsIcon } from '@hugeicons/core-free-icons';
+import {
+    ComputerSettingsIcon,
+    Image03Icon,
+    ShieldKeyIcon,
+    MapsIcon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import type { AppLayoutProps } from '@/types/ui';
@@ -13,11 +18,16 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SettingsImageField } from '@/components/settings-image-field';
 import { useValibotForm } from '@/hooks/use-valibot-form';
-import { focusFirstError } from '@/lib/validation';
-import { ApplicationSettingsSchema } from '@/schemas/application-settings';
+import { focusFirstError, validate } from '@/lib/validation';
+import { ApplicationMapSettingsSchema, ApplicationSettingsSchema } from '@/schemas/application-settings';
 import { edit, update } from '@/actions/App/Http/Controllers/ApplicationSettingController';
 
-type Settings = { name: string; login_image_url: string | null; password_image_url: string | null; map: MapSettings };
+type Settings = {
+    name: string;
+    login_image_url: string | null;
+    password_image_url: string | null;
+    map: MapSettings;
+};
 type SettingsTab = 'identity' | 'security' | 'appearance' | 'map';
 
 const tabs = [
@@ -53,6 +63,7 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
     const { auth } = usePage().props;
     const canUpdate = auth.can['settings.update'];
     const [activeTab, setActiveTab] = useState<SettingsTab>('identity');
+    const [mapPreview, setMapPreview] = useState(settings.map);
     const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
     useLayoutEffect(() => {
         focusFirstError(validationErrors);
@@ -84,15 +95,26 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                 setActiveTab(tab);
                 setValidationErrors(
                     Object.fromEntries(
-                        Object.entries(errors).map(([key, message]) => [
-                            key.startsWith('map_') ? 'map_settings' : key.replace(/^remove_/, ''),
-                            message,
-                        ]),
+                        Object.entries(errors).map(([key, message]) => [key.replace(/^remove_/, ''), message]),
                     ),
                 );
             },
         },
     );
+    const changeMapSettings = (
+        changes: Partial<Pick<typeof form.data, 'map_latitude' | 'map_longitude' | 'map_zoom'>>,
+    ) => {
+        const next = { ...form.data, ...changes };
+        form.setData(next);
+        form.clearErrors(...(Object.keys(changes) as (keyof typeof changes)[]));
+        const result = validate(ApplicationMapSettingsSchema, next);
+        if (result.success) {
+            setMapPreview({
+                center: { latitude: result.data.map_latitude, longitude: result.data.map_longitude },
+                zoom: result.data.map_zoom,
+            });
+        }
+    };
     setLayoutProps<AppLayoutProps>({
         breadcrumbs: [
             { title: 'Pengaturan', href: edit(), permission: 'settings.view' },
@@ -223,47 +245,50 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                             {activeTab === 'map' && (
                                 <LocationMap
                                     id="map_settings"
-                                    value={{ latitude: form.data.map_latitude, longitude: form.data.map_longitude }}
-                                    initialZoom={form.data.map_zoom}
-                                    error={
-                                        [form.errors.map_latitude, form.errors.map_longitude, form.errors.map_zoom]
-                                            .filter(Boolean)
-                                            .join(' ') || undefined
-                                    }
+                                    value={mapPreview.center}
+                                    initialZoom={mapPreview.zoom}
+                                    zoom={mapPreview.zoom}
+                                    centerOnChange
                                     {...(disabled
                                         ? { mode: 'readonly' as const }
                                         : {
                                               mode: 'edit' as const,
                                               onChange: (point) => {
                                                   if (!point) return;
-                                                  form.setData((data) => ({
-                                                      ...data,
+                                                  changeMapSettings({
                                                       map_latitude: point.latitude,
                                                       map_longitude: point.longitude,
-                                                  }));
-                                                  form.clearErrors('map_latitude', 'map_longitude');
+                                                  });
                                               },
                                               onZoomChange: (zoom) => {
-                                                  form.setData('map_zoom', zoom);
-                                                  form.clearErrors('map_zoom');
+                                                  changeMapSettings({ map_zoom: zoom });
                                               },
                                           })}
                                 />
                             )}
-                            <dl className="grid min-w-0 gap-4 md:grid-cols-3">
+                            <div className="grid min-w-0 gap-4 md:grid-cols-3">
                                 {(
                                     [
-                                        ['Lintang', form.data.map_latitude],
-                                        ['Bujur', form.data.map_longitude],
-                                        ['Zoom awal', form.data.map_zoom],
+                                        ['map_latitude', 'Lintang', -90, 90],
+                                        ['map_longitude', 'Bujur', -180, 180],
+                                        ['map_zoom', 'Zoom awal', 0, 19],
                                     ] as const
-                                ).map(([label, value]) => (
-                                    <div key={label} className="flex min-w-0 flex-col gap-1">
-                                        <dt className="type-caption text-muted-foreground">{label}</dt>
-                                        <dd className="type-body-md wrap-anywhere">{value}</dd>
-                                    </div>
+                                ).map(([field, label, min, max]) => (
+                                    <FormField
+                                        key={field}
+                                        {...bind(field)}
+                                        label={label}
+                                        type="number"
+                                        step="any"
+                                        min={min}
+                                        max={max}
+                                        required
+                                        disabled={disabled}
+                                        error={form.errors[field]}
+                                        onChange={(event) => changeMapSettings({ [field]: event.target.value })}
+                                    />
                                 ))}
-                            </dl>
+                            </div>
                         </SettingsSection>
                     </TabsContent>
                 </Tabs>

@@ -89,8 +89,14 @@ function Interaction(props: MapSessionProps) {
         previousPoint.current = props.value;
         if (!changed || !props.value) return;
         const coordinates: [number, number] = [props.value.longitude, props.value.latitude];
-        if (!map.getBounds().contains(coordinates)) map.jumpTo({ center: coordinates });
-    }, [map, isLoaded, props.value]);
+        if (props.centerOnChange || !map.getBounds().contains(coordinates)) map.jumpTo({ center: coordinates });
+    }, [map, isLoaded, props.value, props.centerOnChange]);
+
+    useEffect(() => {
+        if (!map || !isLoaded || props.zoom === undefined || !Number.isFinite(props.zoom)) return;
+        if (props.zoom < 0 || props.zoom > 19 || Math.abs(map.getZoom() - props.zoom) < 0.000001) return;
+        map.jumpTo({ zoom: props.zoom });
+    }, [map, isLoaded, props.zoom]);
 
     if (failed) return <MapFailure retry={props.retry} />;
     if (!map || !isLoaded) return null;

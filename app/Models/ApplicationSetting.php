@@ -23,7 +23,7 @@ class ApplicationSetting extends Model
     /** @return array{name: string, initial_password: string, map_latitude: float, map_longitude: float, map_zoom: float} */
     public static function defaults(): array
     {
-        return ['name' => config('app.name'), 'initial_password' => Access::DEFAULT_PASSWORD, 'map_latitude' => -2.5, 'map_longitude' => 118.0, 'map_zoom' => 4.0];
+        return ['name' => config('app.name'), 'initial_password' => Access::DEFAULT_PASSWORD, 'map_latitude' => -0.9083555, 'map_longitude' => 119.8862063, 'map_zoom' => 17.0];
     }
 
     public static function current(): self

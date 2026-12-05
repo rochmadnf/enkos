@@ -15,6 +15,8 @@ export type LocationMapProps = {
     value: MapPoint | null;
     initialCenter?: MapPoint;
     initialZoom?: number;
+    zoom?: number;
+    centerOnChange?: boolean;
     className?: string;
     error?: string;
     id?: string;

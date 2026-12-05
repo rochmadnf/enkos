@@ -14,7 +14,7 @@ beforeEach(function () {
 
 it('shares map defaults before settings have been saved', function () {
     $this->get(route('login.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('app.map.center.latitude', -2.5)->where('app.map.center.longitude', 118)->where('app.map.zoom', 4)
+        ->where('app.map.center.latitude', -0.9083555)->where('app.map.center.longitude', 119.8862063)->where('app.map.zoom', 17)
         ->missing('app.initial_password'));
 });
 
@@ -51,7 +51,7 @@ it('rejects invalid map values without saving other changes', function (string $
     $this->actingAs($this->admin)->post(route('settings.application.update'), [
         ...['name' => 'Berubah', 'map_latitude' => -2.5, 'map_longitude' => 118, 'map_zoom' => 4], $field => $value,
     ])->assertInvalid($field);
-    $this->assertDatabaseHas('application_settings', ['name' => 'Tetap', 'map_zoom' => 4]);
+    $this->assertDatabaseHas('application_settings', ['name' => 'Tetap', 'map_zoom' => 17]);
 })->with([
     ['map_latitude', -90.01], ['map_latitude', 90.01], ['map_longitude', -180.01], ['map_longitude', 180.01],
     ['map_zoom', -0.01], ['map_zoom', 19.01], ['map_zoom', 'NaN'], ['map_zoom', 'INF'],
@@ -69,7 +69,33 @@ it('allows readers to see map settings but refuses changes', function () {
     $user = User::factory()->create();
     $user->givePermissionTo('settings.view');
     $this->actingAs($user)->get(route('settings.application.edit'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('settings.map.zoom', 4));
+        ->assertInertia(fn (Assert $page) => $page->where('settings.map.zoom', 17)->missing('settings.initial_password'));
     $this->post(route('settings.application.update'), ['name' => 'Ditolak', 'map_latitude' => 0, 'map_longitude' => 0, 'map_zoom' => 2])->assertForbidden();
     $this->assertDatabaseCount('application_settings', 0);
+});
+
+it('replaces saved map settings once and applies database defaults to new records', function () {
+    $setting = ApplicationSetting::factory()->create([
+        'map_latitude' => 10, 'map_longitude' => 20, 'map_zoom' => 8,
+        'initial_password' => 'RetainedPassword123', 'login_image_path' => 'branding/retained.png',
+    ]);
+    $paths = glob(database_path('migrations/*_update_application_map_defaults.php'));
+    expect($paths)->toHaveCount(1);
+    $migration = require $paths[0];
+
+    $migration->up();
+
+    $this->assertDatabaseHas('application_settings', [
+        'id' => 1, 'map_latitude' => -0.9083555, 'map_longitude' => 119.8862063, 'map_zoom' => 17,
+        'login_image_path' => 'branding/retained.png',
+    ]);
+    expect($setting->fresh()->initial_password)->toBe('RetainedPassword123');
+    DB::table('application_settings')->insert(['id' => 2, 'name' => 'Baru', 'initial_password' => 'encrypted']);
+    $this->assertDatabaseHas('application_settings', [
+        'id' => 2, 'map_latitude' => -0.9083555, 'map_longitude' => 119.8862063, 'map_zoom' => 17,
+    ]);
+
+    $setting->update(['map_zoom' => 9.5]);
+    $migration->down();
+    expect($setting->fresh()->map_zoom)->toBe(9.5);
 });

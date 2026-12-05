@@ -24,7 +24,10 @@ describe('application settings validation', () => {
         ['map_zoom', NaN],
         ['map_latitude', Infinity],
         ['map_longitude', -Infinity],
-        ['map_zoom', '4'],
+        ['map_zoom', ''],
+        ['map_latitude', ' '],
+        ['map_longitude', '-'],
+        ['map_zoom', 'abc'],
         ['map_zoom', undefined],
     ])('rejects invalid %s: %s', (field, value) => {
         const result = validate(ApplicationSettingsSchema, { ...values, [field]: value });
@@ -47,6 +50,18 @@ describe('application settings validation', () => {
     });
     it('allows an unchanged password and optional images', () =>
         expect(validate(ApplicationSettingsSchema, values).success).toBe(true));
+    it('converts manually entered map values without rounding coordinates or fractional zoom', () => {
+        const result = validate(ApplicationSettingsSchema, {
+            ...values,
+            map_latitude: '-0.9083555',
+            map_longitude: '119.8862063',
+            map_zoom: '8.75',
+        });
+        expect(result.success).toBe(true);
+        if (result.success) {
+            expect(result.data).toMatchObject({ map_latitude: -0.9083555, map_longitude: 119.8862063, map_zoom: 8.75 });
+        }
+    });
     it.each([
         [{ name: ' ' }, 'name', 'Nama aplikasi wajib diisi.'],
         [{ password: 'short' }, 'password', 'Kata sandi awal pengguna minimal 8 karakter.'],

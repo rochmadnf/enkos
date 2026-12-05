@@ -129,7 +129,7 @@ it('retains old settings and cleans new files if the second upload fails', funct
 
     $this->actingAs($this->admin)->post('/settings/application', ['map_latitude' => 0, 'map_longitude' => 0, 'map_zoom' => 7, 'name' => 'Changed', 'password' => 'ChangedPassword123', 'login_image' => UploadedFile::fake()->image('login.png'), 'password_image' => UploadedFile::fake()->image('password.png')])
         ->assertInvalid('password_image');
-    expect($setting->fresh()->name)->toBe('Original')->and($setting->fresh()->initial_password)->toBe('OriginalPassword123')->and($setting->fresh()->map_zoom)->toBe(4.0);
+    expect($setting->fresh()->name)->toBe('Original')->and($setting->fresh()->initial_password)->toBe('OriginalPassword123')->and($setting->fresh()->map_zoom)->toBe(17.0);
     $disk->assertExists('branding/old.png');
     $disk->assertMissing('branding/new.png');
 });
@@ -143,5 +143,5 @@ it('rolls back settings and removes uploads if database persistence fails', func
 
     $this->actingAs($this->admin)->post('/settings/application', ['map_latitude' => 0, 'map_longitude' => 0, 'map_zoom' => 7, 'name' => 'Changed', 'password' => 'ChangedPassword123', 'login_image' => UploadedFile::fake()->image('new.png')])->assertInternalServerError();
     expect($setting->fresh()->name)->toBe('Original')->and($setting->fresh()->initial_password)->toBe('OriginalPassword123')
-        ->and(Storage::disk('public')->allFiles('branding'))->toBe(['branding/old.png'])->and($setting->fresh()->map_zoom)->toBe(4.0);
+        ->and(Storage::disk('public')->allFiles('branding'))->toBe(['branding/old.png'])->and($setting->fresh()->map_zoom)->toBe(17.0);
 });

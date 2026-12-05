@@ -8,25 +8,43 @@ const image = (label: string) =>
             v.maxSize(2 * 1024 * 1024, `${label} berukuran maksimal 2 MB.`),
         ),
     );
-export const ApplicationSettingsSchema = v.object({
+const mapNumber = (label: string) =>
+    v.pipe(
+        v.union(
+            [
+                v.number(`${label} harus berupa angka.`),
+                v.pipe(
+                    v.string(`${label} harus berupa angka.`),
+                    v.trim(),
+                    v.nonEmpty(`${label} wajib diisi.`),
+                    v.transform(Number),
+                ),
+            ],
+            `${label} harus berupa angka.`,
+        ),
+        v.finite(`${label} harus berupa angka terbatas.`),
+    );
+
+export const ApplicationMapSettingsSchema = v.object({
     map_latitude: v.pipe(
-        v.number('Lintang harus berupa angka.'),
-        v.finite('Lintang harus berupa angka terbatas.'),
+        mapNumber('Lintang'),
         v.minValue(-90, 'Lintang minimal -90.'),
         v.maxValue(90, 'Lintang maksimal 90.'),
     ),
     map_longitude: v.pipe(
-        v.number('Bujur harus berupa angka.'),
-        v.finite('Bujur harus berupa angka terbatas.'),
+        mapNumber('Bujur'),
         v.minValue(-180, 'Bujur minimal -180.'),
         v.maxValue(180, 'Bujur maksimal 180.'),
     ),
     map_zoom: v.pipe(
-        v.number('Zoom awal harus berupa angka.'),
-        v.finite('Zoom awal harus berupa angka terbatas.'),
+        mapNumber('Zoom awal'),
         v.minValue(0, 'Zoom awal minimal 0.'),
         v.maxValue(19, 'Zoom awal maksimal 19.'),
     ),
+});
+
+export const ApplicationSettingsSchema = v.object({
+    ...ApplicationMapSettingsSchema.entries,
     name: v.pipe(
         v.string('Nama aplikasi harus berupa teks.'),
         v.trim(),
