@@ -243,6 +243,22 @@
     html {
         @apply font-sans;
     }
+    .maplibregl-map {
+        @apply font-sans;
+    }
+    .maplibregl-ctrl-attrib {
+        @apply rounded-md! border! border-border! bg-background! type-caption-sm! text-foreground!;
+    }
+    .maplibregl-ctrl-attrib a {
+        @apply text-foreground!;
+    }
+    .maplibregl-ctrl-attrib a:hover {
+        @apply underline;
+    }
+    .maplibregl-canvas:focus-visible,
+    .maplibregl-ctrl-attrib a:focus-visible {
+        @apply outline-2 outline-offset-[-2px] outline-foreground;
+    }
 }
 
 .ding-layer {
