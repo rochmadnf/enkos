@@ -14,11 +14,13 @@ class Access
 
     public const ROLES = ['Super Admin', 'Owner', 'Admin', 'Finance', 'Kasir'];
 
-    public const PERMISSIONS = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.delete', 'users.reset-password', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'settings.view', 'settings.update'];
+    public const JOB_POSITION_PERMISSIONS = ['job-positions.view', 'job-positions.create', 'job-positions.update', 'job-positions.delete'];
+
+    public const PERMISSIONS = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.delete', 'users.reset-password', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'settings.view', 'settings.update', ...self::JOB_POSITION_PERMISSIONS];
 
     public static function landingRoute(User $user): string
     {
-        foreach (['dashboard.view' => 'dashboard', 'users.view' => 'users.index', 'roles.view' => 'roles.index', 'settings.view' => 'settings.application.edit'] as $permission => $route) {
+        foreach (['dashboard.view' => 'dashboard', 'users.view' => 'users.index', 'roles.view' => 'roles.index', 'job-positions.view' => 'job-positions.index', 'settings.view' => 'settings.application.edit'] as $permission => $route) {
             if ($user->can($permission)) {
                 return $route;
             }

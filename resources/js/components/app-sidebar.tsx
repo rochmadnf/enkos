@@ -39,9 +39,12 @@ function SidebarNavigation({ placement = 'main' }: { placement?: 'main' | 'botto
                     const active = isNavigationActive(url, item);
                     return (
                         <SidebarMenuItem key={item.permission}>
-                            {placement === 'main' && item.group && !items[index - 1]?.group && !collapsed && (
-                                <p className="px-3 pt-6 pb-3 type-caption text-muted-foreground">Manajemen Pengguna</p>
-                            )}
+                            {placement === 'main' &&
+                                item.section &&
+                                item.section !== items[index - 1]?.section &&
+                                !collapsed && (
+                                    <p className="px-3 pt-6 pb-3 type-caption text-muted-foreground">{item.section}</p>
+                                )}
                             <SidebarMenuButton
                                 render={<Link href={item.href} />}
                                 isActive={active}

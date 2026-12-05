@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
+use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -24,6 +25,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::delete("{$prefix}/{{$parameter}}", [$controller, 'destroy'])->name("{$prefix}.destroy")->can("{$prefix}.delete");
     }
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status.update')->can('users.update');
+    Route::resource('job-positions', JobPositionController::class)->except('show')->middlewareFor(['index'], 'can:job-positions.view')->middlewareFor(['create', 'store'], 'can:job-positions.create')->middlewareFor(['edit', 'update'], 'can:job-positions.update')->middlewareFor(['destroy'], 'can:job-positions.delete');
     Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password')->can('users.reset-password')->middleware('throttle:6,1');
 });
 require __DIR__.'/auth.php';

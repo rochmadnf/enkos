@@ -14,6 +14,7 @@ const groups: Record<string, string> = {
     dashboard: 'Dashboard',
     users: 'Pengguna',
     roles: 'Peran dan Hak Akses',
+    'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',
 };
 const actions: Record<string, string> = {

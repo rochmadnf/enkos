@@ -1,8 +1,15 @@
 import { dashboard } from '@/routes';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/UserController';
 import { index as rolesIndex } from '@/actions/App/Http/Controllers/RoleController';
+import { index as jobPositionsIndex } from '@/actions/App/Http/Controllers/JobPositionController';
 import { edit as settingsEdit } from '@/actions/App/Http/Controllers/ApplicationSettingController';
-import { CircleGaugeIcon, UserGroup02Icon, UserKeyIcon, Settings02Icon } from '@hugeicons/core-free-icons';
+import {
+    CircleGaugeIcon,
+    UserGroup02Icon,
+    UserKeyIcon,
+    Settings02Icon,
+    Briefcase01Icon,
+} from '@hugeicons/core-free-icons';
 
 export const navigationItems = [
     {
@@ -10,6 +17,7 @@ export const navigationItems = [
         href: dashboard(),
         icon: CircleGaugeIcon,
         permission: 'dashboard.view',
+        section: null,
         group: false,
         placement: 'main',
     },
@@ -18,6 +26,7 @@ export const navigationItems = [
         href: usersIndex(),
         icon: UserGroup02Icon,
         permission: 'users.view',
+        section: 'Manajemen Pengguna',
         group: true,
         placement: 'main',
     },
@@ -26,6 +35,16 @@ export const navigationItems = [
         href: rolesIndex(),
         icon: UserKeyIcon,
         permission: 'roles.view',
+        section: 'Manajemen Pengguna',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Jabatan',
+        href: jobPositionsIndex(),
+        icon: Briefcase01Icon,
+        permission: 'job-positions.view',
+        section: 'Data Master',
         group: true,
         placement: 'main',
     },
@@ -34,6 +53,7 @@ export const navigationItems = [
         href: settingsEdit(),
         icon: Settings02Icon,
         permission: 'settings.view',
+        section: null,
         group: true,
         placement: 'bottom',
     },
