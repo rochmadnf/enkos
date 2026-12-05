@@ -6,7 +6,13 @@ import { createRoleSchema } from '@/schemas/role';
 import { ChangePasswordSchema } from '@/schemas/change-password';
 import { FilterSchema, ListingSchema } from '@/schemas/listing';
 
-const user = { name: 'Rani', username: 'rani_01', email: 'rani@example.test', role_id: '2', is_active: true };
+const user = {
+    name: 'Rani',
+    username: 'rani_01',
+    email: 'rani@example.test',
+    role_id: '019b5e44-1234-7123-8123-123456789abc',
+    is_active: true,
+};
 const password = {
     current_password: 'OldPassword123',
     password: 'NewPassword123',
@@ -30,6 +36,7 @@ describe('form validation', () => {
         ],
         ['email', 'invalid', 'Alamat surel harus berupa alamat surel yang valid.'],
         ['role_id', '', 'Peran wajib dipilih.'],
+        ['role_id', '1', 'Peran yang dipilih tidak valid.'],
         ['role_id', '0', 'Peran yang dipilih tidak valid.'],
         ['role_id', ['1', '2'], 'Peran tidak valid.'],
         ['is_active', 'true', 'Status aktif harus memiliki nilai benar atau salah.'],
@@ -84,6 +91,11 @@ describe('form validation', () => {
         expect(result.success).toBe(false);
         if (!result.success) expect(result.errors[field]).toBe(message);
     });
+    it.each(['role_id', 'job_position_id'])('requires UUIDs for %s filters', (field) => {
+        expect(validate(ListingSchema, { [field]: '019b5e44-1234-7123-8123-123456789abc' }).success).toBe(true);
+        expect(validate(ListingSchema, { [field]: '2' }).success).toBe(false);
+        expect(validate(ListingSchema, { [field]: 2 }).success).toBe(false);
+    });
     it('allows empty queries, normalizes numeric query values, and validates limits', () => {
         expect(validate(ListingSchema, { keyword: ' ', role_id: '', status: '', page: '2', per_page: '15' })).toEqual({
             success: true,
@@ -95,7 +107,7 @@ describe('form validation', () => {
         });
         expect(validate(ListingSchema, { page: 0, per_page: 9 }).success).toBe(false);
         expect(validate(FilterSchema, { role_id: '', status: '' }).success).toBe(true);
-        expect(validate(FilterSchema, { role_id: '2', status: 'invalid' })).toEqual({
+        expect(validate(FilterSchema, { role_id: '019b5e44-1234-7123-8123-123456789abc', status: 'invalid' })).toEqual({
             success: false,
             errors: { status: 'Status yang dipilih tidak valid.' },
         });

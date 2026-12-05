@@ -18,14 +18,14 @@ import {
     updateStatus,
 } from '@/actions/App/Http/Controllers/UserController';
 export type UserRecord = {
-    id: number;
+    id: string;
     name: string;
     username: string;
     email: string;
     is_active: boolean;
     can: { change_status: boolean };
-    employee?: { id: number; name?: string; is_active: boolean } | null;
-    roles: { id: number; name: string }[];
+    employee?: { id: string; name?: string; is_active: boolean } | null;
+    roles: { id: string; name: string }[];
 };
 export default function UsersIndex({
     resources,
@@ -34,7 +34,7 @@ export default function UsersIndex({
 }: {
     resources: ListingPage<UserRecord>;
     filters: ListingFilters;
-    roles: { id: number; name: string }[];
+    roles: { id: string; name: string }[];
 }) {
     const { auth } = usePage().props;
     const helper = createDataTableColumnHelper<UserRecord>();
@@ -136,7 +136,7 @@ export default function UsersIndex({
             <h1 className="type-display-lg">Pengguna</h1>
             <ResourceDataTable
                 data={resources.data}
-                meta={resources}
+                meta={resources.meta}
                 columns={columns}
                 getRowId={(row) => String(row.id)}
                 url={index.url()}

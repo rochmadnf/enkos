@@ -12,7 +12,7 @@ import { JobPositionFilterDialog } from '@/components/job-position-filter-dialog
 import { Badge } from '@/components/ui/badge';
 import { index, create, edit, destroy } from '@/actions/App/Http/Controllers/JobPositionController';
 
-export type JobPositionRecord = { id: number; name: string; is_active: boolean; only_one: boolean };
+export type JobPositionRecord = { id: string; name: string; is_active: boolean; only_one: boolean };
 
 export default function JobPositionsIndex({
     resources,
@@ -77,7 +77,7 @@ export default function JobPositionsIndex({
             <h1 className="type-display-lg">Jabatan</h1>
             <ResourceDataTable
                 data={resources.data}
-                meta={resources}
+                meta={resources.meta}
                 columns={columns}
                 getRowId={(row) => String(row.id)}
                 url={index.url()}

@@ -5,6 +5,7 @@ namespace App\Models\MasterData;
 use App\Enums\EmergencyRelationshipEnum;
 use App\Enums\ReligionEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,11 +13,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['code', 'user_id', 'job_position_id', 'name', 'gender', 'religion', 'birth_date', 'email', 'phone', 'address', 'emergency_name', 'emergency_relationship', 'emergency_relationship_other', 'emergency_phone', 'emergency_address', 'employment_type', 'is_active', 'start_date', 'end_date', 'photo_path'])]
 class Employee extends Model
 {
-    use HasFactory;
+    use HasFactory, HasUuids;
 
     public const EMPLOYMENT_TYPES = ['permanent' => 'Tetap', 'contract' => 'Kontrak', 'daily' => 'Harian'];
 
     public const GENDERS = ['male' => 'Laki-laki', 'female' => 'Perempuan'];
+
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
 
     protected function casts(): array
     {

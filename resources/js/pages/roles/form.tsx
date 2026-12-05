@@ -30,12 +30,12 @@ export default function RoleForm({
     record,
     permissions,
 }: {
-    record: { id: number; name: string; permissions: { name: string }[] } | null;
+    record: { id: string; name: string; permissions: string[] } | null;
     permissions: string[];
 }) {
     const { form, submit, bind } = useValibotForm(createRoleSchema(permissions), {
         name: record?.name ?? '',
-        permissions: record?.permissions.map((permission) => permission.name) ?? [],
+        permissions: record?.permissions ?? [],
     });
     const permissionError = Object.entries(form.errors).find(
         ([key]) => key === 'permissions' || key.startsWith('permissions.'),

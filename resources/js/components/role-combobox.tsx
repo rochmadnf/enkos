@@ -20,7 +20,7 @@ export function RoleCombobox({
     describedBy,
 }: {
     id: string;
-    roles: { id: number; name: string }[];
+    roles: { id: string; name: string }[];
     value: string;
     onChange: (value: string) => void;
     onRefresh: () => void;

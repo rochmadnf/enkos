@@ -47,7 +47,7 @@ import type { EmployeeRecord, EmployeeOptions, EmployeeAccount } from './types';
 
 const positionRoute: OptionRoute = (query) => positions.url({ query });
 const roleRoute: OptionRoute = (query) => roles.url({ query });
-type NamedChoice = { id: number; name: string };
+type NamedChoice = { id: string; name: string };
 
 export default function EmployeeForm({ record, options }: { record: EmployeeRecord | null; options: EmployeeOptions }) {
     const { auth } = usePage().props;
@@ -173,7 +173,7 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
             </Field>
         );
     }
-    function searchable<T extends { id: number }>(
+    function searchable<T extends { id: string | number }>(
         name: StringKey,
         label: string,
         value: T | null,

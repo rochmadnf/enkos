@@ -31,7 +31,7 @@ class ListingRequest extends FormRequest
             'keyword' => FluentRule::string('Pencarian')->nullable()->max(255),
             'page' => FluentRule::integer('Halaman')->nullable()->min(1),
             'per_page' => FluentRule::integer('Jumlah data per halaman')->nullable()->in([5, 10, 15, 20, 50, 100]),
-            'role_id' => FluentRule::integer('Peran')->nullable()->exists('roles', 'id'),
+            'role_id' => FluentRule::uuid('Peran')->nullable()->exists('roles', 'uuid'),
             'status' => FluentRule::string('Status')->nullable()->in(['active', 'inactive']),
         ];
     }

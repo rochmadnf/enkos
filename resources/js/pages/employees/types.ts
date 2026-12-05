@@ -1,6 +1,6 @@
 import type { EnumOption } from '@/schemas/employee';
 export type EmployeeAccount = {
-    id: number;
+    id: string;
     name: string;
     username: string;
     email: string;
@@ -8,7 +8,7 @@ export type EmployeeAccount = {
     role: string | null;
 };
 export type EmployeeRecord = {
-    id: number;
+    id: string;
     code: string;
     name: string;
     gender: string;
@@ -26,8 +26,8 @@ export type EmployeeRecord = {
     emergency_relationship_other: string | null;
     emergency_phone: string;
     emergency_address: string;
-    job_position_id: number;
-    job_position: { id: number; name: string };
+    job_position_id: string;
+    job_position: { id: string; name: string };
     employment_type: string;
     employment_type_label: string;
     is_active: boolean;
@@ -40,7 +40,12 @@ export type EmployeeOptions = {
     relationships: EnumOption[];
     genders: Record<string, string>;
     employmentTypes: Record<string, string>;
-    positions: { id: number; name: string; is_active: boolean; only_one: boolean }[];
-    roles: { id: number; name: string }[];
+    positions: { id: string; name: string; is_active: boolean; only_one: boolean }[];
+    roles: { id: string; name: string }[];
     initialPassword: string | null;
 };
+
+export type EmployeeListRecord = Pick<
+    EmployeeRecord,
+    'id' | 'name' | 'photo_url' | 'phone' | 'job_position' | 'employment_type' | 'employment_type_label' | 'is_active'
+>;

@@ -15,5 +15,6 @@ export async function loadRemoteOptions<T>(
     if (!parsed.success) throw new Error(Object.values(parsed.errors)[0]);
     const response = await fetch(route(parsed.data), { signal, headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('Daftar pilihan gagal dimuat. Silakan coba lagi.');
-    return response.json();
+    const result: { data: T[]; meta: { current_page: number; last_page: number } } = await response.json();
+    return { data: result.data, current_page: result.meta.current_page, last_page: result.meta.last_page };
 }

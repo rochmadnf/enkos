@@ -42,7 +42,7 @@ it('translates listing attributes', function () {
             'keyword' => 'Pencarian tidak boleh lebih dari 255 karakter.',
             'page' => 'Halaman harus minimal angka 1.',
             'per_page' => 'Jumlah data per halaman yang dipilih tidak valid.',
-            'role_id' => 'Peran harus berupa bilangan bulat.',
+            'role_id' => 'Peran harus berupa uuid.',
             'status' => 'Status yang dipilih tidak valid.',
         ]);
 });

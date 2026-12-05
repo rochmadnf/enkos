@@ -1,13 +1,13 @@
 <?php
 
 use App\Models\MasterData\JobPosition;
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
 use Database\Seeders\JobPositionSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -48,12 +48,12 @@ it('renders forms filters orders and paginates the list', function () {
     JobPosition::factory()->create(['name' => 'Kasir', 'is_active' => true]);
     $position = JobPosition::factory()->create(['name' => 'Administrasi', 'is_active' => true]);
     $this->actingAs($this->actor)->get(route('job-positions.create'))->assertInertia(fn (Assert $page) => $page->component('job-positions/form')->where('record', null));
-    $this->get(route('job-positions.edit', $position))->assertInertia(fn (Assert $page) => $page->component('job-positions/form')->where('record.id', $position->id));
-    $this->get(route('job-positions.index'))->assertInertia(fn (Assert $page) => $page->component('job-positions/index')->where('resources.data.0.name', 'Administrasi')->where('resources.per_page', 15)->has('resources.data', 3));
+    $this->get(route('job-positions.edit', $position))->assertInertia(fn (Assert $page) => $page->component('job-positions/form')->where('record.id', $position->uuid));
+    $this->get(route('job-positions.index'))->assertInertia(fn (Assert $page) => $page->component('job-positions/index')->where('resources.data.0.name', 'Administrasi')->where('resources.meta.per_page', 15)->has('resources.data', 3));
     $this->get(route('job-positions.index', ['keyword' => 'Tek', 'status' => 'inactive']))->assertInertia(fn (Assert $page) => $page->has('resources.data', 1)->where('resources.data.0.name', 'Teknisi'));
     $this->get(route('job-positions.index', ['status' => 'active']))->assertInertia(fn (Assert $page) => $page->has('resources.data', 2));
     JobPosition::factory()->count(6)->create();
-    $this->get(route('job-positions.index', ['per_page' => 5, 'page' => 2]))->assertInertia(fn (Assert $page) => $page->has('resources.data', 4)->where('resources.current_page', 2));
+    $this->get(route('job-positions.index', ['per_page' => 5, 'page' => 2]))->assertInertia(fn (Assert $page) => $page->has('resources.data', 4)->where('resources.meta.current_page', 2));
     $this->get(route('job-positions.index', ['status' => 'invalid']))->assertInvalid('status');
 });
 

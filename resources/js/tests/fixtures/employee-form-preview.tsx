@@ -16,14 +16,16 @@ const options = {
     })),
     genders: { male: 'Laki-laki', female: 'Perempuan' },
     employmentTypes: { permanent: 'Tetap', contract: 'Kontrak', daily: 'Harian' },
-    positions: [{ id: 99, name: 'Jabatan tersimpan', is_active: false, only_one: false }],
+    positions: [
+        { id: '019b5e44-1234-7123-8123-123456789a99', name: 'Jabatan tersimpan', is_active: false, only_one: false },
+    ],
     roles: [],
     initialPassword: 'contoh_saja',
 };
 const params = new URLSearchParams(window.location.search);
 const record: EmployeeRecord | null = params.has('edit')
     ? {
-          id: 1,
+          id: '019b5e44-1234-7123-8123-123456789a01',
           code: 'STPP-001',
           name: 'Pegawai Contoh',
           gender: 'female',
@@ -41,15 +43,15 @@ const record: EmployeeRecord | null = params.has('edit')
           emergency_relationship_other: null,
           emergency_phone: '081234567891',
           emergency_address: 'Alamat darurat contoh',
-          job_position_id: 99,
-          job_position: { id: 99, name: 'Jabatan tersimpan' },
+          job_position_id: '019b5e44-1234-7123-8123-123456789a99',
+          job_position: { id: '019b5e44-1234-7123-8123-123456789a99', name: 'Jabatan tersimpan' },
           employment_type: 'permanent',
           employment_type_label: 'Tetap',
           is_active: true,
           start_date: '2020-01-01',
           end_date: null,
           user: {
-              id: 7,
+              id: '019b5e44-1234-7123-8123-123456789a07',
               name: 'Akun Tersimpan',
               username: 'akun_lama',
               email: 'lama@example.test',
@@ -81,7 +83,7 @@ const page = {
         },
         auth: {
             user: {
-                id: 1,
+                id: '019b5e44-1234-7123-8123-123456789a01',
                 name: 'Pratinjau',
                 username: 'preview',
                 email: 'preview@example.test',

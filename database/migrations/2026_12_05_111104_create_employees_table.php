@@ -16,6 +16,7 @@ return new class extends Migration
         DB::table('employee_code_counters')->insert(['id' => 1, 'last_number' => 0]);
         Schema::create('employees', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('uuid')->unique();
             $table->string('code')->unique();
             $table->foreignId('user_id')->unique()->constrained()->restrictOnDelete();
             $table->foreignId('job_position_id')->constrained()->restrictOnDelete();

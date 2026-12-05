@@ -1,11 +1,11 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -61,8 +61,8 @@ it('prevents self deactivation even when another Super Admin exists', function (
 });
 
 it('shares status capabilities per user', function () {
-    $targetId = $this->target->id;
-    $adminId = $this->admin->id;
+    $targetId = $this->target->uuid;
+    $adminId = $this->admin->uuid;
     $this->actingAs($this->admin)->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
         ->where('resources.data', fn ($rows) => collect($rows)->firstWhere('id', $targetId)['can']['change_status'] === true
             && ! collect($rows)->contains('id', $adminId)));

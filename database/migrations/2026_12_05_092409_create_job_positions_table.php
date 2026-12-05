@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('job_positions', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('uuid')->unique();
             $table->string('name', 100)->unique();
             $table->boolean('is_active')->default(true);
             $table->boolean('only_one')->default(false);

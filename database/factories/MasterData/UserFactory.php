@@ -2,10 +2,10 @@
 
 namespace Database\Factories\MasterData;
 
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /**
  * @extends Factory<User>

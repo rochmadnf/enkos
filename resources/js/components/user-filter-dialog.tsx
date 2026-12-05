@@ -25,7 +25,7 @@ export function UserFilterDialog({
     roles,
     isLoading,
     applyFilters,
-}: DataTableToolbarContext & { filters: ListingFilters; roles: { id: number; name: string }[] }) {
+}: DataTableToolbarContext & { filters: ListingFilters; roles: { id: string; name: string }[] }) {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState({ role_id: '', status: '' });

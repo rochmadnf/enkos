@@ -22,7 +22,11 @@ export type DataTableToolbarContext = {
     isLoading: boolean;
     applyFilters: (changes: Partial<ListingFilters>, onSuccess?: () => void) => void;
 };
-export type ListingPage<T> = PaginationMeta & { data: T[] };
+export type ListingPage<T> = {
+    data: T[];
+    links: { first: string | null; last: string | null; prev: string | null; next: string | null };
+    meta: PaginationMeta;
+};
 export function ResourceDataTable<T extends RowData>({
     data,
     columns,

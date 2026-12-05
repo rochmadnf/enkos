@@ -11,10 +11,14 @@ it('validates searches before making a request', async () => {
 });
 
 it('passes validated search and page to the route and returns its page', async () => {
-    const data = { data: [{ id: 4, name: 'Kasir' }], current_page: 2, last_page: 3 };
+    const data = {
+        data: [{ id: '019b5e44-1234-7123-8123-123456789abc', name: 'Kasir' }],
+        meta: { current_page: 2, last_page: 3 },
+        links: {},
+    };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(data))));
     const route = vi.fn(() => '/choices?keyword=Kasir&page=2');
-    expect(await loadRemoteOptions(route, { keyword: ' Kasir ', page: 2 })).toEqual(data);
+    expect(await loadRemoteOptions(route, { keyword: ' Kasir ', page: 2 })).toEqual({ data: data.data, ...data.meta });
     expect(route).toHaveBeenCalledWith({ keyword: 'Kasir', page: 2 });
 });
 
@@ -24,7 +28,9 @@ it('reports failed requests and allows retry with the same search', async () => 
         vi
             .fn()
             .mockResolvedValueOnce(new Response('', { status: 500 }))
-            .mockResolvedValueOnce(new Response(JSON.stringify({ data: [], current_page: 1, last_page: 1 }))),
+            .mockResolvedValueOnce(
+                new Response(JSON.stringify({ data: [], meta: { current_page: 1, last_page: 1 }, links: {} })),
+            ),
     );
     const route = () => '/choices';
     await expect(loadRemoteOptions(route, { keyword: 'Kosong', page: 1 })).rejects.toThrow('gagal');

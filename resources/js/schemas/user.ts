@@ -29,7 +29,7 @@ export const UserSchema = v.object({
     role_id: v.pipe(
         v.string('Peran tidak valid.'),
         v.nonEmpty('Peran wajib dipilih.'),
-        v.regex(/^[1-9]\d*$/, 'Peran yang dipilih tidak valid.'),
+        v.uuid('Peran yang dipilih tidak valid.'),
     ),
     is_active: v.boolean('Status aktif harus memiliki nilai benar atau salah.'),
 });

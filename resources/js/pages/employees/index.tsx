@@ -9,7 +9,7 @@ import { EmployeeFilterDialog } from '@/components/employee-filter-dialog';
 import { Badge } from '@/components/ui/badge';
 import { index, create, edit, show } from '@/actions/App/Http/Controllers/EmployeeController';
 import type { AppLayoutProps } from '@/types/ui';
-import type { EmployeeRecord } from './types';
+import type { EmployeeListRecord } from './types';
 import placeholder from '@public/placeholder.svg?url';
 
 export default function EmployeesIndex({
@@ -18,14 +18,14 @@ export default function EmployeesIndex({
     positions,
     employmentTypes,
 }: {
-    resources: ListingPage<EmployeeRecord>;
+    resources: ListingPage<EmployeeListRecord>;
     filters: ListingFilters;
-    positions: { id: number; name: string }[];
+    positions: { id: string; name: string }[];
     employmentTypes: Record<string, string>;
 }) {
     const { auth } = usePage().props;
     setLayoutProps<AppLayoutProps>({ breadcrumbs: [{ title: 'Pegawai', href: index() }] });
-    const helper = createDataTableColumnHelper<EmployeeRecord>();
+    const helper = createDataTableColumnHelper<EmployeeListRecord>();
     const columns = helper.columns([
         helper.accessor('name', {
             header: 'Foto & Nama',
@@ -71,7 +71,7 @@ export default function EmployeesIndex({
             <h1 className="type-display-lg">Pegawai</h1>
             <ResourceDataTable
                 data={resources.data}
-                meta={resources}
+                meta={resources.meta}
                 columns={columns}
                 getRowId={(row) => String(row.id)}
                 url={index.url()}

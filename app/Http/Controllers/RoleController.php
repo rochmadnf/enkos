@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ListingRequest;
 use App\Http\Requests\SaveRoleRequest;
+use App\Http\Resources\RoleResource;
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
@@ -11,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Spatie\Permission\Models\Role;
 
 class RoleController extends Controller
 {
@@ -23,7 +24,7 @@ class RoleController extends Controller
             $query->where('name', 'like', "%{$keyword}%");
         }
 
-        return inertia('roles/index', ['resources' => $query->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters), 'filters' => $filters]);
+        return inertia('roles/index', ['resources' => RoleResource::collection($query->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters)), 'filters' => $filters]);
     }
 
     public function create(): Response
@@ -35,7 +36,7 @@ class RoleController extends Controller
     {
         abort_if($role->name === 'Super Admin' || $role->guard_name !== 'web', 403);
 
-        return inertia('roles/form', ['record' => $role->load('permissions'), 'permissions' => Access::PERMISSIONS]);
+        return inertia('roles/form', ['record' => RoleResource::make($role->load('permissions')), 'permissions' => Access::PERMISSIONS]);
     }
 
     public function store(SaveRoleRequest $request): RedirectResponse

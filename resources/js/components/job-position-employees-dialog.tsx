@@ -19,17 +19,15 @@ import {
 } from '@/components/ui/dialog';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
-export function JobPositionEmployeesDialog({ name, positionId }: { name: string; positionId?: number }) {
+export function JobPositionEmployeesDialog({ name, positionId }: { name: string; positionId?: string }) {
     const [open, setOpen] = useState(false);
     const [page, setPage] = useState(1);
     const [retry, setRetry] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [result, setResult] = useState<{
-        data: { id: number; name: string; is_active: boolean }[];
-        current_page: number;
-        last_page: number;
-        from: number | null;
+        data: { id: string; name: string; is_active: boolean }[];
+        meta: { current_page: number; last_page: number; from: number | null };
     } | null>(null);
     useEffect(() => {
         if (!open || !positionId) return;
@@ -88,7 +86,7 @@ export function JobPositionEmployeesDialog({ name, positionId }: { name: string;
                                 !error &&
                                 result?.data.map((employee, offset) => (
                                     <TableRow key={employee.id}>
-                                        <TableCell>{(result.from ?? 1) + offset}</TableCell>
+                                        <TableCell>{(result.meta.from ?? 1) + offset}</TableCell>
                                         <TableCell>
                                             <Link
                                                 href={show(employee.id)}
@@ -139,7 +137,7 @@ export function JobPositionEmployeesDialog({ name, positionId }: { name: string;
                     <Button
                         type="button"
                         variant="outline"
-                        disabled={loading || !result || page >= result.last_page}
+                        disabled={loading || !result || page >= result.meta.last_page}
                         onClick={() => setPage(page + 1)}
                         aria-label="Halaman pegawai berikutnya"
                     >

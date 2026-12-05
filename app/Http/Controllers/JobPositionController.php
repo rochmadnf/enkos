@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ListingRequest;
 use App\Http\Requests\SaveJobPositionRequest;
+use App\Http\Resources\EmployeeSummaryResource;
+use App\Http\Resources\JobPositionResource;
 use App\Models\MasterData\JobPosition;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -26,7 +28,7 @@ class JobPositionController extends Controller
             $query->where('is_active', $status === 'active');
         }
 
-        return inertia('job-positions/index', ['resources' => $query->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters), 'filters' => $filters]);
+        return inertia('job-positions/index', ['resources' => JobPositionResource::collection($query->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters)), 'filters' => $filters]);
     }
 
     public function create(): Response
@@ -36,7 +38,7 @@ class JobPositionController extends Controller
 
     public function edit(JobPosition $jobPosition): Response
     {
-        return inertia('job-positions/form', ['record' => $jobPosition]);
+        return inertia('job-positions/form', ['record' => JobPositionResource::make($jobPosition)]);
     }
 
     public function store(SaveJobPositionRequest $request): RedirectResponse
@@ -61,9 +63,9 @@ class JobPositionController extends Controller
         return to_route('job-positions.index');
     }
 
-    public function employees(ListingRequest $request, JobPosition $jobPosition): JsonResponse
+    public function employees(ListingRequest $request, JobPosition $jobPosition): AnonymousResourceCollection
     {
-        return response()->json($jobPosition->employees()->orderBy('name')->orderBy('id')->paginate(15, ['id', 'name', 'is_active']));
+        return EmployeeSummaryResource::collection($jobPosition->employees()->orderBy('name')->orderBy('id')->paginate(15, ['uuid', 'name', 'is_active']));
     }
 
     public function destroy(JobPosition $jobPosition): RedirectResponse

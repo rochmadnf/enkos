@@ -1,5 +1,5 @@
 export type User = {
-    id: number;
+    id: string;
     is_active: boolean;
     must_change_password: boolean;
     username: string;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Resources\AuthenticatedUserResource;
 use App\Models\ApplicationSetting;
 use App\Support\Access;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class HandleInertiaRequests extends Middleware
                 'version' => config('app.version'),
             ],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user() ? AuthenticatedUserResource::make($request->user())->resolve($request) : null,
                 'role' => $request->user()?->getRoleNames()->first(),
                 'can' => collect(Access::PERMISSIONS)->mapWithKeys(fn (string $permission): array => [$permission => $request->user()?->can($permission) ?? false]),
             ],

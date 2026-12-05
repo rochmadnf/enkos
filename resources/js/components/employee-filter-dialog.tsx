@@ -32,13 +32,13 @@ export function EmployeeFilterDialog({
     applyFilters,
 }: DataTableToolbarContext & {
     filters: ListingFilters;
-    positions: { id: number; name: string }[];
+    positions: { id: string; name: string }[];
     employmentTypes: Record<string, string>;
 }) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState({ status: '', job_position_id: '', employment_type: '' });
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [selectedPosition, setSelectedPosition] = useState<{ id: number; name: string } | null>(null);
+    const [selectedPosition, setSelectedPosition] = useState<{ id: string; name: string } | null>(null);
     const active = !!(filters.status || filters.job_position_id || filters.employment_type);
     const fields = [
         {

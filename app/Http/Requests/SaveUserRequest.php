@@ -23,7 +23,7 @@ class SaveUserRequest extends FormRequest
             'name' => FluentRule::string('Nama')->required()->max(255),
             'username' => FluentRule::string('Nama pengguna')->required()->min(6)->max(255)->regex('/^[a-zA-Z_][a-zA-Z0-9_]*$/')->unique('users', 'username', fn ($rule) => $rule->ignore($id)),
             'email' => FluentRule::email('Alamat surel', defaults: false)->required()->max(255)->unique('users', 'email', fn ($rule) => $rule->ignore($id)),
-            'role_id' => FluentRule::integer('Peran')->required()->exists('roles', 'id', fn ($rule) => $rule->where('guard_name', 'web')),
+            'role_id' => FluentRule::uuid('Peran')->required()->exists('roles', 'uuid', fn ($rule) => $rule->where('guard_name', 'web')),
             'sync_employee_email' => FluentRule::boolean('Samakan email pegawai')->sometimes(),
             'is_active' => FluentRule::boolean('Status aktif')->required(),
         ];

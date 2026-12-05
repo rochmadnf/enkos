@@ -1,10 +1,10 @@
 <?php
 
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);

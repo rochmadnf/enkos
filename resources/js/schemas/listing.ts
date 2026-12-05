@@ -1,11 +1,12 @@
 import * as v from 'valibot';
 
-const optionalRole = v.pipe(
-    v.string('Peran tidak valid.'),
-    v.check((value) => value === '' || /^[1-9]\d*$/.test(value), 'Peran yang dipilih tidak valid.'),
-);
+const optionalRecordId = (label: string) =>
+    v.union(
+        [v.literal(''), v.pipe(v.string(`${label} tidak valid.`), v.uuid(`${label} yang dipilih tidak valid.`))],
+        `${label} tidak valid.`,
+    );
 export const FilterSchema = v.object({
-    role_id: optionalRole,
+    role_id: optionalRecordId('Peran'),
     status: v.picklist(['', 'active', 'inactive'], 'Status yang dipilih tidak valid.'),
 });
 const positiveInteger = (label: string) =>
@@ -16,7 +17,7 @@ const positiveInteger = (label: string) =>
         v.safeInteger(`${label} harus berupa bilangan bulat yang valid.`),
     );
 export const ListingSchema = v.object({
-    job_position_id: v.optional(optionalRole),
+    job_position_id: v.optional(optionalRecordId('Jabatan')),
     employment_type: v.optional(v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.')),
     keyword: v.optional(
         v.pipe(
@@ -25,7 +26,7 @@ export const ListingSchema = v.object({
             v.maxLength(255, 'Pencarian tidak boleh lebih dari 255 karakter.'),
         ),
     ),
-    role_id: v.optional(optionalRole),
+    role_id: v.optional(optionalRecordId('Peran')),
     status: v.optional(v.picklist(['', 'active', 'inactive'], 'Status yang dipilih tidak valid.')),
     page: v.optional(positiveInteger('Halaman')),
     per_page: v.optional(

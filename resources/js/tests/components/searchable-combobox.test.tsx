@@ -26,7 +26,7 @@ it('preserves the first typed search when typing opens the popup', () => {
         id: 'position',
         label: 'Jabatan',
         value: null,
-        getLabel: (item: { id: number; name: string }) => item.name,
+        getLabel: (item: { id: string; name: string }) => item.name,
         onChange: vi.fn(),
         route: () => '/choices',
     });
@@ -37,7 +37,7 @@ it('preserves the first typed search when typing opens the popup', () => {
 });
 
 it('keeps the selected object even when the current result page is empty', () => {
-    const selected = { id: 40, name: 'Jabatan tersimpan' };
+    const selected = { id: '019b5e44-1234-7123-8123-123456789a40', name: 'Jabatan tersimpan' };
     const control = SearchableCombobox({
         id: 'position',
         label: 'Jabatan',

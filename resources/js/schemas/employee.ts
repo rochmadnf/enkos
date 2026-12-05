@@ -24,13 +24,13 @@ const phone = (label: string) =>
     );
 const validDate = (value: string) => parseIsoDate(value) !== null;
 const date = (label: string) => v.pipe(v.string(), v.check(validDate, `${label} harus tanggal yang valid.`));
-export const optionalPositiveId = v.pipe(
-    v.string(),
-    v.check((value) => value === '' || /^[1-9]\d*$/.test(value), 'Pilihan tidak valid.'),
+export const optionalUuid = v.union(
+    [v.literal(''), v.pipe(v.string('Pilihan tidak valid.'), v.uuid('Pilihan tidak valid.'))],
+    'Pilihan tidak valid.',
 );
 export const EmployeeFilterSchema = v.object({
     status: v.picklist(['', 'active', 'inactive'], 'Status pegawai tidak valid.'),
-    job_position_id: optionalPositiveId,
+    job_position_id: optionalUuid,
     employment_type: v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.'),
 });
 
@@ -66,17 +66,17 @@ export function createEmployeeSchema(options: { religions: EnumOption[]; relatio
             ),
             emergency_phone: phone('Nomor HP/WA kontak darurat'),
             emergency_address: text('Alamat kontak darurat', 2000),
-            job_position_id: v.pipe(text('Jabatan'), v.regex(/^[1-9]\d*$/, 'Jabatan tidak valid.')),
+            job_position_id: v.pipe(text('Jabatan'), v.uuid('Jabatan tidak valid.')),
             employment_type: v.picklist(['permanent', 'contract', 'daily'], 'Status kepegawaian wajib dipilih.'),
             is_active: v.boolean(),
             start_date: date('Tanggal mulai bekerja'),
             has_left: v.boolean(),
             end_date: v.string(),
             account_mode: v.picklist(['existing', 'new']),
-            user_id: optionalPositiveId,
+            user_id: optionalUuid,
             account_username: v.string(),
             account_email: v.string(),
-            account_role_id: optionalPositiveId,
+            account_role_id: optionalUuid,
             account_is_active: v.boolean(),
             copy_account_email: v.boolean(),
             confirm_deactivation: v.boolean(),

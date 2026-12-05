@@ -7,7 +7,7 @@ import { ConfirmAction } from '@/components/confirm-action';
 import { TableActionButton } from '@/components/table-action-button';
 import { PencilEdit01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 import { index, create, edit, destroy } from '@/actions/App/Http/Controllers/RoleController';
-type RoleRecord = { id: number; name: string; users_count: number; permissions_count: number };
+type RoleRecord = { id: string; name: string; users_count: number; permissions_count: number };
 export default function RolesIndex({
     resources,
     filters,
@@ -60,7 +60,7 @@ export default function RolesIndex({
             <h1 className="type-display-lg">Peran dan Hak Akses</h1>
             <ResourceDataTable
                 data={resources.data}
-                meta={resources}
+                meta={resources.meta}
                 columns={columns}
                 getRowId={(row) => String(row.id)}
                 url={index.url()}

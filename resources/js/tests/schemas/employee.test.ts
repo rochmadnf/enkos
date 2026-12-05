@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { createEmployeeSchema, normalizeIndonesianPhone } from '@/schemas/employee';
+import { createEmployeeSchema, EmployeeFilterSchema, normalizeIndonesianPhone } from '@/schemas/employee';
 
 const options = {
     religions: [{ id: 1, label: 'Islam' }],
@@ -22,14 +22,14 @@ const data = {
     emergency_relationship_other: '',
     emergency_phone: '6281234567891',
     emergency_address: 'Alamat',
-    job_position_id: '1',
+    job_position_id: '019b5e44-1234-7123-8123-123456789abc',
     employment_type: 'permanent',
     is_active: true,
     start_date: '2020-01-01',
     has_left: false,
     end_date: '',
     account_mode: 'existing',
-    user_id: '1',
+    user_id: '019b5e44-1234-7123-8123-123456789abc',
     account_username: '',
     account_email: '',
     account_role_id: '',
@@ -42,6 +42,14 @@ const data = {
     _method: 'post',
 };
 describe('employee form', () => {
+    it('accepts UUID position filters and rejects numeric record identifiers', () => {
+        const filters = { status: '', employment_type: '', job_position_id: data.job_position_id };
+        expect(validate(EmployeeFilterSchema, filters).success).toBe(true);
+        expect(validate(EmployeeFilterSchema, { ...filters, job_position_id: '' }).success).toBe(true);
+        for (const job_position_id of ['1', 1, 'invalid']) {
+            expect(validate(EmployeeFilterSchema, { ...filters, job_position_id }).success).toBe(false);
+        }
+    });
     it('reports personal validation errors in the displayed field order for focus', () => {
         const result = validate(createEmployeeSchema(options), {
             ...data,
@@ -70,6 +78,9 @@ describe('employee form', () => {
         if (result.success) expect(result.data.phone).toBe('+6281234567890');
     });
     it.each([
+        ['job_position_id', '1'],
+        ['user_id', '1'],
+        ['account_role_id', '1'],
         ['phone', '081234567'],
         ['phone', '08123abc456789'],
         ['religion', '99'],
@@ -101,7 +112,7 @@ describe('employee form', () => {
                 user_id: '',
                 account_username: 'ani_baru',
                 account_email: 'ani@example.test',
-                account_role_id: '1',
+                account_role_id: '019b5e44-1234-7123-8123-123456789abc',
             }).success,
         ).toBe(true);
     });

@@ -16,7 +16,7 @@ it('renders the dashboard with the authenticated user without exposing credentia
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
-            ->where('auth.user.id', $user->id)
+            ->where('auth.user.id', $user->uuid)
             ->where('auth.user.name', $user->name)
             ->where('auth.user.username', $user->username)
             ->missing('auth.user.password')

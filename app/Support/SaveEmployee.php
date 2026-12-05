@@ -5,12 +5,12 @@ namespace App\Support;
 use App\Http\Requests\SaveEmployeeRequest;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\JobPosition;
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role;
 use Throwable;
 
 class SaveEmployee
@@ -25,7 +25,7 @@ class SaveEmployee
                 $employee = $employee?->fresh();
                 $oldPhoto = $employee?->photo_path;
                 $data = $request->validated();
-                $position = JobPosition::query()->lockForUpdate()->findOrFail($data['job_position_id']);
+                $position = JobPosition::query()->lockForUpdate()->where('uuid', $data['job_position_id'])->firstOrFail();
                 if (! $position->is_active && $employee?->job_position_id !== $position->id) {
                     throw ValidationException::withMessages(['job_position_id' => 'Jabatan ini tidak aktif. Pilih jabatan lain.']);
                 }
@@ -38,13 +38,13 @@ class SaveEmployee
                             throw ValidationException::withMessages([$field => 'Nama pengguna atau email akun sudah digunakan.']);
                         }
                     }
-                    $role = Role::findById($data['account_role_id'], 'web');
+                    $role = Role::where('uuid', $data['account_role_id'])->where('guard_name', 'web')->firstOrFail();
                     Access::protect($request->user(), role: $role->name);
                     $user = User::create(['name' => $data['name'], 'username' => $data['account_username'], 'email' => $data['account_email'],
                         'is_active' => $data['account_is_active'], 'password' => Access::initialPassword(), 'must_change_password' => true]);
                     $user->syncRoles([$role]);
                 } else {
-                    $user = User::findOrFail($data['user_id']);
+                    $user = User::where('uuid', $data['user_id'])->firstOrFail();
                     Access::protect($request->user(), $user);
                     if (Employee::where('user_id', $user->id)->when($employee, fn ($q) => $q->whereKeyNot($employee->id))->exists()) {
                         throw ValidationException::withMessages(['user_id' => 'Akun ini sudah terhubung ke pegawai lain.']);
@@ -66,6 +66,7 @@ class SaveEmployee
                     'emergency_relationship', 'emergency_relationship_other', 'emergency_phone', 'emergency_address', 'job_position_id',
                     'employment_type', 'is_active', 'start_date', 'end_date']);
                 $attributes['user_id'] = $user->id;
+                $attributes['job_position_id'] = $position->id;
                 if ($data['copy_account_email']) {
                     $attributes['email'] = $user->email;
                 }

@@ -34,7 +34,7 @@ export default function UserForm({
     initialPassword?: string;
     canActivate?: boolean;
     record: UserRecord | null;
-    roles: { id: number; name: string }[];
+    roles: { id: string; name: string }[];
 }) {
     const { form, submit, bind } = useValibotForm(UserSchema, {
         sync_employee_email: false,
@@ -69,7 +69,7 @@ export default function UserForm({
             onError: () => setRolesError('Daftar peran gagal dimuat.'),
             onNetworkError: () => setRolesError('Daftar peran gagal dimuat.'),
             onSuccess: (page) => {
-                const updated = page.props.roles as { id: number; name: string }[];
+                const updated = page.props.roles as { id: string; name: string }[];
                 if (form.data.role_id && !updated.some((role) => String(role.id) === form.data.role_id)) {
                     form.setData('role_id', '');
                     form.setError('role_id', 'Peran tidak lagi tersedia. Pilih peran lain.');

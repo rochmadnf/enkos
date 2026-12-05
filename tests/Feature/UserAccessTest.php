@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
 use Database\Seeders\DatabaseSeeder;
@@ -8,7 +9,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -24,7 +24,7 @@ function manager(string $role = 'Super Admin'): User
 
 function userPayload(): array
 {
-    return ['name' => 'Kasir Baru', 'username' => 'kasir_baru', 'email' => 'kasir@example.test', 'role_id' => Role::findByName('Kasir')->id, 'is_active' => true];
+    return ['name' => 'Kasir Baru', 'username' => 'kasir_baru', 'email' => 'kasir@example.test', 'role_id' => Role::findByName('Kasir')->uuid, 'is_active' => true];
 }
 
 it('grants the initial permission matrix through Gate', function (string $role, bool $manage) {
@@ -58,7 +58,7 @@ it('creates a user with one role and forces a password change', function () {
 it('validates required user fields and a single existing role', function () {
     $this->actingAs(manager())->post(route('users.store'), [])->assertInvalid(['name', 'username', 'email', 'role_id', 'is_active']);
     $this->post(route('users.store'), [...userPayload(), 'role_id' => [1, 2]])->assertInvalid('role_id');
-    $this->post(route('users.store'), [...userPayload(), 'role_id' => 99999])->assertInvalid('role_id');
+    $this->post(route('users.store'), [...userPayload(), 'role_id' => '019b5e44-1234-7123-8123-123456789abc'])->assertInvalid('role_id');
 });
 
 it('validates unique fields on create but permits unchanged fields on update', function () {
@@ -72,7 +72,7 @@ it('validates unique fields on create but permits unchanged fields on update', f
 it('prevents Owner and Admin from managing or assigning Super Admin', function (string $role) {
     $super = manager();
     $this->actingAs(manager($role))->get(route('users.edit', $super))->assertForbidden();
-    $this->post(route('users.store'), [...userPayload(), 'role_id' => Role::findByName('Super Admin')->id])->assertForbidden();
+    $this->post(route('users.store'), [...userPayload(), 'role_id' => Role::findByName('Super Admin')->uuid])->assertForbidden();
     $this->post(route('users.reset-password', $super))->assertForbidden();
     $this->delete(route('users.destroy', $super))->assertForbidden();
 })->with(['Owner', 'Admin']);
@@ -90,7 +90,7 @@ it('prevents deleting or disabling oneself', function () {
     manager();
     $super = manager();
     $this->actingAs($super)->delete(route('users.destroy', $super))->assertForbidden();
-    $this->put(route('users.update', $super), [...userPayload(), 'role_id' => Role::findByName('Super Admin')->id, 'is_active' => false])->assertForbidden();
+    $this->put(route('users.update', $super), [...userPayload(), 'role_id' => Role::findByName('Super Admin')->uuid, 'is_active' => false])->assertForbidden();
 });
 
 it('resets password and revokes persisted sessions and remember token', function () {
@@ -143,8 +143,8 @@ it('rejects unknown permissions and duplicate role names', function () {
 it('filters and paginates listings and shares effective permissions', function () {
     $super = manager();
     User::factory()->count(6)->create(['name' => 'Find Me']);
-    $this->actingAs($super)->get(route('users.index', ['keyword' => 'Find Me', 'per_page' => 5]))->assertInertia(fn (Assert $page) => $page->component('users/index')->has('resources.data', 5)->where('resources.total', 6)->where('auth.can', fn ($can) => $can['users.view'] === true)->missing('auth.user.password'));
-    $this->get(route('users.index', ['per_page' => 999]))->assertInertia(fn (Assert $page) => $page->where('resources.per_page', 15));
+    $this->actingAs($super)->get(route('users.index', ['keyword' => 'Find Me', 'per_page' => 5]))->assertInertia(fn (Assert $page) => $page->component('users/index')->has('resources.data', 5)->where('resources.meta.total', 6)->where('auth.can', fn ($can) => $can['users.view'] === true)->missing('auth.user.password'));
+    $this->get(route('users.index', ['per_page' => 999]))->assertInertia(fn (Assert $page) => $page->where('resources.meta.per_page', 15));
 });
 
 it('does not overwrite customized role permissions when seeding again', function () {
