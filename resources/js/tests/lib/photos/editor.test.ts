@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
     initialCrop,
+    initialPhotoState,
+    PHOTO_PRESETS,
     isCropInsideImage,
     fitCrop,
     outputDimensions,
@@ -16,6 +18,15 @@ import * as v from 'valibot';
 
 const image = { width: 1600, height: 900 };
 const transform = { angle: 0, zoom: 1, flipped: false };
+
+it('names the branding field when rejecting an invalid source image', () => {
+    const result = v.safeParse(
+        createPhotoFileSchema(5 * 1024 * 1024, 'Logo aplikasi'),
+        new File(['svg'], 'logo.svg', { type: 'image/svg+xml' }),
+    );
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.issues[0].message).toBe('Logo aplikasi harus berupa JPEG, PNG, atau WebP.');
+});
 
 describe('photo crop boundaries', () => {
     it('starts with the requested ratio inside the source image', () => {
@@ -152,4 +163,21 @@ describe('configurable photo file limit', () => {
     it.each([0, -1, NaN, Infinity, 1.5])('rejects an invalid limit of %s', (limit) => {
         expect(() => createPhotoFileSchema(limit)).toThrow(RangeError);
     });
+});
+
+it('selects the entire company logo without trimming its lettering', () => {
+    const state = initialPhotoState({ width: 800, height: 312 }, PHOTO_PRESETS.logo);
+    expect(state.rect).toEqual({ x: -400, y: -156, width: 800, height: 312 });
+    expect(outputDimensions(PHOTO_PRESETS.logo, 800 / 312)).toEqual({ width: 800, height: 312 });
+    expect(isCropInsideImage(state.rect, { width: 800, height: 312 }, state)).toBe(true);
+});
+
+it('fits the largest logo crop inside a taller source', () => {
+    const state = initialPhotoState({ width: 800, height: 800 }, PHOTO_PRESETS.logo);
+    expect(state.rect).toEqual({ x: -400, y: -156, width: 800, height: 312 });
+});
+
+it('keeps the existing employee initial crop coverage', () => {
+    const state = initialPhotoState({ width: 600, height: 800 }, PHOTO_PRESETS.employee);
+    expect(state.rect).toEqual({ x: -240, y: -320, width: 480, height: 640 });
 });

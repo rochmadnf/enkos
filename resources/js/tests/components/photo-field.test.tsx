@@ -4,6 +4,25 @@ import { PhotoField } from '@/components/photos/photo-field';
 import { PHOTO_PRESETS } from '@/lib/photos/editor';
 
 describe('photo field', () => {
+    it('renders the circular logo fallback without offering crop or deletion', () => {
+        const html = renderToStaticMarkup(
+            <PhotoField
+                id="logo"
+                label="Logo aplikasi"
+                value={null}
+                output={{ width: 500, height: 500, locked: true, shape: 'circle' }}
+                fallback={<svg aria-label="Logo bawaan" />}
+                onChange={() => {}}
+            />,
+        );
+        expect(html).toContain('Logo bawaan');
+        expect(html).not.toContain('placeholder.svg');
+        expect(html).not.toContain('Atur crop');
+        expect(html).not.toContain('Hapus foto');
+        expect(html).not.toContain('Lihat Layar Penuh');
+        expect(html).toContain('data-shape="circle"');
+        expect(html).toContain('500 × 500');
+    });
     it('renders an accessible empty field without loading a browser-only cropper', () => {
         const html = renderToStaticMarkup(
             <PhotoField
@@ -51,6 +70,8 @@ describe('photo field', () => {
             />,
         );
         for (const label of ['Ganti foto', 'Atur crop', 'Hapus foto']) expect(html).toContain(`aria-label="${label}"`);
+        expect(html).toContain('aria-label="Lihat Layar Penuh"');
+        expect(html.indexOf('aria-label="Lihat Layar Penuh"')).toBeLessThan(html.indexOf('aria-label="Ganti foto"'));
         expect(html).not.toContain('aria-label="Pilih foto"');
     });
     it('associates the caller validation error with the file action', () => {
@@ -94,5 +115,6 @@ it('renders a persisted photo with replacement crop and delete actions', () => {
         />,
     );
     expect(html).toContain('src="/employees/1/photo"');
+    expect(html).toContain('aria-label="Lihat Layar Penuh"');
     for (const label of ['Ganti foto', 'Atur crop', 'Hapus foto']) expect(html).toContain(`aria-label="${label}"`);
 });

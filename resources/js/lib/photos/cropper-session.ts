@@ -73,6 +73,12 @@ export class PhotoCropperSession {
         this.selection.$addStyles(
             ':host{position:absolute;outline:1px solid var(--background);outline-offset:-1px;border:1px solid var(--foreground);box-sizing:border-box}:host(:focus-visible){outline:2px solid var(--foreground);outline-offset:3px}',
         );
+        if (output.shape === 'circle') {
+            this.selection.setAttribute('data-shape', 'circle');
+            this.selection.$addStyles(
+                ':host::after{content:"";position:absolute;inset:0;border:1px solid var(--background);outline:1px solid var(--foreground);border-radius:50%;pointer-events:none;box-sizing:border-box}',
+            );
+        }
         this.canvas
             .querySelector('cropper-shade')
             ?.setAttribute('theme-color', 'color-mix(in srgb, var(--foreground) 55%, transparent)');

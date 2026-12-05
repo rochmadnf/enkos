@@ -3,12 +3,14 @@ import * as v from 'valibot';
 export type Size = { width: number; height: number };
 export type CropRect = Size & { x: number; y: number };
 export type ImageTransform = { angle: number; zoom: number; flipped: boolean };
-export type PhotoOutput = Size & { locked: boolean };
+export type PhotoOutput = Size & { locked: boolean; shape?: 'rectangle' | 'circle'; initialCoverage?: number };
 export type CropState = ImageTransform & { rotation: number; aspect: number | null; rect: CropRect };
 export type PhotoResult = Size & { file: File; state: CropState };
 export type History<T> = { past: T[]; present: T; future: T[] };
 
 export const PHOTO_PRESETS = {
+    logo: { width: 800, height: 312, locked: true, initialCoverage: 1 },
+    authentication: { width: 1200, height: 900, locked: true },
     employee: { width: 600, height: 800, locked: true },
     location: { width: 1200, height: 900, locked: true },
     partner: { width: 1200, height: 900, locked: true },
@@ -23,21 +25,21 @@ export function photoFileSizeLabel(bytes: number): string {
     return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 }).format(bytes / divisor)} ${unit}`;
 }
 
-export function createPhotoFileSchema(maxFileSize = DEFAULT_PHOTO_MAX_FILE_SIZE) {
+export function createPhotoFileSchema(maxFileSize = DEFAULT_PHOTO_MAX_FILE_SIZE, label = 'Foto') {
     if (!Number.isSafeInteger(maxFileSize) || maxFileSize <= 0) {
         throw new RangeError('Batas ukuran foto harus berupa bilangan bulat positif dalam byte.');
     }
     return v.pipe(
-        v.file('Pilih berkas foto.'),
-        v.mimeType(['image/jpeg', 'image/png', 'image/webp'], 'Foto harus berupa JPEG, PNG, atau WebP.'),
-        v.maxSize(maxFileSize, `Ukuran foto maksimal ${photoFileSizeLabel(maxFileSize)}.`),
+        v.file(`Pilih berkas ${label.toLocaleLowerCase('id')}.`),
+        v.mimeType(['image/jpeg', 'image/png', 'image/webp'], `${label} harus berupa JPEG, PNG, atau WebP.`),
+        v.maxSize(maxFileSize, `Ukuran ${label.toLocaleLowerCase('id')} maksimal ${photoFileSizeLabel(maxFileSize)}.`),
     );
 }
 
 export const photoFileSchema = createPhotoFileSchema();
 
-export function initialCrop(image: Size, aspect: number): CropRect {
-    const width = Math.min(image.width, image.height * aspect) * 0.8;
+export function initialCrop(image: Size, aspect: number, coverage = 0.8): CropRect {
+    const width = Math.min(image.width, image.height * aspect) * coverage;
     const height = width / aspect;
     return { x: -width / 2, y: -height / 2, width, height };
 }
@@ -131,7 +133,7 @@ export function initialPhotoState(image: Size, output: PhotoOutput): CropState {
         zoom: 1,
         flipped: false,
         aspect,
-        rect: initialCrop(image, aspect ?? image.width / image.height),
+        rect: initialCrop(image, aspect ?? image.width / image.height, output.initialCoverage),
     };
 }
 

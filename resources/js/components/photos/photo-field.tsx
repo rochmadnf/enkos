@@ -1,6 +1,13 @@
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import * as v from 'valibot';
-import { Delete02Icon, ImageCropIcon, ImageUploadIcon, InfoIcon } from '@hugeicons/core-free-icons';
+import { cn } from 'cn';
+import {
+    Delete02Icon,
+    ImageCropIcon,
+    ImageUploadIcon,
+    InfoIcon,
+    ImageActualSizeIcon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescription } from '@/components/ui/popover';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
@@ -16,6 +23,7 @@ import {
     type PhotoResult,
 } from '@/lib/photos/editor';
 import { PhotoEditor } from './photo-editor';
+import { PhotoViewer } from './photo-viewer';
 import { EditorAction } from './editor-action';
 import placeholderUrl from '@public/placeholder.svg?url';
 
@@ -30,6 +38,9 @@ export type PhotoFieldProps = {
     error?: string;
     maxFileSize?: number;
     overlayOpacity?: number;
+    fallback?: ReactNode;
+    actionLabel?: string;
+    previewClassName?: string;
 };
 
 function PhotoOverlayAction(props: ComponentProps<typeof EditorAction>) {
@@ -62,12 +73,17 @@ export function PhotoField({
     error,
     maxFileSize = DEFAULT_PHOTO_MAX_FILE_SIZE,
     overlayOpacity = 0.15,
+    fallback,
+    actionLabel = 'foto',
+    previewClassName,
 }: PhotoFieldProps) {
-    const fileSchema = createPhotoFileSchema(maxFileSize);
+    const fileSchema = createPhotoFileSchema(maxFileSize, label);
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const input = useRef<HTMLInputElement>(null);
     const choose = useRef<HTMLButtonElement>(null);
+    const fullscreen = useRef<HTMLButtonElement>(null);
+    const [viewing, setViewing] = useState(false);
     const imageArea = useRef<HTMLDivElement>(null);
     const pointer = useRef('mouse');
     const [preview, setPreview] = useState<string | null>(null);
@@ -119,7 +135,7 @@ export function PhotoField({
             const response = await fetch(currentUrl, { credentials: 'same-origin' });
             if (!response.ok) throw new Error('Foto tersimpan gagal dimuat.');
             const blob = await response.blob();
-            if (alive.current) setPending({ source: new File([blob], 'foto-pegawai.webp', { type: blob.type }) });
+            if (alive.current) setPending({ source: new File([blob], 'gambar-tersimpan.webp', { type: blob.type }) });
         } catch {
             if (alive.current) setLocalError('Foto tersimpan gagal dimuat. Coba lagi.');
         } finally {
@@ -131,10 +147,11 @@ export function PhotoField({
     return (
         <Field data-invalid={!!message} data-disabled={disabled || loadingStored} className="min-w-0 gap-3">
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <p className="sr-only" id={`${id}-help`}>
-                {information}
-            </p>
             <FieldContent className="min-w-0 gap-3">
+                <p className="sr-only" id={`${id}-help`}>
+                    {information}
+                </p>
+
                 {loadingStored && (
                     <p role="status" className="type-body-sm text-muted-foreground">
                         Memuat foto…
@@ -143,7 +160,12 @@ export function PhotoField({
                 <div
                     ref={imageArea}
                     data-slot="photo-image"
-                    className="relative max-h-80 min-h-40 overflow-hidden rounded-md border border-border bg-muted"
+                    data-shape={output.shape ?? 'rectangle'}
+                    className={cn(
+                        'relative max-h-80 min-h-40 overflow-hidden border border-border bg-muted',
+                        output.shape === 'circle' ? 'w-full max-w-64 rounded-full' : 'rounded-md',
+                        previewClassName,
+                    )}
                     style={{ aspectRatio: output.width / output.height }}
                     onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') setHovered(true);
@@ -161,16 +183,20 @@ export function PhotoField({
                         if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false);
                     }}
                 >
-                    <img
-                        src={preview ?? currentUrl ?? placeholderUrl}
-                        alt={
-                            preview || currentUrl
-                                ? `Pratinjau ${label.toLocaleLowerCase('id')}`
-                                : `Belum ada ${label.toLocaleLowerCase('id')}`
-                        }
-                        className={`absolute inset-0 h-full w-full ${hasPhoto ? 'object-contain' : 'object-cover'}`}
-                    />
-                    <div className="absolute top-2 right-2 z-10">
+                    {!hasPhoto && fallback ? (
+                        <div className="absolute inset-0 flex items-center justify-center">{fallback}</div>
+                    ) : (
+                        <img
+                            src={preview ?? currentUrl ?? placeholderUrl}
+                            alt={
+                                preview || currentUrl
+                                    ? `Pratinjau ${label.toLocaleLowerCase('id')}`
+                                    : `Belum ada ${label.toLocaleLowerCase('id')}`
+                            }
+                            className={`absolute inset-0 h-full w-full ${hasPhoto ? 'object-contain' : 'object-cover'}`}
+                        />
+                    )}
+                    <div className={cn('absolute z-10', output.shape === 'circle' ? 'top-8 right-8' : 'top-2 right-2')}>
                         <Popover>
                             <Tooltip>
                                 <PopoverTrigger
@@ -222,11 +248,23 @@ export function PhotoField({
                         aria-label={`Aksi ${label.toLocaleLowerCase('id')}`}
                         className={`absolute top-1/2 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 p-1 motion-safe:transition-opacity motion-safe:duration-150 ${actionsVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
                     >
+                        {hasPhoto && (
+                            <PhotoOverlayAction
+                                ref={fullscreen}
+                                icon={ImageActualSizeIcon}
+                                label="Lihat Layar Penuh"
+                                disabled={disabled || loadingStored}
+                                onClick={() => {
+                                    closeActions();
+                                    setViewing(true);
+                                }}
+                            />
+                        )}
                         <PhotoOverlayAction
                             ref={choose}
                             id={id}
                             icon={ImageUploadIcon}
-                            label={hasPhoto ? 'Ganti foto' : 'Pilih foto'}
+                            label={hasPhoto ? `Ganti ${actionLabel}` : `Pilih ${actionLabel}`}
                             variant="outline"
                             disabled={disabled || loadingStored}
                             aria-invalid={!!message}
@@ -258,7 +296,7 @@ export function PhotoField({
                                 />
                                 <PhotoOverlayAction
                                     icon={Delete02Icon}
-                                    label="Hapus foto"
+                                    label={`Hapus ${actionLabel}`}
                                     variant="destructive"
                                     disabled={disabled || loadingStored}
                                     onClick={() => {
@@ -276,6 +314,7 @@ export function PhotoField({
                 <Input
                     ref={input}
                     id={`${id}-file`}
+                    name={id}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={disabled || loadingStored}
@@ -307,6 +346,17 @@ export function PhotoField({
                     </FieldError>
                 )}
             </FieldContent>
+            {viewing && hasPhoto && (preview || currentUrl) && (
+                <PhotoViewer
+                    key={preview ?? currentUrl}
+                    src={preview ?? currentUrl!}
+                    alt={`Pratinjau ${label.toLocaleLowerCase('id')}`}
+                    onClose={() => {
+                        setViewing(false);
+                        requestAnimationFrame(() => fullscreen.current?.focus({ preventScroll: true }));
+                    }}
+                />
+            )}
             {pending && (
                 <PhotoEditor
                     source={pending.source}

@@ -43,8 +43,14 @@ export function PhotoEditor(props: PhotoEditorProps) {
 
 function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel }: PhotoEditorProps) {
     output = useMemo(
-        () => ({ width: output.width, height: output.height, locked: output.locked }),
-        [output.width, output.height, output.locked],
+        () => ({
+            width: output.width,
+            height: output.height,
+            locked: output.locked,
+            shape: output.shape,
+            initialCoverage: output.initialCoverage,
+        }),
+        [output.width, output.height, output.locked, output.shape, output.initialCoverage],
     );
     const host = useRef<HTMLDivElement>(null);
     const engine = useRef<PhotoCropperSession | null>(null);
