@@ -56,7 +56,7 @@ export function SettingsImageField({
                     <FieldDescription id={`${id}-help`}>JPEG, PNG, atau WebP. Maksimal 2 MB.</FieldDescription>
                 </FieldContent>
                 <FieldContent className="min-w-0 gap-3">
-                    <div className="aspect-[4/3] overflow-hidden rounded-md border border-border bg-muted">
+                    <div className="aspect-4/3 overflow-hidden rounded-md border border-border bg-muted">
                         <img
                             src={preview ?? (removed ? null : currentUrl) ?? '/placeholder.svg'}
                             alt={`Pratinjau ${label.toLocaleLowerCase('id')}`}
