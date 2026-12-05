@@ -16,7 +16,8 @@ describe('photo field', () => {
         );
         expect(html).toContain('Foto pegawai');
         expect(html).toContain('Pilih foto');
-        expect(html).toContain('600 × 800');
+        expect(html).toContain('aria-label="Informasi"');
+        expect(html).toContain('class="sr-only" id="photo-help"');
         expect(html).toContain('image/jpeg,image/png,image/webp');
         expect(html).toContain('placeholder.svg');
         expect(html).toContain('Belum ada foto pegawai');
@@ -80,4 +81,18 @@ describe('photo field', () => {
         expect(html).toContain('Maksimal 8 MB.');
         expect(html).not.toContain('Maksimal 5 MB.');
     });
+});
+
+it('renders a persisted photo with replacement crop and delete actions', () => {
+    const html = renderToStaticMarkup(
+        <PhotoField
+            label="Foto pegawai"
+            value={null}
+            currentUrl="/employees/1/photo"
+            output={PHOTO_PRESETS.employee}
+            onChange={() => {}}
+        />,
+    );
+    expect(html).toContain('src="/employees/1/photo"');
+    for (const label of ['Ganti foto', 'Atur crop', 'Hapus foto']) expect(html).toContain(`aria-label="${label}"`);
 });

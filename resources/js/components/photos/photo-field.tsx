@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import * as v from 'valibot';
-import { Delete02Icon, ImageCropIcon, ImageUploadIcon } from '@hugeicons/core-free-icons';
+import { Delete02Icon, ImageCropIcon, ImageUploadIcon, InfoIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescription } from '@/components/ui/popover';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldContent, FieldError, FieldLabel } from '@/components/ui/field';
 import {
     createPhotoFileSchema,
     DEFAULT_PHOTO_MAX_FILE_SIZE,
@@ -20,6 +23,7 @@ export type PhotoFieldProps = {
     id?: string;
     label: string;
     value: PhotoResult | null;
+    currentUrl?: string | null;
     output: PhotoOutput;
     onChange: (value: PhotoResult | null) => void;
     disabled?: boolean;
@@ -52,6 +56,7 @@ export function PhotoField({
     label,
     value,
     output,
+    currentUrl = null,
     onChange,
     disabled = false,
     error,
@@ -67,6 +72,14 @@ export function PhotoField({
     const pointer = useRef('mouse');
     const [preview, setPreview] = useState<string | null>(null);
     const [localError, setLocalError] = useState('');
+    const [loadingStored, setLoadingStored] = useState(false);
+    const alive = useRef(true);
+    useEffect(() => {
+        alive.current = true;
+        return () => {
+            alive.current = false;
+        };
+    }, []);
     const [pending, setPending] = useState<{ source: File; state?: CropState } | null>(null);
     const [actionsOpen, setActionsOpen] = useState(false);
     const [hovered, setHovered] = useState(false);
@@ -97,17 +110,36 @@ export function PhotoField({
     };
     const restoreFocus = () => requestAnimationFrame(() => choose.current?.focus({ preventScroll: true }));
     const message = localError || error;
+    const hasPhoto = Boolean(value || currentUrl);
+    async function editStoredPhoto() {
+        if (!currentUrl || loadingStored) return;
+        setLoadingStored(true);
+        setLocalError('');
+        try {
+            const response = await fetch(currentUrl, { credentials: 'same-origin' });
+            if (!response.ok) throw new Error('Foto tersimpan gagal dimuat.');
+            const blob = await response.blob();
+            if (alive.current) setPending({ source: new File([blob], 'foto-pegawai.webp', { type: blob.type }) });
+        } catch {
+            if (alive.current) setLocalError('Foto tersimpan gagal dimuat. Coba lagi.');
+        } finally {
+            if (alive.current) setLoadingStored(false);
+        }
+    }
     const actionsVisible = actionsOpen || hovered || keyboardFocus;
+    const information = `JPEG, PNG, atau WebP. Maksimal ${photoFileSizeLabel(maxFileSize)}. ${output.locked ? 'Hasil' : 'Hasil maksimal'} ${output.width} × ${output.height} piksel.`;
     return (
-        <Field data-invalid={!!message} data-disabled={disabled} className="min-w-0 gap-3">
+        <Field data-invalid={!!message} data-disabled={disabled || loadingStored} className="min-w-0 gap-3">
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <FieldDescription id={`${id}-help`}>
-                JPEG, PNG, atau WebP. Maksimal {photoFileSizeLabel(maxFileSize)}.{' '}
-                {output.locked
-                    ? `Hasil ${output.width} × ${output.height} piksel.`
-                    : `Hasil maksimal ${output.width} × ${output.height} piksel.`}
-            </FieldDescription>
+            <p className="sr-only" id={`${id}-help`}>
+                {information}
+            </p>
             <FieldContent className="min-w-0 gap-3">
+                {loadingStored && (
+                    <p role="status" className="type-body-sm text-muted-foreground">
+                        Memuat foto…
+                    </p>
+                )}
                 <div
                     ref={imageArea}
                     data-slot="photo-image"
@@ -130,14 +162,42 @@ export function PhotoField({
                     }}
                 >
                     <img
-                        src={preview ?? placeholderUrl}
+                        src={preview ?? currentUrl ?? placeholderUrl}
                         alt={
-                            preview
+                            preview || currentUrl
                                 ? `Pratinjau ${label.toLocaleLowerCase('id')}`
                                 : `Belum ada ${label.toLocaleLowerCase('id')}`
                         }
-                        className={`absolute inset-0 h-full w-full ${preview ? 'object-contain' : 'object-cover'}`}
+                        className={`absolute inset-0 h-full w-full ${hasPhoto ? 'object-contain' : 'object-cover'}`}
                     />
+                    <div className="absolute top-2 right-2 z-10">
+                        <Popover>
+                            <Tooltip>
+                                <PopoverTrigger
+                                    render={
+                                        <TooltipTrigger
+                                            render={
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="icon-sm"
+                                                    className="relative size-8 bg-background before:absolute before:inset-1/2 before:size-8 before:-translate-x-1/2 before:-translate-y-1/2 max-md:min-h-8 max-md:min-w-8 max-md:before:size-11 pointer-coarse:min-h-8 pointer-coarse:min-w-8 pointer-coarse:before:size-11"
+                                                />
+                                            }
+                                        />
+                                    }
+                                    aria-label="Informasi"
+                                >
+                                    <HugeiconsIcon icon={InfoIcon} className="size-4" aria-hidden="true" />
+                                </PopoverTrigger>
+                                <TooltipContent>Informasi</TooltipContent>
+                            </Tooltip>
+                            <PopoverContent align="end">
+                                <PopoverTitle>Informasi foto</PopoverTitle>
+                                <PopoverDescription>{information}</PopoverDescription>
+                            </PopoverContent>
+                        </Popover>
+                    </div>
                     <div
                         data-slot="photo-shade"
                         aria-hidden="true"
@@ -147,7 +207,7 @@ export function PhotoField({
                     <Button
                         type="button"
                         variant="ghost"
-                        disabled={disabled}
+                        disabled={disabled || loadingStored}
                         aria-label={`Tampilkan aksi ${label.toLocaleLowerCase('id')}`}
                         aria-expanded={actionsVisible}
                         aria-controls={`${id}-actions`}
@@ -166,9 +226,9 @@ export function PhotoField({
                             ref={choose}
                             id={id}
                             icon={ImageUploadIcon}
-                            label={value ? 'Ganti foto' : 'Pilih foto'}
+                            label={hasPhoto ? 'Ganti foto' : 'Pilih foto'}
                             variant="outline"
-                            disabled={disabled}
+                            disabled={disabled || loadingStored}
                             aria-invalid={!!message}
                             aria-describedby={`${id}-help${message ? ` ${id}-error` : ''}`}
                             onClick={() => {
@@ -176,14 +236,18 @@ export function PhotoField({
                                 input.current?.click();
                             }}
                         />
-                        {value && (
+                        {hasPhoto && (
                             <>
                                 <PhotoOverlayAction
                                     icon={ImageCropIcon}
                                     label="Atur crop"
-                                    disabled={disabled}
+                                    disabled={disabled || loadingStored}
                                     onClick={() => {
                                         closeActions();
+                                        if (!value) {
+                                            void editStoredPhoto();
+                                            return;
+                                        }
                                         const saved = original.current;
                                         setPending(
                                             saved?.result === value
@@ -196,7 +260,7 @@ export function PhotoField({
                                     icon={Delete02Icon}
                                     label="Hapus foto"
                                     variant="destructive"
-                                    disabled={disabled}
+                                    disabled={disabled || loadingStored}
                                     onClick={() => {
                                         closeActions();
                                         original.current = null;
@@ -214,7 +278,7 @@ export function PhotoField({
                     id={`${id}-file`}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    disabled={disabled}
+                    disabled={disabled || loadingStored}
                     tabIndex={-1}
                     className="sr-only h-px w-px"
                     onChange={(event) => {
