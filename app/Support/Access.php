@@ -10,19 +10,50 @@ use Illuminate\Validation\ValidationException;
 
 class Access
 {
-    public const DEFAULT_PASSWORD = '12EA5GT8';
+    public const DEFAULT_PASSWORD = '12345678';
 
     public const ROLES = ['Super Admin', 'Owner', 'Admin', 'Finance', 'Kasir'];
 
-    public const JOB_POSITION_PERMISSIONS = ['job-positions.view', 'job-positions.create', 'job-positions.update', 'job-positions.delete'];
+    public const JOB_POSITION_PERMISSIONS = [
+        'job-positions.view',
+        'job-positions.create',
+        'job-positions.update',
+        'job-positions.delete',
+    ];
 
     public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update'];
 
-    public const PERMISSIONS = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.delete', 'users.reset-password', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'settings.view', 'settings.update', ...self::JOB_POSITION_PERMISSIONS, ...self::EMPLOYEE_PERMISSIONS, 'users.activate-inactive-employee'];
+    public const PERMISSIONS = [
+        'dashboard.view',
+        'users.view',
+        'users.create',
+        'users.update',
+        'users.delete',
+        'users.reset-password',
+        'roles.view',
+        'roles.create',
+        'roles.update',
+        'roles.delete',
+        'settings.view',
+        'settings.update',
+        ...self::JOB_POSITION_PERMISSIONS,
+        ...self::EMPLOYEE_PERMISSIONS,
+        'users.activate-inactive-employee',
+    ];
 
     public static function landingRoute(User $user): string
     {
-        foreach (['dashboard.view' => 'dashboard', 'users.view' => 'users.index', 'roles.view' => 'roles.index', 'job-positions.view' => 'job-positions.index', 'employees.view' => 'employees.index', 'settings.view' => 'settings.application.edit'] as $permission => $route) {
+        foreach (
+            [
+                'dashboard.view' => 'dashboard',
+                'users.view' => 'users.index',
+                'roles.view' => 'roles.index',
+                'job-positions.view' => 'job-positions.index',
+                'employees.view' => 'employees.index',
+                'settings.view' => 'settings.application.edit',
+            ]
+            as $permission => $route
+        ) {
             if ($user->can($permission)) {
                 return $route;
             }
@@ -44,19 +75,23 @@ class Access
 
     public static function protect(User $actor, ?User $target = null, ?string $role = null): void
     {
-        abort_if(! $actor->hasRole('Super Admin') && ($target?->hasRole('Super Admin') || $role === 'Super Admin'), 403);
+        abort_if(!$actor->hasRole('Super Admin') && ($target?->hasRole('Super Admin') || $role === 'Super Admin'), 403);
     }
 
     public static function protectLast(User $target): void
     {
-        if ($target->is_active && $target->hasRole('Super Admin') && User::role('Super Admin')->where('is_active', true)->count() <= 1) {
+        if (
+            $target->is_active &&
+            $target->hasRole('Super Admin') &&
+            User::role('Super Admin')->where('is_active', true)->count() <= 1
+        ) {
             throw ValidationException::withMessages(['role_id' => 'Super Admin aktif terakhir harus tetap tersedia.']);
         }
     }
 
     public static function protectAccountActivation(User $actor, User $target, bool $active): void
     {
-        if ($active && ! $target->is_active && $target->employee()->where('is_active', false)->exists()) {
+        if ($active && !$target->is_active && $target->employee()->where('is_active', false)->exists()) {
             abort_unless($actor->can('users.activate-inactive-employee'), 403);
         }
     }
