@@ -41,6 +41,8 @@ export type PhotoFieldProps = {
     fallback?: ReactNode;
     actionLabel?: string;
     previewClassName?: string;
+    imageOverlay?: ReactNode;
+    showDetails?: boolean;
 };
 
 function PhotoOverlayAction(props: ComponentProps<typeof EditorAction>) {
@@ -76,6 +78,8 @@ export function PhotoField({
     fallback,
     actionLabel = 'foto',
     previewClassName,
+    imageOverlay,
+    showDetails = true,
 }: PhotoFieldProps) {
     const fileSchema = createPhotoFileSchema(maxFileSize, label);
     const generatedId = useId();
@@ -146,7 +150,9 @@ export function PhotoField({
     const information = `JPEG, PNG, atau WebP. Maksimal ${photoFileSizeLabel(maxFileSize)}. ${output.locked ? 'Hasil' : 'Hasil maksimal'} ${output.width} × ${output.height} piksel.`;
     return (
         <Field data-invalid={!!message} data-disabled={disabled || loadingStored} className="min-w-0 gap-3">
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} className={showDetails ? undefined : 'sr-only'}>
+                {label}
+            </FieldLabel>
             <FieldContent className="min-w-0 gap-3">
                 <p className="sr-only" id={`${id}-help`}>
                     {information}
@@ -310,6 +316,7 @@ export function PhotoField({
                             </>
                         )}
                     </div>
+                    {imageOverlay}
                 </div>
                 <Input
                     ref={input}
@@ -335,7 +342,7 @@ export function PhotoField({
                         setPending({ source });
                     }}
                 />
-                {value && (
+                {showDetails && value && (
                     <p className="type-caption-sm wrap-break-word text-muted-foreground">
                         {value.file.name} · {value.width} × {value.height} · WebP
                     </p>

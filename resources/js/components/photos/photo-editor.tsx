@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     Cancel01Icon,
     ImageFlipHorizontalIcon,
@@ -33,6 +33,7 @@ export type PhotoEditorProps = {
     source: File;
     output: PhotoOutput;
     initialState?: CropState;
+    queueControls?: ReactNode;
     onConfirm: (result: PhotoResult) => void;
     onCancel: () => void;
 };
@@ -41,7 +42,7 @@ export function PhotoEditor(props: PhotoEditorProps) {
     return <PhotoEditorContent {...props} />;
 }
 
-function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel }: PhotoEditorProps) {
+function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel, queueControls }: PhotoEditorProps) {
     output = useMemo(
         () => ({
             width: output.width,
@@ -160,6 +161,11 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel 
                 <DialogDescription>
                     Geser area crop atau tarik sudutnya. Putar, balik, dan atur skala sebelum menggunakan foto.
                 </DialogDescription>
+                {queueControls && (
+                    <div inert={busy} className="shrink-0">
+                        {queueControls}
+                    </div>
+                )}
                 <div className="mt-4 grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[auto_1fr_auto]">
                     <div>
                         <EditorAction icon={Cancel01Icon} label="Tutup editor" disabled={busy} onClick={onCancel} />
