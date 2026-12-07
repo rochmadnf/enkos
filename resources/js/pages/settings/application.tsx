@@ -1,5 +1,6 @@
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import {
+    Tick02Icon,
     ComputerSettingsIcon,
     Image03Icon,
     ShieldKeyIcon,
@@ -37,14 +38,16 @@ type Settings = {
     login_image_url: string | null;
     password_image_url: string | null;
     map: MapSettings;
+    photo_limits?: { partner: { min: number; max: number }; location: { min: number; max: number } };
 };
-type SettingsTab = 'identity' | 'security' | 'appearance' | 'map';
+type SettingsTab = 'identity' | 'security' | 'appearance' | 'map' | 'photos';
 
 const tabs = [
     { value: 'identity', label: 'Identitas aplikasi', icon: ComputerSettingsIcon },
     { value: 'security', label: 'Keamanan akun', icon: ShieldKeyIcon },
     { value: 'appearance', label: 'Tampilan autentikasi', icon: Image03Icon },
     { value: 'map', label: 'Peta', icon: MapsIcon },
+    { value: 'photos', label: 'Foto', icon: Image03Icon },
 ] as const;
 
 function SettingsSection({
@@ -82,6 +85,10 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
     const { form, submit, bind } = useValibotForm(
         ApplicationSettingsSchema,
         {
+            partner_photo_min: settings.photo_limits?.partner.min ?? 0,
+            partner_photo_max: settings.photo_limits?.partner.max ?? 3,
+            location_photo_min: settings.photo_limits?.location.min ?? 0,
+            location_photo_max: settings.photo_limits?.location.max ?? 3,
             name: settings.name,
             map_latitude: settings.map.center.latitude,
             map_longitude: settings.map.center.longitude,
@@ -98,13 +105,15 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
             onValidationError: (errors) => {
                 const field = Object.keys(errors)[0];
                 if (!field) return;
-                const tab = field.startsWith('map_')
-                    ? 'map'
-                    : ['name', 'logo', 'remove_logo'].includes(field)
-                      ? 'identity'
-                      : field === 'password'
-                        ? 'security'
-                        : 'appearance';
+                const tab = field.includes('_photo_')
+                    ? 'photos'
+                    : field.startsWith('map_')
+                      ? 'map'
+                      : ['name', 'logo', 'remove_logo'].includes(field)
+                        ? 'identity'
+                        : field === 'password'
+                          ? 'security'
+                          : 'appearance';
                 setActiveTab(tab);
                 setValidationErrors(
                     Object.fromEntries(
@@ -168,11 +177,12 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                     <div className="flex min-w-0 flex-col gap-2">
                         <h1 className="type-display-lg">Pengaturan aplikasi</h1>
                         <p className="type-body-sm text-muted-foreground">
-                            Kelola identitas aplikasi, keamanan akun, tampilan autentikasi, dan peta.
+                            Kelola identitas aplikasi, keamanan akun, tampilan autentikasi, peta, dan jumlah foto.
                         </p>
                     </div>
                     {canUpdate && (
                         <Button type="submit" className="shrink-0 self-start" disabled={form.processing}>
+                            <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />
                             {form.processing ? 'Menyimpan…' : 'Simpan pengaturan'}
                         </Button>
                     )}
@@ -411,6 +421,46 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                                     />
                                 ))}
                             </div>
+                        </SettingsSection>
+                    </TabsContent>
+                    <TabsContent value="photos" keepMounted>
+                        <SettingsSection
+                            title="Foto"
+                            description="Atur jumlah foto untuk setiap Mitra dan Lokasi. Perubahan batas tidak menghapus foto yang sudah tersimpan; jumlah harus disesuaikan saat form berikutnya disimpan."
+                        >
+                            {(
+                                [
+                                    ['partner', 'Mitra'],
+                                    ['location', 'Lokasi'],
+                                ] as const
+                            ).map(([type, label]) => (
+                                <section
+                                    key={type}
+                                    aria-label={`Jumlah foto ${label}`}
+                                    className="flex min-w-0 flex-col gap-4"
+                                >
+                                    <h3 className="type-title-sm">{label}</h3>
+                                    <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                                        {(['min', 'max'] as const).map((bound) => {
+                                            const field = `${type}_photo_${bound}` as const;
+                                            return (
+                                                <FormField
+                                                    key={field}
+                                                    {...bind(field)}
+                                                    label={`${bound === 'min' ? 'Minimal' : 'Maksimal'} jumlah foto`}
+                                                    type="number"
+                                                    min={bound === 'min' ? 0 : 1}
+                                                    max={10}
+                                                    step={1}
+                                                    required
+                                                    disabled={disabled}
+                                                    error={form.errors[field]}
+                                                />
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            ))}
                         </SettingsSection>
                     </TabsContent>
                 </Tabs>

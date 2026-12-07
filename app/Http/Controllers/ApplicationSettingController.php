@@ -19,6 +19,7 @@ class ApplicationSettingController extends Controller
         return inertia('settings/application', ['settings' => [
             ...$settings->branding(),
             'map' => $settings->mapSettings(),
+            'photo_limits' => $settings->photoLimits(),
             ...($request->user()->can('settings.update') ? ['initial_password' => $settings->initial_password] : []),
         ]]);
     }
