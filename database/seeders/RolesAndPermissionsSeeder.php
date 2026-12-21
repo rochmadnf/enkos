@@ -16,9 +16,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $newJobPositionPermissions = [];
         $newEmployeePermissions = [];
         $newLocationPermissions = [];
+        $newPartnerPermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::PARTNER_PERMISSIONS, true)) {
+                $newPartnerPermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::LOCATION_PERMISSIONS, true)) {
                 $newLocationPermissions[] = $name;
             }
@@ -43,6 +47,9 @@ class RolesAndPermissionsSeeder extends Seeder
             }
             if ($newEmployeePermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newEmployeePermissions);
+            }
+            if ($newPartnerPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
+                $role->givePermissionTo($newPartnerPermissions);
             }
             if ($newLocationPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newLocationPermissions);

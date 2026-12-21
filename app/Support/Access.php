@@ -21,6 +21,8 @@ class Access
         'job-positions.delete',
     ];
 
+    public const PARTNER_PERMISSIONS = ['partners.view', 'partners.create', 'partners.update'];
+
     public const LOCATION_PERMISSIONS = ['locations.view', 'locations.create', 'locations.update'];
 
     public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update'];
@@ -41,6 +43,7 @@ class Access
         ...self::JOB_POSITION_PERMISSIONS,
         ...self::EMPLOYEE_PERMISSIONS,
         ...self::LOCATION_PERMISSIONS,
+        ...self::PARTNER_PERMISSIONS,
         'users.activate-inactive-employee',
     ];
 
@@ -54,6 +57,7 @@ class Access
                 'job-positions.view' => 'job-positions.index',
                 'employees.view' => 'employees.index',
                 'locations.view' => 'locations.index',
+                'partners.view' => 'partners.index',
                 'settings.view' => 'settings.application.edit',
             ] as $permission => $route
         ) {

@@ -11,13 +11,12 @@ use App\Models\ApplicationSetting;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
 use App\Models\MasterData\LocationPhoto;
+use App\Support\ReverseGeocode;
 use App\Support\SaveLocation;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,8 +24,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LocationController extends Controller
 {
-    private const float MAX_STREET_DISTANCE_METERS = 50.0;
-
     public function index(LocationListingRequest $request): Response
     {
         $filters = $request->safe()->only(['keyword', 'type', 'page', 'per_page']);
@@ -105,28 +102,6 @@ class LocationController extends Controller
 
     public function reverseGeocode(ReverseGeocodeRequest $request): JsonResponse
     {
-        $failure = fn () => response()->json(['message' => 'Alamat dari peta belum dapat diperoleh. Isi alamat secara manual atau coba lagi.'], 503);
-        $key = config('services.geoapify.key');
-        if (! $key) {
-            return $failure();
-        }
-        try {
-            $response = Http::connectTimeout(3)->timeout(8)->get('https://api.geoapify.com/v1/geocode/reverse', ['lat' => $request->validated('latitude'), 'lon' => $request->validated('longitude'), 'format' => 'json', 'lang' => 'id', 'type' => 'street', 'limit' => 1, 'apiKey' => $key]);
-            $address = $response->json('results.0.formatted');
-            $street = $response->json('results.0.street');
-            $distance = $response->json('results.0.distance');
-            if (! $response->successful()
-                || $response->json('results.0.result_type') !== 'street'
-                || ! is_string($street) || trim($street) === ''
-                || (! is_int($distance) && ! is_float($distance))
-                || ! is_finite((float) $distance) || $distance < 0 || $distance > self::MAX_STREET_DISTANCE_METERS
-                || ! is_string($address) || trim($address) === '' || mb_strlen($address) > 2000) {
-                return $failure();
-            }
-
-            return response()->json(['address' => $address]);
-        } catch (ConnectionException $e) {
-            return $failure();
-        }
+        return app(ReverseGeocode::class)->handle((float) $request->validated('latitude'), (float) $request->validated('longitude'));
     }
 }

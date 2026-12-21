@@ -5,6 +5,7 @@ use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -32,6 +33,9 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::delete("{$prefix}/{{$parameter}}", [$controller, 'destroy'])->name("{$prefix}.destroy")->can("{$prefix}.delete");
     }
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status.update')->can('users.update');
+    Route::get('/partners/reverse-geocode', [PartnerController::class, 'reverseGeocode'])->name('partners.reverse-geocode')->middleware(PermissionMiddleware::class.':partners.create|partners.update')->middleware('throttle:60,1');
+    Route::get('/partners/{partner}/photos/{photo}', [PartnerController::class, 'photo'])->name('partners.photos')->middleware(PermissionMiddleware::class.':partners.view|partners.update');
+    Route::resource('partners', PartnerController::class)->except('destroy')->middlewareFor(['index', 'show'], 'can:partners.view')->middlewareFor(['create', 'store'], 'can:partners.create')->middlewareFor(['edit', 'update'], 'can:partners.update');
     Route::get('/locations/managers', [LocationController::class, 'managers'])->name('locations.managers')->middleware(PermissionMiddleware::class.':locations.create|locations.update');
     Route::get('/locations/reverse-geocode', [LocationController::class, 'reverseGeocode'])->name('locations.reverse-geocode')->middleware(PermissionMiddleware::class.':locations.create|locations.update')->middleware('throttle:60,1');
     Route::get('/employees/locations', [LocationController::class, 'options'])->name('employees.locations')->middleware(PermissionMiddleware::class.':employees.view|employees.create|employees.update');

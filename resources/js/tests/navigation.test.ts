@@ -12,7 +12,11 @@ describe('job position navigation', () => {
             permission: 'employees.view',
             section: 'Tim & Mitra',
         });
-        expect(titles).not.toContain('Mitra');
+        expect(navigationItems.find((item) => item.title === 'Mitra')).toMatchObject({
+            section: 'Tim & Mitra',
+            permission: 'partners.view',
+        });
+        expect(titles.indexOf('Mitra')).toBe(titles.indexOf('Pegawai') + 1);
         const location = navigationItems.find((item) => item.title === 'Lokasi');
         expect(location).toMatchObject({ section: 'Data Master', permission: 'locations.view' });
         if (!position) throw new Error('Menu Jabatan tidak ditemukan');

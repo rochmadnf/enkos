@@ -1,5 +1,6 @@
 import { index as locationsIndex } from '@/actions/App/Http/Controllers/LocationController';
-import { MapsIcon } from '@hugeicons/core-free-icons';
+import { index as partnersIndex } from '@/actions/App/Http/Controllers/PartnerController';
+import { HandshakeIcon, MapsIcon } from '@hugeicons/core-free-icons';
 import { dashboard } from '@/routes';
 import { index as employeesIndex } from '@/actions/App/Http/Controllers/EmployeeController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/UserController';
@@ -30,6 +31,15 @@ export const navigationItems = [
         href: employeesIndex(),
         icon: FileUserIcon,
         permission: 'employees.view',
+        section: 'Tim & Mitra',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Mitra',
+        href: partnersIndex(),
+        icon: HandshakeIcon,
+        permission: 'partners.view',
         section: 'Tim & Mitra',
         group: true,
         placement: 'main',
