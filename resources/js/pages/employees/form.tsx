@@ -1,3 +1,7 @@
+import {
+    options as locationOptions,
+    managers as managerOptions,
+} from '@/actions/App/Http/Controllers/LocationController';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -46,6 +50,8 @@ import type { AppLayoutProps } from '@/types/ui';
 import type { EmployeeRecord, EmployeeOptions, EmployeeAccount } from './types';
 
 const positionRoute: OptionRoute = (query) => positions.url({ query });
+const placementRoute: OptionRoute = (query) => locationOptions.url({ query });
+const replacementRoute: OptionRoute = (query) => managerOptions.url({ query });
 const roleRoute: OptionRoute = (query) => roles.url({ query });
 type NamedChoice = { id: string; name: string };
 
@@ -53,6 +59,8 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
     const { auth } = usePage().props;
     const schema = useMemo(() => createEmployeeSchema(options), [options]);
     const { form, submit, bind } = useValibotForm(schema, {
+        location_id: record?.location?.id ?? '',
+        replacement_manager_id: '',
         name: record?.name ?? '',
         gender: (record?.gender as 'male' | 'female') ?? ('' as 'male'),
         religion: record ? String(record.religion) : '',
@@ -85,12 +93,15 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
         _method: record ? 'put' : 'post',
     });
     type Data = typeof form.data;
-    type StringKey = { [K in keyof Data]: Data[K] extends string ? K : never }[keyof Data];
+    type StringKey = { [K in keyof Data]-?: NonNullable<Data[K]> extends string ? K : never }[keyof Data];
     const [selectedAccount, setSelectedAccount] = useState<EmployeeAccount | null>(record?.user ?? null);
     const [selectedPosition, setSelectedPosition] = useState(
         options.positions.find((item) => item.id === record?.job_position_id) ?? null,
     );
     const [selectedRole, setSelectedRole] = useState<NamedChoice | null>(null);
+    const [placement, setPlacement] = useState<NamedChoice | null>(record?.location ?? null);
+    const [replacement, setReplacement] = useState<NamedChoice | null>(null);
+    const needsReplacement = !!record?.managed_location && (form.data.has_left || !form.data.is_active);
     const [changingAccount, setChangingAccount] = useState(!record);
     const [photo, setPhoto] = useState<PhotoResult | null>(null);
     const [dialog, setDialog] = useState<'email' | 'save' | null>(null);
@@ -241,7 +252,12 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
         setDialog('email');
     }
     function save() {
-        submit('post', record ? update.url(record.id) : store.url(), { forceFormData: true });
+        submit('post', record ? update.url(record.id) : store.url(), {
+            forceFormData: true,
+            onError: (errors) => {
+                if (errors.replacement_manager_id) setDialog('save');
+            },
+        });
     }
     function requestSave() {
         const result = validate(schema, form.data);
@@ -388,6 +404,27 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                             setSelectedPosition,
                         )}
                         {selection('employment_type', 'Status kepegawaian', entries(options.employmentTypes))}
+                        <Field data-invalid={!!form.errors.location_id} className="min-w-0 gap-2">
+                            <FieldLabel htmlFor="location_id">Lokasi penempatan (opsional)</FieldLabel>
+                            <SearchableCombobox
+                                id="location_id"
+                                label="Lokasi penempatan"
+                                value={placement}
+                                getLabel={(item) => item.name}
+                                route={placementRoute}
+                                disabled={form.processing}
+                                invalid={!!form.errors.location_id}
+                                describedBy={form.errors.location_id ? 'location_id-error' : undefined}
+                                onChange={(item) => {
+                                    setPlacement(item);
+                                    form.setData('location_id', item?.id ?? '');
+                                    form.clearErrors('location_id');
+                                }}
+                            />
+                            {form.errors.location_id && (
+                                <FieldError id="location_id-error">{form.errors.location_id}</FieldError>
+                            )}
+                        </Field>
                         {!form.data.has_left && (
                             <Field data-invalid={!!form.errors.is_active} className="gap-2">
                                 <FieldLabel htmlFor="is_active">
@@ -621,6 +658,49 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                                 : `${accountChanged ? 'Akun lama akan dinonaktifkan dan seluruh sesinya dicabut. ' : ''}${!form.data.is_active || form.data.has_left ? 'Pegawai dan akun terhubung akan dinonaktifkan. Seluruh sesi akun akan dicabut.' : 'Simpan penggantian akun pegawai ini?'}`}
                         </DialogDescription>
                     </DialogHeader>
+                    {dialog === 'save' && needsReplacement && (
+                        <div className="flex flex-col gap-3">
+                            <p className="type-body-sm">
+                                Pegawai ini menjadi penanggung jawab {record?.managed_location?.name}. Pilih pengganti
+                                sebelum dinonaktifkan.
+                            </p>
+                            {auth.can['locations.update'] ? (
+                                <Field data-invalid={!!form.errors.replacement_manager_id}>
+                                    <FieldLabel htmlFor="replacement_manager_id">
+                                        Penanggung jawab pengganti
+                                        <RequiredMark />
+                                    </FieldLabel>
+                                    <SearchableCombobox
+                                        id="replacement_manager_id"
+                                        label="Penanggung jawab pengganti"
+                                        value={replacement}
+                                        getLabel={(item) => item.name}
+                                        route={replacementRoute}
+                                        disabled={form.processing}
+                                        invalid={!!form.errors.replacement_manager_id}
+                                        describedBy="replacement_manager_id-help"
+                                        onChange={(item) => {
+                                            setReplacement(item);
+                                            form.setData('replacement_manager_id', item?.id ?? '');
+                                            form.clearErrors('replacement_manager_id');
+                                        }}
+                                    />
+                                    <p id="replacement_manager_id-help" className="type-body-sm text-muted-foreground">
+                                        Jika tidak ada pengganti tersedia, batalkan penonaktifan dan siapkan pegawai
+                                        pengganti terlebih dahulu.
+                                    </p>
+                                    {form.errors.replacement_manager_id && (
+                                        <FieldError>{form.errors.replacement_manager_id}</FieldError>
+                                    )}
+                                </Field>
+                            ) : (
+                                <p role="alert" className="type-body-sm">
+                                    Penonaktifan memerlukan izin ubah Lokasi. Minta pengguna berizin mengganti
+                                    penanggung jawab terlebih dahulu.
+                                </p>
+                            )}
+                        </div>
+                    )}
                     <DialogFooter className="flex flex-wrap gap-3">
                         <Button
                             type="button"
@@ -638,7 +718,12 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                             type="button"
                             variant={dialog === 'save' ? 'warning' : 'default'}
                             appearance="solid"
-                            disabled={form.processing}
+                            disabled={
+                                form.processing ||
+                                (dialog === 'save' &&
+                                    needsReplacement &&
+                                    (!auth.can['locations.update'] || !form.data.replacement_manager_id))
+                            }
                             onClick={() => {
                                 if (dialog === 'email') {
                                     form.setData('email', emailToCopy);

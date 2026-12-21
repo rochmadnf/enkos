@@ -1,3 +1,5 @@
+import { index as locationsIndex } from '@/actions/App/Http/Controllers/LocationController';
+import { MapsIcon } from '@hugeicons/core-free-icons';
 import { dashboard } from '@/routes';
 import { index as employeesIndex } from '@/actions/App/Http/Controllers/EmployeeController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/UserController';
@@ -55,6 +57,15 @@ export const navigationItems = [
         href: jobPositionsIndex(),
         icon: Briefcase01Icon,
         permission: 'job-positions.view',
+        section: 'Data Master',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Lokasi',
+        href: locationsIndex(),
+        icon: MapsIcon,
+        permission: 'locations.view',
         section: 'Data Master',
         group: true,
         placement: 'main',

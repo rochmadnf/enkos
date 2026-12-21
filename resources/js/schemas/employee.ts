@@ -29,6 +29,7 @@ export const optionalUuid = v.union(
     'Pilihan tidak valid.',
 );
 export const EmployeeFilterSchema = v.object({
+    location_id: v.optional(v.union([v.literal('unassigned'), optionalUuid]), ''),
     status: v.picklist(['', 'active', 'inactive'], 'Status pegawai tidak valid.'),
     job_position_id: optionalUuid,
     employment_type: v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.'),
@@ -38,6 +39,8 @@ export function createEmployeeSchema(options: { religions: EnumOption[]; relatio
     const other = String(options.relationships.find((option) => option.label === 'Lainnya')?.id ?? '');
     return v.pipe(
         v.object({
+            location_id: v.optional(optionalUuid, ''),
+            replacement_manager_id: v.optional(optionalUuid, ''),
             name: text('Nama lengkap'),
             birth_date: v.pipe(
                 date('Tanggal lahir'),

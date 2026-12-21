@@ -17,11 +17,13 @@ export default function EmployeesIndex({
     filters,
     positions,
     employmentTypes,
+    locations = [],
 }: {
     resources: ListingPage<EmployeeListRecord>;
     filters: ListingFilters;
     positions: { id: string; name: string }[];
     employmentTypes: Record<string, string>;
+    locations?: { id: string; name: string }[];
 }) {
     const { auth } = usePage().props;
     setLayoutProps<AppLayoutProps>({ breadcrumbs: [{ title: 'Pegawai', href: index() }] });
@@ -44,6 +46,11 @@ export default function EmployeesIndex({
             ),
         }),
         helper.display({ id: 'position', header: 'Jabatan', cell: ({ row }) => row.original.job_position.name }),
+        helper.display({
+            id: 'location',
+            header: 'Penempatan',
+            cell: ({ row }) => row.original.location?.name ?? 'Belum ditempatkan',
+        }),
         helper.accessor('employment_type_label', { header: 'Status kepegawaian' }),
         helper.accessor('is_active', {
             header: 'Status pegawai',
@@ -78,9 +85,11 @@ export default function EmployeesIndex({
                 filters={filters}
                 caption="Daftar pegawai"
                 placeholder="Cari nama, kode, email, atau HP"
+                reloadProps={['filters', 'positions', 'locations']}
                 toolbar={(context) => (
                     <div className="flex items-center gap-2">
                         <EmployeeFilterDialog
+                            locations={locations}
                             filters={filters}
                             positions={positions}
                             employmentTypes={employmentTypes}

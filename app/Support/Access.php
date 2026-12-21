@@ -21,6 +21,8 @@ class Access
         'job-positions.delete',
     ];
 
+    public const LOCATION_PERMISSIONS = ['locations.view', 'locations.create', 'locations.update'];
+
     public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update'];
 
     public const PERMISSIONS = [
@@ -38,6 +40,7 @@ class Access
         'settings.update',
         ...self::JOB_POSITION_PERMISSIONS,
         ...self::EMPLOYEE_PERMISSIONS,
+        ...self::LOCATION_PERMISSIONS,
         'users.activate-inactive-employee',
     ];
 
@@ -50,9 +53,9 @@ class Access
                 'roles.view' => 'roles.index',
                 'job-positions.view' => 'job-positions.index',
                 'employees.view' => 'employees.index',
+                'locations.view' => 'locations.index',
                 'settings.view' => 'settings.application.edit',
-            ]
-            as $permission => $route
+            ] as $permission => $route
         ) {
             if ($user->can($permission)) {
                 return $route;
@@ -75,7 +78,7 @@ class Access
 
     public static function protect(User $actor, ?User $target = null, ?string $role = null): void
     {
-        abort_if(!$actor->hasRole('Super Admin') && ($target?->hasRole('Super Admin') || $role === 'Super Admin'), 403);
+        abort_if(! $actor->hasRole('Super Admin') && ($target?->hasRole('Super Admin') || $role === 'Super Admin'), 403);
     }
 
     public static function protectLast(User $target): void
@@ -91,7 +94,7 @@ class Access
 
     public static function protectAccountActivation(User $actor, User $target, bool $active): void
     {
-        if ($active && !$target->is_active && $target->employee()->where('is_active', false)->exists()) {
+        if ($active && ! $target->is_active && $target->employee()->where('is_active', false)->exists()) {
             abort_unless($actor->can('users.activate-inactive-employee'), 403);
         }
     }

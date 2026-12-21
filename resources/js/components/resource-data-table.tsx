@@ -10,6 +10,8 @@ import { DataTableSearch } from '@/components/data-table/search';
 import { FieldError } from '@/components/ui/field';
 import type { ReactNode } from 'react';
 export type ListingFilters = {
+    location_id?: string;
+    type?: string;
     job_position_id?: string;
     employment_type?: string;
     keyword?: string;

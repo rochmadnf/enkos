@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['code', 'user_id', 'job_position_id', 'name', 'gender', 'religion', 'birth_date', 'email', 'phone', 'address', 'emergency_name', 'emergency_relationship', 'emergency_relationship_other', 'emergency_phone', 'emergency_address', 'employment_type', 'is_active', 'start_date', 'end_date', 'photo_path'])]
+#[Fillable(['code', 'user_id', 'job_position_id', 'name', 'gender', 'religion', 'birth_date', 'email', 'phone', 'address', 'emergency_name', 'emergency_relationship', 'emergency_relationship_other', 'emergency_phone', 'emergency_address', 'employment_type', 'is_active', 'start_date', 'end_date', 'photo_path', 'location_id'])]
 class Employee extends Model
 {
     use HasFactory, HasUuids;
@@ -33,6 +34,16 @@ class Employee extends Model
     {
         return ['religion' => ReligionEnum::class, 'emergency_relationship' => EmergencyRelationshipEnum::class,
             'birth_date' => 'date:Y-m-d', 'start_date' => 'date:Y-m-d', 'end_date' => 'date:Y-m-d', 'is_active' => 'boolean'];
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    public function managedLocation(): HasOne
+    {
+        return $this->hasOne(Location::class, 'manager_id');
     }
 
     public function user(): BelongsTo

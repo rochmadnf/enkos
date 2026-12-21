@@ -21,6 +21,7 @@ class EmployeeResource extends JsonResource
             'name' => $this->name,
             'photo_url' => $this->photo_path ? route('employees.photo', $this->resource) : null,
             'phone' => $this->phone,
+            'location' => $this->whenLoaded('location', fn () => $this->location ? ['id' => $this->location->uuid, 'name' => $this->location->name] : null, null),
             'job_position' => JobPositionFilterResource::make($this->whenLoaded('jobPosition')),
             'employment_type' => $this->employment_type,
             'employment_type_label' => Employee::EMPLOYMENT_TYPES[$this->employment_type],
@@ -32,6 +33,7 @@ class EmployeeResource extends JsonResource
 
         return [...$data,
             'code' => $this->code,
+            'managed_location' => $this->whenLoaded('managedLocation', fn () => $this->managedLocation ? ['id' => $this->managedLocation->uuid, 'name' => $this->managedLocation->name] : null, null),
             'gender' => $this->gender,
             'gender_label' => Employee::GENDERS[$this->gender],
             'religion' => $this->religion->value,

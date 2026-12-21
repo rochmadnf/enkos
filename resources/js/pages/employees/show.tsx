@@ -101,6 +101,7 @@ export default function EmployeeShow({ record }: { record: EmployeeRecord }) {
                     items={[
                         ['Kode pegawai', record.code],
                         ['Jabatan', record.job_position.name],
+                        ['Lokasi penempatan', record.location?.name],
                         ['Status kepegawaian', record.employment_type_label],
                         ['Status pegawai', record.is_active ? 'Aktif' : 'Tidak Aktif'],
                         ['Tanggal mulai bekerja', dateLabel(record.start_date)],

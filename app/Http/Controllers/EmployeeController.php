@@ -14,6 +14,7 @@ use App\Http\Resources\JobPositionOptionResource;
 use App\Http\Resources\RoleOptionResource;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\JobPosition;
+use App\Models\MasterData\Location;
 use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
@@ -32,22 +33,29 @@ class EmployeeController extends Controller
     {
         $filters = $request
             ->safe()
-            ->only(['keyword', 'status', 'job_position_id', 'employment_type', 'page', 'per_page']);
-        $query = Employee::with('jobPosition')->orderBy('name')->orderBy('id');
+            ->only(['keyword', 'status', 'job_position_id', 'employment_type', 'location_id', 'page', 'per_page']);
+        $query = Employee::with('jobPosition', 'location')->orderBy('name')->orderBy('id');
         if (($keyword = $filters['keyword'] ?? '') !== '') {
             $phone = preg_replace('/[\s()\-]/', '', $keyword);
             if (str_starts_with($phone, '08')) {
-                $phone = '+62' . substr($phone, 1);
+                $phone = '+62'.substr($phone, 1);
             } elseif (str_starts_with($phone, '628')) {
-                $phone = '+' . $phone;
+                $phone = '+'.$phone;
             }
             $query->where(
-                fn($q) => $q
+                fn ($q) => $q
                     ->where('name', 'like', "%{$keyword}%")
                     ->orWhere('code', 'like', "%{$keyword}%")
                     ->orWhere('email', 'like', "%{$keyword}%")
                     ->orWhere('phone', 'like', "%{$phone}%"),
             );
+        }
+        if ($placement = $filters['location_id'] ?? null) {
+            if ($placement === 'unassigned') {
+                $query->whereNull('location_id');
+            } else {
+                $query->where('location_id', Location::where('uuid', $placement)->value('id'));
+            }
         }
         if ($status = $filters['status'] ?? null) {
             $query->where('is_active', $status === 'active');
@@ -69,6 +77,7 @@ class EmployeeController extends Controller
             'positions' => JobPositionFilterResource::collection(
                 JobPosition::where('uuid', $filters['job_position_id'] ?? '')->get(['uuid', 'name']),
             ),
+            'locations' => Location::where('uuid', $filters['location_id'] ?? '')->get(['uuid', 'name'])->map(fn ($l) => ['id' => $l->uuid, 'name' => $l->name]),
             'employmentTypes' => Employee::EMPLOYMENT_TYPES,
         ]);
     }
@@ -83,7 +92,7 @@ class EmployeeController extends Controller
         Access::protect($request->user(), $employee->user);
 
         return inertia('employees/form', [
-            'record' => new EmployeeResource($employee->load('jobPosition', 'user.roles'), true),
+            'record' => new EmployeeResource($employee->load('jobPosition', 'user.roles', 'location', 'managedLocation'), true),
             'options' => $this->options($request, $employee),
         ]);
     }
@@ -91,7 +100,7 @@ class EmployeeController extends Controller
     public function show(Employee $employee): Response
     {
         return inertia('employees/show', [
-            'record' => new EmployeeResource($employee->load('jobPosition', 'user.roles'), true),
+            'record' => new EmployeeResource($employee->load('jobPosition', 'user.roles', 'location', 'managedLocation'), true),
         ]);
     }
 
@@ -126,12 +135,12 @@ class EmployeeController extends Controller
     public function accounts(ListingRequest $request): AnonymousResourceCollection
     {
         $query = User::with('roles')->whereDoesntHave('employee');
-        if (!$request->user()->hasRole('Super Admin')) {
-            $query->whereDoesntHave('roles', fn($q) => $q->where('name', 'Super Admin'));
+        if (! $request->user()->hasRole('Super Admin')) {
+            $query->whereDoesntHave('roles', fn ($q) => $q->where('name', 'Super Admin'));
         }
         if (($keyword = $request->validated('keyword') ?? '') !== '') {
             $query->where(
-                fn($q) => $q
+                fn ($q) => $q
                     ->where('name', 'like', "%{$keyword}%")
                     ->orWhere('username', 'like', "%{$keyword}%")
                     ->orWhere('email', 'like', "%{$keyword}%"),
@@ -147,7 +156,7 @@ class EmployeeController extends Controller
             JobPosition::where('is_active', true)
                 ->when(
                     $request->validated('keyword'),
-                    fn($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
+                    fn ($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
                 )
                 ->orderBy('name')
                 ->orderBy('id')
@@ -161,7 +170,7 @@ class EmployeeController extends Controller
             JobPosition::query()
                 ->when(
                     $request->validated('keyword'),
-                    fn($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
+                    fn ($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
                 )
                 ->orderBy('name')
                 ->orderBy('id')
@@ -176,12 +185,12 @@ class EmployeeController extends Controller
         return RoleOptionResource::collection(
             Role::where('guard_name', 'web')
                 ->when(
-                    !$request->user()->hasRole('Super Admin'),
-                    fn($query) => $query->where('name', '!=', 'Super Admin'),
+                    ! $request->user()->hasRole('Super Admin'),
+                    fn ($query) => $query->where('name', '!=', 'Super Admin'),
                 )
                 ->when(
                     $request->validated('keyword'),
-                    fn($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
+                    fn ($query, $keyword) => $query->where('name', 'like', "%{$keyword}%"),
                 )
                 ->orderBy('name')
                 ->orderBy('id')

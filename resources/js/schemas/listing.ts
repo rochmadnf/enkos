@@ -17,6 +17,8 @@ const positiveInteger = (label: string) =>
         v.safeInteger(`${label} harus berupa bilangan bulat yang valid.`),
     );
 export const ListingSchema = v.object({
+    location_id: v.optional(v.union([v.literal('unassigned'), optionalRecordId('Lokasi penempatan')])),
+    type: v.optional(v.picklist(['', 'truck', 'warehouse', 'office'], 'Tipe lokasi tidak valid.')),
     job_position_id: v.optional(optionalRecordId('Jabatan')),
     employment_type: v.optional(v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.')),
     keyword: v.optional(

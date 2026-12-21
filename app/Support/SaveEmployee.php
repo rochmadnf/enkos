@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Http\Requests\SaveEmployeeRequest;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\JobPosition;
+use App\Models\MasterData\Location;
 use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use Illuminate\Support\Arr;
@@ -57,6 +58,16 @@ class SaveEmployee
                     $this->deactivate($request->user(), User::findOrFail($employee->user_id));
                 }
                 if (! $data['is_active']) {
+                    $managed = $employee ? Location::where('manager_id', $employee->id)->lockForUpdate()->first() : null;
+                    if ($managed) {
+                        abort_unless($request->user()->can('locations.update'), 403);
+                        $replacement = Employee::where('uuid', $data['replacement_manager_id'] ?? '')->lockForUpdate()->first();
+                        if (! $replacement || ! $replacement->is_active || $replacement->id === $employee->id || Location::where('manager_id', $replacement->id)->exists()) {
+                            throw ValidationException::withMessages(['replacement_manager_id' => 'Pilih pegawai aktif yang belum menjadi penanggung jawab lokasi lain.']);
+                        }
+                        $managed->update(['manager_id' => $replacement->id]);
+                    }
+
                     if (($user->is_active || $data['has_left']) && ! $data['confirm_deactivation']) {
                         throw ValidationException::withMessages(['confirm_deactivation' => 'Konfirmasikan penonaktifan pegawai dan akun terlebih dahulu.']);
                     }
@@ -65,6 +76,7 @@ class SaveEmployee
                 $attributes = Arr::only($data, ['name', 'gender', 'religion', 'birth_date', 'email', 'phone', 'address', 'emergency_name',
                     'emergency_relationship', 'emergency_relationship_other', 'emergency_phone', 'emergency_address', 'job_position_id',
                     'employment_type', 'is_active', 'start_date', 'end_date']);
+                $attributes['location_id'] = empty($data['location_id']) ? null : Location::where('uuid', $data['location_id'])->firstOrFail()->id;
                 $attributes['user_id'] = $user->id;
                 $attributes['job_position_id'] = $position->id;
                 if ($data['copy_account_email']) {

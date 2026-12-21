@@ -15,9 +15,13 @@ class RolesAndPermissionsSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         $newJobPositionPermissions = [];
         $newEmployeePermissions = [];
+        $newLocationPermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::LOCATION_PERMISSIONS, true)) {
+                $newLocationPermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::EMPLOYEE_PERMISSIONS, true)) {
                 $newEmployeePermissions[] = $name;
             }
@@ -39,6 +43,9 @@ class RolesAndPermissionsSeeder extends Seeder
             }
             if ($newEmployeePermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newEmployeePermissions);
+            }
+            if ($newLocationPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
+                $role->givePermissionTo($newLocationPermissions);
             }
             if ($newExceptionPermission && $name === 'Super Admin') {
                 $role->givePermissionTo('users.activate-inactive-employee');

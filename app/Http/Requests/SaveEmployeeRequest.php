@@ -51,6 +51,8 @@ class SaveEmployeeRequest extends FormRequest
         $new = $this->input('account_mode') === 'new';
 
         return [
+            'location_id' => FluentRule::uuid('Lokasi penempatan')->nullable()->exists('locations', 'uuid'),
+            'replacement_manager_id' => FluentRule::uuid('Penanggung jawab pengganti')->nullable()->exists('employees', 'uuid'),
             'name' => FluentRule::string('Nama lengkap')->required()->max(255),
             'gender' => FluentRule::string('Jenis kelamin')->required()->in(array_keys(Employee::GENDERS)),
             'religion' => FluentRule::integer('Agama')->required()->enum(ReligionEnum::class),

@@ -1,3 +1,4 @@
+import { options as locationOptions } from '@/actions/App/Http/Controllers/LocationController';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { FilterIcon, FilterResetIcon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
@@ -22,24 +23,29 @@ import { SearchableCombobox } from '@/components/searchable-combobox';
 import { filterPositions } from '@/actions/App/Http/Controllers/EmployeeController';
 import type { OptionRoute } from '@/lib/remote-options';
 
+const locationRoute: OptionRoute = (query) => locationOptions.url({ query });
 const positionRoute: OptionRoute = (query) => filterPositions.url({ query });
 
 export function EmployeeFilterDialog({
     filters,
     positions,
     employmentTypes,
+    locations = [],
     isLoading,
     applyFilters,
 }: DataTableToolbarContext & {
     filters: ListingFilters;
     positions: { id: string; name: string }[];
     employmentTypes: Record<string, string>;
+    locations?: { id: string; name: string }[];
 }) {
     const [open, setOpen] = useState(false);
-    const [draft, setDraft] = useState({ status: '', job_position_id: '', employment_type: '' });
+    const [draft, setDraft] = useState({ status: '', job_position_id: '', employment_type: '', location_id: '' });
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [selectedPosition, setSelectedPosition] = useState<{ id: string; name: string } | null>(null);
-    const active = !!(filters.status || filters.job_position_id || filters.employment_type);
+    const active = !!(filters.status || filters.job_position_id || filters.employment_type || filters.location_id);
+    const [selectedLocation, setSelectedLocation] = useState<{ id: string; name: string } | null>(null);
+    const [chooseLocation, setChooseLocation] = useState(false);
     const fields = [
         {
             key: 'employment_type' as const,
@@ -76,10 +82,13 @@ export function EmployeeFilterDialog({
                 setErrors({});
                 if (next) {
                     setDraft({
+                        location_id: filters.location_id ?? '',
                         status: filters.status ?? '',
                         job_position_id: filters.job_position_id ?? '',
                         employment_type: filters.employment_type ?? '',
                     });
+                    setChooseLocation(!!filters.location_id && filters.location_id !== 'unassigned');
+                    setSelectedLocation(locations.find((item) => item.id === filters.location_id) ?? null);
                     setSelectedPosition(positions.find((item) => String(item.id) === filters.job_position_id) ?? null);
                 }
                 setOpen(next);
@@ -129,6 +138,48 @@ export function EmployeeFilterDialog({
                             <FieldError id="filter-job_position_id-error">{errors.job_position_id}</FieldError>
                         )}
                     </Field>
+                    <Field data-invalid={!!errors.location_id}>
+                        <FieldLabel htmlFor="employee-filter-placement-mode">Penempatan</FieldLabel>
+                        <Select
+                            id="employee-filter-placement-mode"
+                            label="Penempatan"
+                            value={
+                                draft.location_id === 'unassigned'
+                                    ? 'unassigned'
+                                    : draft.location_id || chooseLocation
+                                      ? 'selected'
+                                      : ''
+                            }
+                            options={[
+                                { value: '', label: 'Semua penempatan' },
+                                { value: 'unassigned', label: 'Belum ditempatkan' },
+                                { value: 'selected', label: 'Pilih lokasi' },
+                            ]}
+                            disabled={isLoading}
+                            onChange={(value) => {
+                                setSelectedLocation(null);
+                                setDraft({ ...draft, location_id: value === 'unassigned' ? 'unassigned' : '' });
+                                setChooseLocation(value === 'selected');
+                            }}
+                        />
+                        {(chooseLocation || (!!draft.location_id && draft.location_id !== 'unassigned')) && (
+                            <SearchableCombobox
+                                id="employee-filter-location_id"
+                                label="Lokasi penempatan"
+                                value={selectedLocation}
+                                getLabel={(item) => item.name}
+                                route={locationRoute}
+                                disabled={isLoading}
+                                invalid={!!errors.location_id}
+                                onChange={(item) => {
+                                    setSelectedLocation(item);
+                                    setDraft({ ...draft, location_id: item?.id ?? '' });
+                                    setErrors({});
+                                }}
+                            />
+                        )}
+                        {errors.location_id && <FieldError>{errors.location_id}</FieldError>}
+                    </Field>
                     {fields.map((field) => (
                         <Field key={field.key} data-invalid={!!errors[field.key]} className="gap-2">
                             <FieldLabel htmlFor={`employee-filter-${field.key}`}>{field.label}</FieldLabel>
@@ -160,7 +211,9 @@ export function EmployeeFilterDialog({
                                 type="button"
                                 variant="warning"
                                 disabled={isLoading}
-                                onClick={() => apply({ status: '', job_position_id: '', employment_type: '' })}
+                                onClick={() =>
+                                    apply({ status: '', job_position_id: '', employment_type: '', location_id: '' })
+                                }
                             >
                                 <HugeiconsIcon icon={FilterResetIcon} className="size-5" />
                                 Bersihkan filter

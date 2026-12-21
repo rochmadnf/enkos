@@ -10,6 +10,8 @@ export type EmployeeAccount = {
 export type EmployeeRecord = {
     id: string;
     code: string;
+    location?: { id: string; name: string } | null;
+    managed_location?: { id: string; name: string } | null;
     name: string;
     gender: string;
     gender_label: string;
@@ -47,5 +49,13 @@ export type EmployeeOptions = {
 
 export type EmployeeListRecord = Pick<
     EmployeeRecord,
-    'id' | 'name' | 'photo_url' | 'phone' | 'job_position' | 'employment_type' | 'employment_type_label' | 'is_active'
+    | 'location'
+    | 'id'
+    | 'name'
+    | 'photo_url'
+    | 'phone'
+    | 'job_position'
+    | 'employment_type'
+    | 'employment_type_label'
+    | 'is_active'
 >;

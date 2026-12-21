@@ -4,6 +4,7 @@ use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\JobPositionController;
+use App\Http\Controllers\LocationController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -31,6 +32,11 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::delete("{$prefix}/{{$parameter}}", [$controller, 'destroy'])->name("{$prefix}.destroy")->can("{$prefix}.delete");
     }
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status.update')->can('users.update');
+    Route::get('/locations/managers', [LocationController::class, 'managers'])->name('locations.managers')->middleware(PermissionMiddleware::class.':locations.create|locations.update');
+    Route::get('/locations/reverse-geocode', [LocationController::class, 'reverseGeocode'])->name('locations.reverse-geocode')->middleware(PermissionMiddleware::class.':locations.create|locations.update')->middleware('throttle:60,1');
+    Route::get('/employees/locations', [LocationController::class, 'options'])->name('employees.locations')->middleware(PermissionMiddleware::class.':employees.view|employees.create|employees.update');
+    Route::get('/locations/{location}/photos/{photo}', [LocationController::class, 'photo'])->name('locations.photos')->middleware(PermissionMiddleware::class.':locations.view|locations.update');
+    Route::resource('locations', LocationController::class)->except(['show', 'destroy'])->middlewareFor(['index'], 'can:locations.view')->middlewareFor(['create', 'store'], 'can:locations.create')->middlewareFor(['edit', 'update'], 'can:locations.update');
     Route::get('/employees/accounts', [EmployeeController::class, 'accounts'])->name('employees.accounts')->middleware(PermissionMiddleware::class.':employees.create|employees.update');
     Route::get('/employees/positions', [EmployeeController::class, 'positions'])->name('employees.positions')->middleware(PermissionMiddleware::class.':employees.create|employees.update');
     Route::get('/employees/filter-positions', [EmployeeController::class, 'filterPositions'])->name('employees.filter-positions')->can('employees.view');
