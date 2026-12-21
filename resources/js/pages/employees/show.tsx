@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { PencilEdit01Icon } from '@hugeicons/core-free-icons';
+import { PencilEdit01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { BackButton } from '@/components/back-button';
+import { ConfirmAction } from '@/components/confirm-action';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { index, show, edit } from '@/actions/App/Http/Controllers/EmployeeController';
+import { index, show, edit, destroy } from '@/actions/App/Http/Controllers/EmployeeController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { EmployeeRecord } from './types';
 import placeholder from '@public/placeholder.svg?url';
@@ -53,12 +54,31 @@ export default function EmployeeShow({ record }: { record: EmployeeRecord }) {
                         Detail pegawai
                     </h1>
                 </div>
-                {auth.can['employees.update'] && (
-                    <Button render={<Link href={edit(record.id)} />} nativeButton={false} variant="warning">
-                        <HugeiconsIcon icon={PencilEdit01Icon} className="size-5" />
-                        Ubah pegawai
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-3">
+                    {auth.can['employees.update'] && (
+                        <Button render={<Link href={edit(record.id)} />} nativeButton={false} variant="warning">
+                            <HugeiconsIcon icon={PencilEdit01Icon} className="size-5" />
+                            Ubah pegawai
+                        </Button>
+                    )}
+                    {auth.can['employees.delete'] && (
+                        <ConfirmAction
+                            icon={Delete02Icon}
+                            label="Hapus pegawai"
+                            subject={record.name}
+                            tone="delete"
+                            title={`Hapus pegawai “${record.name}”?`}
+                            description="Data dan foto pegawai akan dihapus permanen. Akun terkait dipertahankan nonaktif dan seluruh sesinya dicabut. Pegawai harus nonaktif dan tidak menjadi penanggung jawab Lokasi. Tindakan ini tidak dapat dibatalkan."
+                            url={destroy.url(record.id)}
+                            trigger={
+                                <Button variant="destructive">
+                                    <HugeiconsIcon icon={Delete02Icon} />
+                                    Hapus pegawai
+                                </Button>
+                            }
+                        />
+                    )}
+                </div>
             </div>
             <section className="flex flex-wrap items-center gap-4 rounded-xl border border-border p-4 md:p-5">
                 <img

@@ -111,7 +111,7 @@ it('protects every partner endpoint and private photo while allowing delegated e
     $this->get('/partners/'.$other->uuid.'/photos/'.$photo->uuid)->assertNotFound();
     $this->put('/partners/'.$partner->uuid, partnerPayload(['retained_ids' => [$photo->uuid], 'primary' => ['id' => $photo->uuid]]))->assertRedirect('/');
     $this->get('/partners/'.$partner->uuid)->assertForbidden();
-    $this->delete('/partners/'.$partner->uuid)->assertMethodNotAllowed();
+    $this->delete('/partners/'.$partner->uuid)->assertForbidden();
 });
 
 it('stores replaces removes private photos and updates the primary photo atomically', function () {

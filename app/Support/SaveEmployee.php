@@ -23,7 +23,7 @@ class SaveEmployee
         try {
             $saved = DB::transaction(function () use ($request, $employee, &$newPhoto, &$oldPhoto): Employee {
                 Access::lockUsers();
-                $employee = $employee?->fresh();
+                $employee = $employee ? Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail() : null;
                 $oldPhoto = $employee?->photo_path;
                 $data = $request->validated();
                 $position = JobPosition::query()->lockForUpdate()->where('uuid', $data['job_position_id'])->firstOrFail();

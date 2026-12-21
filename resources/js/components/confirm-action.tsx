@@ -1,6 +1,8 @@
 import { useRef, useState, type ComponentProps, type ReactElement } from 'react';
 import { TableActionButton, type ActionTone } from '@/components/table-action-button';
 import { router } from '@inertiajs/react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Cancel01Icon, Delete02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
 import {
     AlertDialog,
@@ -74,16 +76,17 @@ export function ConfirmAction({
             />
             <AlertDialogContent initialFocus={cancel} aria-busy={busy}>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
-                    <AlertDialogDescription>{description}</AlertDialogDescription>
+                    <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
+                    <AlertDialogDescription className="break-words">{description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 {error && (
-                    <p role="alert" className="type-body-sm text-destructive">
+                    <p role="alert" className="type-body-sm break-words text-destructive">
                         {error}
                     </p>
                 )}
-                <AlertDialogFooter>
+                <AlertDialogFooter className="flex-col md:flex-row">
                     <AlertDialogCancel ref={cancel} disabled={busy}>
+                        <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
                         Batal
                     </AlertDialogCancel>
                     <AlertDialogAction
@@ -113,6 +116,10 @@ export function ConfirmAction({
                             });
                         }}
                     >
+                        <HugeiconsIcon
+                            icon={icon ?? (method === 'delete' ? Delete02Icon : Tick02Icon)}
+                            aria-hidden="true"
+                        />
                         {busy ? 'Memproses…' : label}
                     </AlertDialogAction>
                 </AlertDialogFooter>

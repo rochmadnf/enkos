@@ -21,11 +21,11 @@ class Access
         'job-positions.delete',
     ];
 
-    public const PARTNER_PERMISSIONS = ['partners.view', 'partners.create', 'partners.update'];
+    public const PARTNER_PERMISSIONS = ['partners.view', 'partners.create', 'partners.update', 'partners.delete'];
 
-    public const LOCATION_PERMISSIONS = ['locations.view', 'locations.create', 'locations.update'];
+    public const LOCATION_PERMISSIONS = ['locations.view', 'locations.create', 'locations.update', 'locations.delete'];
 
-    public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update'];
+    public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update', 'employees.delete'];
 
     public const PERMISSIONS = [
         'dashboard.view',

@@ -18,6 +18,7 @@ use App\Models\MasterData\Location;
 use App\Models\MasterData\Role;
 use App\Models\MasterData\User;
 use App\Support\Access;
+use App\Support\DeleteMasterData;
 use App\Support\SaveEmployee;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,6 +120,14 @@ class EmployeeController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pegawai berhasil diperbarui.']);
 
         return to_route('employees.show', $employee);
+    }
+
+    public function destroy(Request $request, Employee $employee, DeleteMasterData $delete): RedirectResponse
+    {
+        $delete->employee($request->user(), $employee);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pegawai berhasil dihapus.']);
+
+        return to_route($request->user()->can('employees.view') ? 'employees.index' : Access::landingRoute($request->user()));
     }
 
     public function photo(Employee $employee): StreamedResponse

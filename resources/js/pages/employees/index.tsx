@@ -1,13 +1,14 @@
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
-import { PencilEdit01Icon } from '@hugeicons/core-free-icons';
+import { PencilEdit01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { createDataTableColumnHelper } from '@/components/data-table';
 import { DataTableCreateButton } from '@/components/data-table/create-button';
 import { ResourceDataTable, type ListingPage, type ListingFilters } from '@/components/resource-data-table';
+import { ConfirmAction } from '@/components/confirm-action';
 import { TableActionButton } from '@/components/table-action-button';
 import { EmployeeFilterDialog } from '@/components/employee-filter-dialog';
 import { Badge } from '@/components/ui/badge';
-import { index, create, edit, show } from '@/actions/App/Http/Controllers/EmployeeController';
+import { index, create, edit, destroy, show } from '@/actions/App/Http/Controllers/EmployeeController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { EmployeeListRecord } from './types';
 import placeholder from '@public/placeholder.svg?url';
@@ -60,16 +61,30 @@ export default function EmployeesIndex({
         helper.display({
             id: 'actions',
             header: 'Aksi',
-            cell: ({ row }) =>
-                auth.can['employees.update'] && (
-                    <TableActionButton
-                        icon={PencilEdit01Icon}
-                        label="Ubah"
-                        subject={row.original.name}
-                        tone="edit"
-                        href={edit(row.original.id)}
-                    />
-                ),
+            cell: ({ row }) => (
+                <div className="flex items-center gap-1">
+                    {auth.can['employees.update'] && (
+                        <TableActionButton
+                            icon={PencilEdit01Icon}
+                            label="Ubah"
+                            subject={row.original.name}
+                            tone="edit"
+                            href={edit(row.original.id)}
+                        />
+                    )}
+                    {auth.can['employees.delete'] && (
+                        <ConfirmAction
+                            icon={Delete02Icon}
+                            label="Hapus"
+                            subject={row.original.name}
+                            tone="delete"
+                            title={`Hapus pegawai “${row.original.name}”?`}
+                            description="Data dan foto pegawai akan dihapus permanen. Akun terkait dipertahankan nonaktif dan seluruh sesinya dicabut. Pegawai harus nonaktif dan tidak menjadi penanggung jawab Lokasi. Tindakan ini tidak dapat dibatalkan."
+                            url={destroy.url(row.original.id)}
+                        />
+                    )}
+                </div>
+            ),
         }),
     ]);
     return (

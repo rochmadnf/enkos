@@ -84,7 +84,7 @@ it('denies location endpoints and private photos without permissions', function 
     $this->getJson('/locations/managers')->assertForbidden();
     $this->getJson('/locations/reverse-geocode?latitude=0&longitude=0')->assertForbidden();
     $this->get('/locations/'.$location->uuid)->assertStatus(405);
-    $this->delete('/locations/'.$location->uuid)->assertStatus(405);
+    $this->delete('/locations/'.$location->uuid)->assertForbidden();
 });
 
 it('proxies geocoding and gracefully handles missing keys empty results and failure', function () {

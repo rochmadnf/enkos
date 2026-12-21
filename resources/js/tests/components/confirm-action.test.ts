@@ -34,7 +34,8 @@ function render() {
 function submit(node: unknown): (() => void) | undefined {
     if (!node || typeof node !== 'object') return undefined;
     const element = node as { props?: { onClick?: () => void; children?: unknown } };
-    if (element.props?.onClick && element.props.children === 'Hapus') return element.props.onClick;
+    if (element.props?.onClick && [element.props.children].flat(Infinity).includes('Hapus'))
+        return element.props.onClick;
     return [element.props?.children].flat(Infinity).map(submit).find(Boolean);
 }
 

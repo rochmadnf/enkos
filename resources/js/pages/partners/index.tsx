@@ -1,11 +1,19 @@
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { PencilEdit01Icon, FilterIcon, FilterResetIcon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import {
+    PencilEdit01Icon,
+    Delete02Icon,
+    FilterIcon,
+    FilterResetIcon,
+    Cancel01Icon,
+    Tick02Icon,
+} from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { createDataTableColumnHelper } from '@/components/data-table';
 import { ResourceDataTable, type ListingPage, type ListingFilters } from '@/components/resource-data-table';
 import { DataTableCreateButton } from '@/components/data-table/create-button';
+import { ConfirmAction } from '@/components/confirm-action';
 import { TableActionButton } from '@/components/table-action-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,7 +32,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { validate, focusFirstError } from '@/lib/validation';
 import { PartnerFilterSchema } from '@/schemas/partner';
-import { index, create, edit, show } from '@/actions/App/Http/Controllers/PartnerController';
+import { index, create, edit, destroy, show } from '@/actions/App/Http/Controllers/PartnerController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { PartnerRecord } from './types';
 export default function PartnersIndex({
@@ -62,16 +70,30 @@ export default function PartnersIndex({
         helper.display({
             id: 'actions',
             header: 'Aksi',
-            cell: ({ row }) =>
-                auth.can['partners.update'] && (
-                    <TableActionButton
-                        icon={PencilEdit01Icon}
-                        label="Ubah"
-                        subject={row.original.name}
-                        tone="edit"
-                        href={edit(row.original.id)}
-                    />
-                ),
+            cell: ({ row }) => (
+                <div className="flex items-center gap-1">
+                    {auth.can['partners.update'] && (
+                        <TableActionButton
+                            icon={PencilEdit01Icon}
+                            label="Ubah"
+                            subject={row.original.name}
+                            tone="edit"
+                            href={edit(row.original.id)}
+                        />
+                    )}
+                    {auth.can['partners.delete'] && (
+                        <ConfirmAction
+                            icon={Delete02Icon}
+                            label="Hapus"
+                            subject={row.original.name}
+                            tone="delete"
+                            title={`Hapus Mitra “${row.original.name}”?`}
+                            description="Data dan foto Mitra akan dihapus permanen. Mitra harus nonaktif terlebih dahulu. Tindakan ini tidak dapat dibatalkan."
+                            url={destroy.url(row.original.id)}
+                        />
+                    )}
+                </div>
+            ),
         }),
     ]);
     return (

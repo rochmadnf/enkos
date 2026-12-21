@@ -11,10 +11,13 @@ use App\Models\ApplicationSetting;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
 use App\Models\MasterData\LocationPhoto;
+use App\Support\Access;
+use App\Support\DeleteMasterData;
 use App\Support\ReverseGeocode;
 use App\Support\SaveLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -91,6 +94,14 @@ class LocationController extends Controller
         }
 
         return JsonResource::collection($query->orderBy('name')->orderBy('id')->paginate(20, ['uuid', 'name'])->through(fn ($l) => ['id' => $l->uuid, 'name' => $l->name]));
+    }
+
+    public function destroy(Request $request, Location $location, DeleteMasterData $delete): RedirectResponse
+    {
+        $delete->location($location);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lokasi berhasil dihapus.']);
+
+        return to_route($request->user()->can('locations.view') ? 'locations.index' : Access::landingRoute($request->user()));
     }
 
     public function photo(Location $location, LocationPhoto $photo): StreamedResponse

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { PencilEdit01Icon, FullScreenIcon } from '@hugeicons/core-free-icons';
+import { PencilEdit01Icon, Delete02Icon, FullScreenIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { BackButton } from '@/components/back-button';
 import { LocationMap } from '@/components/map/location-map';
 import { PhotoViewer } from '@/components/photos/photo-viewer';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import { ConfirmAction } from '@/components/confirm-action';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { index, show, edit } from '@/actions/App/Http/Controllers/PartnerController';
+import { index, show, edit, destroy } from '@/actions/App/Http/Controllers/PartnerController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { PartnerRecord } from './types';
 
@@ -38,12 +39,31 @@ export default function PartnerShow({ record }: { record: PartnerRecord }) {
                         Detail Mitra
                     </h1>
                 </div>
-                {auth.can['partners.update'] && (
-                    <Button render={<Link href={edit(record.id)} />} nativeButton={false} variant="warning">
-                        <HugeiconsIcon icon={PencilEdit01Icon} />
-                        Ubah Mitra
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-3">
+                    {auth.can['partners.update'] && (
+                        <Button render={<Link href={edit(record.id)} />} nativeButton={false} variant="warning">
+                            <HugeiconsIcon icon={PencilEdit01Icon} />
+                            Ubah Mitra
+                        </Button>
+                    )}
+                    {auth.can['partners.delete'] && (
+                        <ConfirmAction
+                            icon={Delete02Icon}
+                            label="Hapus Mitra"
+                            subject={record.name}
+                            tone="delete"
+                            title={`Hapus Mitra “${record.name}”?`}
+                            description="Data dan foto Mitra akan dihapus permanen. Mitra harus nonaktif terlebih dahulu. Tindakan ini tidak dapat dibatalkan."
+                            url={destroy.url(record.id)}
+                            trigger={
+                                <Button variant="destructive">
+                                    <HugeiconsIcon icon={Delete02Icon} />
+                                    Hapus Mitra
+                                </Button>
+                            }
+                        />
+                    )}
+                </div>
             </div>
             <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 md:p-5">
                 <h2 className="type-display-sm break-words">{record.name}</h2>

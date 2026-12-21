@@ -11,10 +11,12 @@ use App\Models\ApplicationSetting;
 use App\Models\MasterData\Partner;
 use App\Models\MasterData\PartnerPhoto;
 use App\Support\Access;
+use App\Support\DeleteMasterData;
 use App\Support\ReverseGeocode;
 use App\Support\SavePartner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -81,6 +83,14 @@ class PartnerController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Mitra berhasil diperbarui.']);
 
         return $request->user()->can('partners.view') ? to_route('partners.show', $partner) : to_route(Access::landingRoute($request->user()));
+    }
+
+    public function destroy(Request $request, Partner $partner, DeleteMasterData $delete): RedirectResponse
+    {
+        $delete->partner($partner);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Mitra berhasil dihapus.']);
+
+        return to_route($request->user()->can('partners.view') ? 'partners.index' : Access::landingRoute($request->user()));
     }
 
     public function photo(Partner $partner, PartnerPhoto $photo): StreamedResponse

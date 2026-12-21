@@ -15,6 +15,7 @@ const groups: Record<string, string> = {
     users: 'Pengguna',
     employees: 'Pegawai',
     partners: 'Mitra',
+    locations: 'Lokasi',
     roles: 'Peran dan Hak Akses',
     'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',

@@ -1,11 +1,19 @@
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { PencilEdit01Icon, FilterIcon, FilterResetIcon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import {
+    PencilEdit01Icon,
+    Delete02Icon,
+    FilterIcon,
+    FilterResetIcon,
+    Cancel01Icon,
+    Tick02Icon,
+} from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { createDataTableColumnHelper } from '@/components/data-table';
 import { ResourceDataTable, type ListingPage, type ListingFilters } from '@/components/resource-data-table';
 import { DataTableCreateButton } from '@/components/data-table/create-button';
+import { ConfirmAction } from '@/components/confirm-action';
 import { TableActionButton } from '@/components/table-action-button';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -23,7 +31,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { validate, focusFirstError } from '@/lib/validation';
 import { LocationFilterSchema } from '@/schemas/location';
-import { index, create, edit } from '@/actions/App/Http/Controllers/LocationController';
+import { index, create, edit, destroy } from '@/actions/App/Http/Controllers/LocationController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { LocationRecord } from './types';
 export default function LocationsIndex({
@@ -49,16 +57,30 @@ export default function LocationsIndex({
         helper.display({
             id: 'actions',
             header: 'Aksi',
-            cell: ({ row }) =>
-                auth.can['locations.update'] && (
-                    <TableActionButton
-                        icon={PencilEdit01Icon}
-                        label="Ubah"
-                        subject={row.original.name}
-                        tone="edit"
-                        href={edit(row.original.id)}
-                    />
-                ),
+            cell: ({ row }) => (
+                <div className="flex items-center gap-1">
+                    {auth.can['locations.update'] && (
+                        <TableActionButton
+                            icon={PencilEdit01Icon}
+                            label="Ubah"
+                            subject={row.original.name}
+                            tone="edit"
+                            href={edit(row.original.id)}
+                        />
+                    )}
+                    {auth.can['locations.delete'] && (
+                        <ConfirmAction
+                            icon={Delete02Icon}
+                            label="Hapus"
+                            subject={row.original.name}
+                            tone="delete"
+                            title={`Hapus Lokasi “${row.original.name}”?`}
+                            description="Data dan foto Lokasi akan dihapus permanen. Seluruh penempatan pegawai harus dipindahkan terlebih dahulu. Tindakan ini tidak dapat dibatalkan."
+                            url={destroy.url(row.original.id)}
+                        />
+                    )}
+                </div>
+            ),
         }),
     ]);
     return (
