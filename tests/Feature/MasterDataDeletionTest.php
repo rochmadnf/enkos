@@ -67,16 +67,31 @@ it('rejects deleting active employees and inactive employees who still manage a 
     [false, true, 'Pegawai masih menjadi penanggung jawab Lokasi. Ganti penanggung jawab melalui menu Lokasi terlebih dahulu.'],
 ]);
 
-it('protects an actors own employee record and employees linked to Super Admin accounts', function (bool $self) {
-    $actor = deletionActor();
+it('explains own employee deletion while protecting Super Admin accounts', function (bool $self, string $role, bool $active) {
+    $actor = deletionActor($role);
     $account = $self ? $actor : deletionActor('Super Admin');
-    $employee = Employee::factory()->for($account, 'user')->create(['is_active' => false]);
+    $employee = Employee::factory()->for($account, 'user')->create(['is_active' => $active]);
+    $account->forceFill(['remember_token' => 'preserved-token'])->save();
+    DB::table('sessions')->insert(['id' => 'protected-session', 'user_id' => $account->id, 'payload' => '', 'last_activity' => time()]);
 
-    $this->actingAs($actor)->delete(route('employees.destroy', $employee))->assertForbidden();
+    $response = $this->actingAs($actor)->from(route('employees.index'))->delete(route('employees.destroy', $employee));
+    if ($self) {
+        $response->assertRedirectToRoute('employees.index')->assertInvalid([
+            'employee' => 'Anda tidak dapat menghapus data Pegawai yang terhubung ke akun sendiri.',
+        ]);
+    } else {
+        $response->assertForbidden();
+    }
 
     $this->assertModelExists($employee);
-    expect($account->fresh()->is_active)->toBeTrue();
-})->with([true, false]);
+    expect($account->fresh()->is_active)->toBeTrue()->and($account->fresh()->remember_token)->toBe('preserved-token');
+    $this->assertDatabaseHas('sessions', ['id' => 'protected-session']);
+})->with([
+    'own Admin employee' => [true, 'Admin', false],
+    'own active Super Admin employee' => [true, 'Super Admin', true],
+    'own inactive Super Admin employee' => [true, 'Super Admin', false],
+    'another Super Admin employee' => [false, 'Admin', false],
+]);
 
 it('permanently deletes galleries and releases location responsibility without deleting the manager', function (string $module) {
     Storage::fake('local');

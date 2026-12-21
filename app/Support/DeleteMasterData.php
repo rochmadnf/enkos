@@ -19,7 +19,9 @@ class DeleteMasterData
             $employee = Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
             $user = User::findOrFail($employee->user_id);
             Access::protect($actor, $user);
-            abort_if($actor->is($user), 403);
+            if ($actor->is($user)) {
+                throw ValidationException::withMessages(['employee' => 'Anda tidak dapat menghapus data Pegawai yang terhubung ke akun sendiri.']);
+            }
             Access::protectLast($user);
             if ($employee->is_active) {
                 throw ValidationException::withMessages(['employee' => 'Nonaktifkan pegawai terlebih dahulu sebelum menghapusnya.']);
