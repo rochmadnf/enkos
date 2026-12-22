@@ -139,7 +139,17 @@ class SaveDeliveryReport
             }
         }
         if ($stop->partner_id && $total > 0) {
-            Sale::create(['delivery_report_id' => $report->id, 'partner_id' => $stop->partner_id, 'delivered_at' => $report->occurred_at, 'due_date' => $stop->due_date, 'total' => $total]);
+            $sale = Sale::create(['delivery_report_id' => $report->id, 'partner_id' => $stop->partner_id, 'delivered_at' => $report->occurred_at, 'due_date' => $stop->due_date, 'total' => $total]);
+            foreach ($report->payload['lines'] as $row) {
+                $line = $stop->lines()->where('uuid', $row['line_id'])->firstOrFail();
+                if ($row['received'] === 0 || $line->kind === 'storage') {
+                    continue;
+                }
+                $sold = $sale->lines()->create(['delivery_line_id' => $line->id, 'product_id' => $line->product_id, 'product_name' => $line->product->name, 'size' => $line->product->size, 'kind' => $line->kind, 'quantity' => $row['received'], 'unit_price' => $line->unit_price, 'product_price_id' => $line->product_price_id]);
+                foreach ($line->allocations()->where('consumed', '>', 0)->get() as $allocation) {
+                    $sold->allocations()->create(['stock_batch_id' => $allocation->stock_batch_id, 'quantity' => $allocation->consumed]);
+                }
+            }
         }
         $report->update(['status' => 'accepted', 'processed_at' => now(), 'message' => null]);
     }

@@ -1,6 +1,9 @@
 import { index as deliveryIndex } from '@/routes/deliveries';
 import { index as driverIndex } from '@/routes/driver';
+import { index as counterSalesIndex } from '@/routes/counter-sales';
+import { index as stockAdjustmentsIndex } from '@/routes/stock-adjustments';
 import { index as salesIndex } from '@/routes/sales';
+import { index as cashAccountsIndex } from '@/routes/cash-accounts';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as productsIndex } from '@/routes/products';
 import { PackageIcon, DeliveryTruck01Icon } from '@hugeicons/core-free-icons';
@@ -20,6 +23,7 @@ import {
     UserKeyIcon,
     Settings02Icon,
     Briefcase01Icon,
+    Wallet01Icon,
 } from '@hugeicons/core-free-icons';
 
 export const navigationItems = [
@@ -30,6 +34,15 @@ export const navigationItems = [
         permission: 'dashboard.view',
         section: null,
         group: false,
+        placement: 'main',
+    },
+    {
+        title: 'Kasir',
+        href: counterSalesIndex(),
+        icon: Wallet01Icon,
+        permission: 'sales.view',
+        section: 'Transaksi',
+        group: true,
         placement: 'main',
     },
     {
@@ -64,6 +77,15 @@ export const navigationItems = [
         href: purchasesIndex(),
         icon: DeliveryTruck01Icon,
         permission: 'purchases.view',
+        section: 'Transaksi',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Koreksi stok',
+        href: stockAdjustmentsIndex(),
+        icon: PackageIcon,
+        permission: 'stock.correct',
         section: 'Transaksi',
         group: true,
         placement: 'main',
@@ -131,6 +153,16 @@ export const navigationItems = [
         group: true,
         placement: 'main',
     },
+    {
+        title: 'Kas & rekening',
+        href: cashAccountsIndex(),
+        icon: Wallet01Icon,
+        permission: 'cash-accounts.manage',
+        section: 'Keuangan',
+        group: true,
+        placement: 'main',
+    },
+
     {
         title: 'Pengaturan',
         href: settingsEdit(),

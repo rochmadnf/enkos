@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\MasterData\CustomerReplacement;
 use App\Models\MasterData\Delivery;
 use App\Models\MasterData\DeliveryLine;
 use App\Models\MasterData\DeliveryStop;
@@ -13,6 +14,8 @@ use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseLine;
 use App\Models\MasterData\PurchaseReceiptEntry;
+use App\Models\MasterData\Sale;
+use App\Models\MasterData\StockAdjustment;
 use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\User;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +71,9 @@ class DeleteMasterData
         DB::transaction(function () use ($location): void {
             Access::lockUsers();
             $location = Location::whereKey($location->id)->lockForUpdate()->firstOrFail();
+            if (Sale::where('location_id', $location->id)->exists() || CustomerReplacement::where('location_id', $location->id)->exists() || StockAdjustment::where('location_id', $location->id)->exists()) {
+                throw ValidationException::withMessages(['location' => 'Lokasi sudah digunakan pada penjualan, penggantian atau koreksi stok.']);
+            }
             if (Purchase::where('truck_id', $location->id)->exists() || PurchaseLine::where('origin_id', $location->id)->exists() || PurchaseReceiptEntry::where('location_id', $location->id)->exists()) {
                 throw ValidationException::withMessages(['location' => 'Lokasi masih digunakan pada dokumen pembelian.']);
             }
@@ -91,7 +97,7 @@ class DeleteMasterData
             if ($partner->is_active) {
                 throw ValidationException::withMessages(['partner' => 'Nonaktifkan Mitra terlebih dahulu sebelum menghapusnya.']);
             }
-            if (DeliveryStop::where('partner_id', $partner->id)->exists()) {
+            if (DeliveryStop::where('partner_id', $partner->id)->exists() || Sale::where('partner_id', $partner->id)->exists()) {
                 throw ValidationException::withMessages(['partner' => 'Mitra sudah digunakan pada dokumen pengiriman atau tagihan.']);
             }
             $this->deleteGalleryRecord($partner);

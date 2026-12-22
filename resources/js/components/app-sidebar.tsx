@@ -39,7 +39,7 @@ function SidebarNavigation({ placement = 'main' }: { placement?: 'main' | 'botto
                 {items.map((item, index) => {
                     const active = isNavigationActive(url, item);
                     return (
-                        <SidebarMenuItem key={item.permission}>
+                        <SidebarMenuItem key={item.href.url}>
                             {placement === 'main' &&
                                 item.section &&
                                 item.section !== items[index - 1]?.section &&

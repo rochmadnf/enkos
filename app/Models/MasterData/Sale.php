@@ -3,11 +3,15 @@
 namespace App\Models\MasterData;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
-#[Fillable(['delivery_report_id', 'partner_id', 'delivered_at', 'due_date', 'total'])]
+#[Fillable(['delivery_report_id', 'partner_id', 'delivered_at', 'due_date', 'total', 'channel', 'price_tier', 'submission_id', 'location_id', 'created_by', 'note', 'request_payload'])]
 class Sale extends Model
 {
     use HasUuids;
@@ -24,7 +28,7 @@ class Sale extends Model
 
     protected function casts(): array
     {
-        return ['delivered_at' => 'datetime', 'due_date' => 'date'];
+        return ['delivered_at' => 'datetime', 'due_date' => 'date', 'request_payload' => 'array'];
     }
 
     public function report(): BelongsTo
@@ -35,5 +39,57 @@ class Sale extends Model
     public function partner(): BelongsTo
     {
         return $this->belongsTo(Partner::class, 'partner_id');
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(SaleLine::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SalePayment::class);
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    public function netTotal(): int
+    {
+        return (int) $this->total - (int) ($this->attributes['returned_total'] ?? $this->returns()->sum('total'));
+    }
+
+    public function received(): int
+    {
+        return (int) ($this->attributes['received_total'] ?? DB::table('cash_movements')->where('sale_id', $this->id)->sum('amount'));
+    }
+
+    #[Scope]
+    protected function withFinancialTotals(Builder $query): void
+    {
+        $query->select('sales.*')->selectSub(SaleReturn::query()->selectRaw('COALESCE(SUM(total), 0)')->whereColumn('sale_id', 'sales.id'), 'returned_total')
+            ->selectSub(DB::table('cash_movements')->selectRaw('COALESCE(SUM(amount), 0)')->whereColumn('sale_id', 'sales.id'), 'received_total');
+    }
+
+    public function paymentStatus(): string
+    {
+        return $this->received() >= $this->netTotal() ? 'paid' : ($this->received() > 0 ? 'partial' : 'unpaid');
+    }
+
+    public function syncPaymentStatus(): void
+    {
+        $this->forceFill(['payment_status' => $this->paymentStatus()])->save();
+    }
+
+    public function auditState(): array
+    {
+        return ['total' => $this->netTotal(), 'received' => $this->received(), 'status' => $this->paymentStatus(), 'lines' => $this->lines()->orderBy('id')->get(['uuid', 'quantity', 'returned', 'replaced'])->toArray()];
     }
 }

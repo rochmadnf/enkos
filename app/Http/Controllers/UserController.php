@@ -117,6 +117,14 @@ class UserController extends Controller
             if ($user->employee()->exists()) {
                 throw ValidationException::withMessages(['user' => 'Akun ini masih terhubung ke pegawai dan tidak dapat dihapus.']);
             }
+            foreach (['sales', 'sale_payments', 'sale_returns', 'customer_replacements', 'stock_adjustments'] as $table) {
+                if (DB::table($table)->where('created_by', $user->id)->exists()) {
+                    throw ValidationException::withMessages(['user' => 'Akun ini memiliki histori penjualan, pembayaran atau koreksi dan tidak dapat dihapus. Nonaktifkan akun untuk menghentikan akses.']);
+                }
+            }
+            if (DB::table('customer_replacements')->where('approved_by', $user->id)->exists()) {
+                throw ValidationException::withMessages(['user' => 'Akun ini tercatat sebagai pengesah penggantian Bocor dan tidak dapat dihapus.']);
+            }
             Access::revokeSessions($user);
             $user->delete();
         });

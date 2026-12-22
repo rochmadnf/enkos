@@ -20,9 +20,17 @@ class RolesAndPermissionsSeeder extends Seeder
         $newProductPermissions = [];
         $newPurchasePermissions = [];
         $newDeliveryPermissions = [];
+        $newCashAccountPermissions = [];
+        $newCounterSalePermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::COUNTER_SALE_PERMISSIONS, true)) {
+                $newCounterSalePermissions[] = $name;
+            }
+            if ($permission->wasRecentlyCreated && in_array($name, Access::CASH_ACCOUNT_PERMISSIONS, true)) {
+                $newCashAccountPermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::DELIVERY_PERMISSIONS, true)) {
                 $newDeliveryPermissions[] = $name;
             }
@@ -53,10 +61,20 @@ class RolesAndPermissionsSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
-                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS));
+                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS, Access::CASH_ACCOUNT_PERMISSIONS, Access::COUNTER_SALE_PERMISSIONS));
                 $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ($name === 'Supir' ? [] : ['dashboard.view']));
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            $cashAccountPermissions = $role->wasRecentlyCreated ? Access::CASH_ACCOUNT_PERMISSIONS : $newCashAccountPermissions;
+            $counterSalePermissions = $role->wasRecentlyCreated ? Access::COUNTER_SALE_PERMISSIONS : $newCounterSalePermissions;
+            if ($counterSalePermissions !== []) {
+                $defaults = in_array($name, ['Super Admin', 'Owner'], true) ? Access::COUNTER_SALE_PERMISSIONS : ($name === 'Kasir' ? ['sales.create', 'sales.replacements.create'] : []);
+                $role->givePermissionTo(array_values(array_intersect($counterSalePermissions, $defaults)));
+            }
+            if ($cashAccountPermissions !== []) {
+                $defaults = in_array($name, ['Super Admin', 'Owner'], true) ? Access::CASH_ACCOUNT_PERMISSIONS : ($name === 'Kasir' ? ['sales.payments.create'] : []);
+                $role->givePermissionTo(array_values(array_intersect($cashAccountPermissions, $defaults)));
             }
             $deliveryPermissions = $role->wasRecentlyCreated ? Access::DELIVERY_PERMISSIONS : $newDeliveryPermissions;
             if ($deliveryPermissions !== []) {

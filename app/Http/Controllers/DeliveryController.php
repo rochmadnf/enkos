@@ -134,12 +134,12 @@ class DeliveryController extends Controller
 
     public function sales(DeliveryListingRequest $request): Response
     {
-        $query = Sale::with(['partner', 'report.stop.lines.allocations.batch', 'report.stop.lines.product', 'report.stop.delivery'])->orderByDesc('delivered_at');
+        $query = Sale::withFinancialTotals()->whereNotNull('delivery_report_id')->with(['partner', 'report.stop.lines.allocations.batch', 'report.stop.lines.product', 'report.stop.delivery'])->orderByDesc('delivered_at');
         if ($keyword = $request->validated('keyword')) {
             $query->whereHas('partner', fn ($q) => $q->where('name', 'like', '%'.$keyword.'%'));
         }
 
-        return inertia('deliveries/sales', ['resources' => JsonResource::collection($query->paginate($request->validated('per_page') ?? 5)->withQueryString()->through(fn ($s) => ['id' => $s->uuid, 'partner' => $s->partner->name, 'delivered_at' => $s->delivered_at->toIso8601String(), 'due_date' => $s->due_date->format('Y-m-d'), 'total' => (string) $s->total, 'status' => 'Belum Dibayar', 'delivery_id' => $s->report->stop->delivery->uuid, 'lines' => $s->report->stop->lines->map(function ($l) use ($s, $request) {
+        return inertia('deliveries/sales', ['resources' => JsonResource::collection($query->paginate($request->validated('per_page') ?? 5)->withQueryString()->through(fn ($s) => ['id' => $s->uuid, 'partner' => $s->partner->name, 'delivered_at' => $s->delivered_at->toIso8601String(), 'due_date' => $s->due_date->format('Y-m-d'), 'total' => (string) $s->netTotal(), 'status' => ['unpaid' => 'Belum Dibayar', 'partial' => 'Cicil', 'paid' => 'Lunas'][$s->paymentStatus()], 'delivery_id' => $s->report->stop->delivery->uuid, 'lines' => $s->report->stop->lines->map(function ($l) use ($s, $request) {
             $row = collect($s->report->payload['lines'])->firstWhere('line_id', $l->uuid);
 
             return ['product' => $l->product->name, 'quantity' => $row['received'], 'kind' => $l->kind, 'batches' => $l->allocations->where('consumed', '>', 0)->map(fn ($a) => ['code' => $a->batch->code, 'quantity' => $a->consumed])->values(), ...($request->user()->can('deliveries.prices.view') ? ['unit_price' => (string) $l->unit_price] : [])];

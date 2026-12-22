@@ -19,12 +19,19 @@ const groups: Record<string, string> = {
     products: 'Produk',
     purchases: 'Pembelian',
     deliveries: 'Pengiriman',
-    sales: 'Tagihan pengiriman',
+    sales: 'Penjualan dan tagihan',
+    'cash-accounts': 'Kas & rekening',
+    stock: 'Koreksi stok',
     roles: 'Peran dan Hak Akses',
     'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',
 };
 const actions: Record<string, string> = {
+    manage: 'Kelola sumber uang dan akses kasir',
+    'payments.create': 'Catat pembayaran penjualan',
+    'replacements.create': 'Ajukan penggantian Bocor pelanggan',
+    'replacements.approve': 'Sahkan penggantian Bocor pelanggan',
+    'returns.approve': 'Sahkan retur/koreksi dan pengembalian uang',
     'prices.view': 'Lihat harga jual',
     'prices.update': 'Ubah harga jual',
     'capital.view': 'Lihat modal',
@@ -139,7 +146,9 @@ export default function RoleForm({
                                                         );
                                                     }}
                                                 />
-                                                {actions[permission.split('.').slice(1).join('.')]}
+                                                {permission === 'stock.correct'
+                                                    ? 'Sahkan koreksi stok aktual'
+                                                    : actions[permission.split('.').slice(1).join('.')]}
                                             </FieldLabel>
                                         </Field>
                                     ))}

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyDescription } from '@/components/ui/empty';
 import type { PaginationMeta } from '@/components/data-table';
 import { index } from '@/routes/sales';
+import { show as saleShow } from '@/routes/counter-sales';
 import { show } from '@/routes/deliveries';
 import type { AppLayoutProps } from '@/types/ui';
 import { DeliveryListing } from './listing';
@@ -44,7 +45,8 @@ export default function Sales({
             <div className="flex flex-col gap-4">
                 <h1 className="type-display-lg">Tagihan pengiriman</h1>
                 <p className="type-body-sm text-muted-foreground">
-                    Tagihan terbentuk dari barang yang diserahkan. Pembayaran dicatat pada tahap Keuangan.
+                    Tagihan terbentuk dari barang yang diserahkan. Buka detail tagihan untuk mencatat pembayaran,
+                    penggantian Bocor atau retur sesuai izin.
                 </p>
                 <DeliveryListing url={index.url()} filters={filters} meta={resources.meta}>
                     {resources.data.map((s) => (
@@ -87,6 +89,14 @@ export default function Sales({
                                         Lihat pengiriman
                                     </Button>
                                 )}
+                                <Button
+                                    variant="outline"
+                                    className="self-start"
+                                    render={<Link href={saleShow(s.id)} />}
+                                    nativeButton={false}
+                                >
+                                    Detail dan pembayaran
+                                </Button>
                             </CardContent>
                         </Card>
                     ))}

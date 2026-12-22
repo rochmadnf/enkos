@@ -33,7 +33,13 @@ class Access
 
     public const DELIVERY_PERMISSIONS = ['deliveries.correct', 'deliveries.view', 'deliveries.create', 'deliveries.update', 'deliveries.approve', 'deliveries.returns.update', 'deliveries.recover', 'deliveries.tasks', 'deliveries.prices.view', 'sales.view'];
 
+    public const CASH_ACCOUNT_PERMISSIONS = ['cash-accounts.manage', 'sales.payments.create'];
+
+    public const COUNTER_SALE_PERMISSIONS = ['sales.create', 'sales.prices.view', 'sales.replacements.create', 'sales.replacements.approve', 'sales.returns.approve', 'stock.correct'];
+
     public const PERMISSIONS = [
+        ...self::CASH_ACCOUNT_PERMISSIONS,
+        ...self::COUNTER_SALE_PERMISSIONS,
         ...self::DELIVERY_PERMISSIONS,
         ...self::PURCHASE_PERMISSIONS,
         ...self::PRODUCT_PERMISSIONS,
@@ -70,6 +76,8 @@ class Access
                 'products.view' => 'products.index', 'purchases.view' => 'purchases.index',
                 'deliveries.view' => 'deliveries.index', 'deliveries.tasks' => 'driver.index', 'sales.view' => 'sales.index',
                 'settings.view' => 'settings.application.edit',
+                'cash-accounts.manage' => 'cash-accounts.index',
+                'stock.correct' => 'stock-adjustments.index',
             ] as $permission => $route
         ) {
             if ($user->can($permission)) {

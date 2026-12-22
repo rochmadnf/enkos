@@ -193,6 +193,7 @@ class SaveDelivery
 
     public function move(Delivery $delivery, User $actor, int $batch, int $location, string $condition, string $whereabouts, int $quantity, string $type, string $key, ?string $date = null): void
     {
+        Location::whereKey($location)->lockForUpdate()->firstOrFail();
         $position = ['stock_batch_id' => $batch, 'location_id' => $location, 'condition' => $condition, 'whereabouts' => $whereabouts];
         $balance = StockBalance::firstOrCreate($position, ['quantity' => 0]);
         $balance = StockBalance::whereKey($balance->id)->lockForUpdate()->firstOrFail();

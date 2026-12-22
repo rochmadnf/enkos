@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['delivery_id', 'purchase_id', 'event_key', 'stock_batch_id', 'location_id', 'condition', 'whereabouts', 'type', 'quantity', 'occurred_date', 'created_by'])]
+#[Fillable(['stock_adjustment_id', 'sale_id', 'sale_return_id', 'customer_replacement_id', 'delivery_id', 'purchase_id', 'event_key', 'stock_batch_id', 'location_id', 'condition', 'whereabouts', 'type', 'quantity', 'occurred_date', 'created_by'])]
 class StockMovement extends Model
 {
     protected function casts(): array

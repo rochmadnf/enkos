@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
+use App\Http\Controllers\CashAccountController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOfflineController;
 use App\Http\Controllers\EmployeeController;
@@ -14,6 +15,8 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -31,6 +34,32 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/driver/tasks/data', [DeliveryController::class, 'tasks'])->name('driver.data')->can('deliveries.tasks');
     Route::post('/driver/tasks/{delivery}/reports', [DeliveryController::class, 'report'])->name('driver.reports')->can('deliveries.tasks');
     Route::get('/sales', [DeliveryController::class, 'sales'])->name('sales.index')->can('sales.view');
+    Route::middleware('can:stock.correct')->group(function (): void {
+        Route::get('/stock-adjustments/balance', [StockAdjustmentController::class, 'balance'])->name('stock-adjustments.balance');
+        Route::get('/stock-adjustments', [StockAdjustmentController::class, 'index'])->name('stock-adjustments.index');
+        Route::get('/stock-adjustments/create', [StockAdjustmentController::class, 'create'])->name('stock-adjustments.create');
+        Route::post('/stock-adjustments', [StockAdjustmentController::class, 'store'])->name('stock-adjustments.store');
+    });
+    Route::get('/counter-sales/options', [SaleController::class, 'options'])->name('counter-sales.options');
+    Route::get('/counter-sales', [SaleController::class, 'index'])->name('counter-sales.index')->can('sales.view');
+    Route::get('/counter-sales/create', [SaleController::class, 'create'])->name('counter-sales.create')->middleware(['can:sales.view', 'can:sales.create']);
+    Route::post('/counter-sales/quote', [SaleController::class, 'quote'])->name('counter-sales.quote')->can('sales.view');
+    Route::post('/counter-sales', [SaleController::class, 'store'])->name('counter-sales.store')->can('sales.view');
+    Route::get('/counter-sales/{sale}', [SaleController::class, 'show'])->name('counter-sales.show')->can('sales.view');
+    Route::post('/counter-sales/{sale}/payments', [SaleController::class, 'pay'])->name('counter-sales.payments')->can('sales.view');
+    Route::post('/counter-sales/{sale}/returns', [SaleController::class, 'returnSale'])->name('counter-sales.returns')->can('sales.view');
+    Route::post('/counter-sales/{sale}/replacements', [SaleController::class, 'replace'])->name('counter-sales.replacements')->can('sales.view');
+    Route::post('/counter-sales/{sale}/replacements/{replacement}/approve', [SaleController::class, 'approveReplacement'])->name('counter-sales.replacements.approve')->can('sales.view');
+    Route::get('/cash-accounts/options', [CashAccountController::class, 'options'])->name('cash-accounts.options')->can('sales.payments.create');
+    Route::get('/cash-accounts/refunds', [CashAccountController::class, 'refunds'])->name('cash-accounts.refunds')->can('sales.returns.approve');
+    Route::middleware('can:cash-accounts.manage')->group(function (): void {
+        Route::get('/cash-accounts/users', [CashAccountController::class, 'users'])->name('cash-accounts.users');
+        Route::get('/cash-accounts', [CashAccountController::class, 'index'])->name('cash-accounts.index');
+        Route::get('/cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create');
+        Route::post('/cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store');
+        Route::get('/cash-accounts/{cash_account}/edit', [CashAccountController::class, 'edit'])->name('cash-accounts.edit');
+        Route::put('/cash-accounts/{cash_account}', [CashAccountController::class, 'update'])->name('cash-accounts.update');
+    });
     Route::middleware('can:deliveries.view')->group(function (): void {
         Route::get('/deliveries/options', [DeliveryController::class, 'options'])->name('deliveries.options');
         Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');

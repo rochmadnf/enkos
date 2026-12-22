@@ -115,7 +115,7 @@ class ProductController extends Controller
         })->values();
         $batches = $product->batches()->with(['price', 'balances.location', 'receipt.line.purchase', 'sourceBatch'])->when($location, fn (Builder $q) => $q->whereHas('balances.location', fn (Builder $q) => $q->where('uuid', $location)))->get()->map(function (StockBatch $batch) use ($request, $location): array {
             $positions = $batch->balances->when($location, fn ($rows) => $rows->filter(fn ($b) => $b->location->uuid === $location));
-            $row = ['id' => $batch->uuid, 'code' => $batch->code, 'received_date' => $batch->received_date->format('d/m/Y'), 'initial' => $batch->filled + $batch->empty + $batch->damaged, 'remaining' => (int) $positions->sum('quantity'), 'stock' => [(int) $positions->where('condition', 'filled')->sum('quantity'), (int) $positions->where('condition', 'empty')->sum('quantity'), (int) $positions->where('condition', 'damaged')->sum('quantity')], 'location' => $positions->pluck('location.name')->unique()->implode(', '), 'source' => ($batch->receipt?->line?->purchase?->number ?? ($batch->delivery_report_id ? 'Penukaran pengiriman' : ($batch->source_batch_id ? 'Pengembalian pengiriman' : 'Saldo awal'))).($batch->sourceBatch ? ' · Asal '.$batch->sourceBatch->code : '')];
+            $row = ['id' => $batch->uuid, 'code' => $batch->code, 'received_date' => $batch->received_date->format('d/m/Y'), 'initial' => $batch->filled + $batch->empty + $batch->damaged, 'remaining' => (int) $positions->sum('quantity'), 'stock' => [(int) $positions->where('condition', 'filled')->sum('quantity'), (int) $positions->where('condition', 'empty')->sum('quantity'), (int) $positions->where('condition', 'damaged')->sum('quantity')], 'location' => $positions->pluck('location.name')->unique()->implode(', '), 'source' => $this->batchSource($batch)];
             if ($request->user()->can('products.capital.view')) {
                 $row['capital'] = $batch->filled_capital === null || $batch->empty_capital === null || $batch->damaged_capital === null ? null : (string) ($batch->filled_capital + $batch->empty_capital + $batch->damaged_capital);
             }
@@ -125,11 +125,7 @@ class ProductController extends Controller
 
             return $row;
         });
-        $movements = StockMovement::with(['location', 'batch', 'purchase'])->whereHas('batch', fn (Builder $q) => $q->where('product_id', $product->id))->when($location, fn (Builder $q) => $q->whereHas('location', fn (Builder $q) => $q->where('uuid', $location)))->orderByDesc('occurred_date')->orderByDesc('id')->get()->map(fn (StockMovement $m): array => ['id' => $m->id, 'title' => $m->delivery_id ? match ($m->type) {
-            'delivery_departure' => 'Keberangkatan pengiriman', 'delivery_handover' => 'Penyerahan pengiriman', 'delivery_storage' => 'Penyimpanan gudang', 'delivery_exchange' => 'Tabung kosong hasil tukar · belum dinilai', default => 'Pengembalian pengiriman'
-        } : ($m->purchase ? match ($m->type) {
-            'departure' => 'Keberangkatan', 'supplier_exchange' => 'Penukaran Pertamina', default => 'Penerimaan pembelian'
-        } : 'Saldo awal'), 'detail' => $m->location->name.' · '.$m->batch->code.($m->purchase ? ' · '.$m->purchase->number : ''), 'date' => $m->occurred_date->format('d/m/Y'), 'qty' => ($m->quantity > 0 ? '+' : '').$m->quantity.' '.['filled' => 'isi', 'empty' => 'kosong', 'damaged' => 'bocor'][$m->condition]]);
+        $movements = StockMovement::with(['location', 'batch', 'purchase'])->whereHas('batch', fn (Builder $q) => $q->where('product_id', $product->id))->when($location, fn (Builder $q) => $q->whereHas('location', fn (Builder $q) => $q->where('uuid', $location)))->orderByDesc('occurred_date')->orderByDesc('id')->get()->map(fn (StockMovement $m): array => ['id' => $m->id, 'title' => $this->movementTitle($m), 'detail' => $m->location->name.' · '.$m->batch->code.($m->purchase ? ' · '.$m->purchase->number : ''), 'date' => $m->occurred_date->format('d/m/Y'), 'qty' => ($m->quantity > 0 ? '+' : '').$m->quantity.' '.['filled' => 'isi', 'empty' => 'kosong', 'damaged' => 'bocor'][$m->condition]]);
         $props = ['record' => ProductResource::make($record), 'locationRows' => $locations, 'batchRows' => $batches, 'movements' => $movements, 'filters' => $request->safe()->only(['location_id', 'tab']), 'selectedLocation' => $this->selectedLocation($location)];
         if ($request->user()->can('products.prices.view')) {
             $props['priceHistory'] = $product->prices()->with('author:id,name')->orderByDesc('id')->get()->map(fn (ProductPrice $price): array => ['id' => $price->id, 'prices' => $price->only(ProductPrice::FIELDS), 'created_at' => $price->created_at->format('d/m/Y H:i'), 'author' => $price->author->name]);
@@ -139,5 +135,42 @@ class ProductController extends Controller
         }
 
         return inertia('products/index', $props);
+    }
+
+    private function batchSource(StockBatch $batch): string
+    {
+        $source = match (true) {
+            $batch->receipt !== null => $batch->receipt->line->purchase->number,
+            $batch->stock_adjustment_id !== null => 'Koreksi stok · belum dinilai',
+            $batch->customer_replacement_id !== null => 'Bocor pelanggan · belum dinilai',
+            $batch->sale_return_id !== null => 'Retur penjualan · belum dinilai',
+            $batch->sale_id !== null => 'Penukaran kasir · belum dinilai',
+            $batch->delivery_report_id !== null => 'Penukaran pengiriman',
+            $batch->source_batch_id !== null => 'Pengembalian pengiriman',
+            default => 'Saldo awal',
+        };
+
+        return $source.($batch->sourceBatch ? ' · Asal '.$batch->sourceBatch->code : '');
+    }
+
+    private function movementTitle(StockMovement $movement): string
+    {
+        return match (true) {
+            $movement->stock_adjustment_id !== null => 'Koreksi stok aktual',
+            $movement->sale_return_id !== null => 'Retur penjualan',
+            $movement->customer_replacement_id !== null => 'Penggantian Bocor pelanggan',
+            $movement->sale_id !== null => 'Penjualan / penukaran kasir',
+            $movement->delivery_id !== null => match ($movement->type) {
+                'delivery_departure' => 'Keberangkatan pengiriman',
+                'delivery_handover' => 'Penyerahan pengiriman',
+                'delivery_storage' => 'Penyimpanan gudang',
+                'delivery_exchange' => 'Tabung kosong hasil tukar · belum dinilai',
+                default => 'Pengembalian pengiriman',
+            },
+            $movement->purchase !== null => match ($movement->type) {
+                'departure' => 'Keberangkatan', 'supplier_exchange' => 'Penukaran Pertamina', default => 'Penerimaan pembelian',
+            },
+            default => 'Saldo awal',
+        };
     }
 }
