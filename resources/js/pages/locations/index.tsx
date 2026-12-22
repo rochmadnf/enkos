@@ -1,4 +1,4 @@
-import { setLayoutProps, usePage } from '@inertiajs/react';
+import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -31,7 +31,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { validate, focusFirstError } from '@/lib/validation';
 import { LocationFilterSchema } from '@/schemas/location';
-import { index, create, edit, destroy } from '@/actions/App/Http/Controllers/LocationController';
+import { index, create, edit, destroy, show } from '@/actions/App/Http/Controllers/LocationController';
 import type { AppLayoutProps } from '@/types/ui';
 import type { LocationRecord } from './types';
 export default function LocationsIndex({
@@ -50,7 +50,17 @@ export default function LocationsIndex({
     setLayoutProps<AppLayoutProps>({ breadcrumbs: [{ title: 'Lokasi', href: index() }] });
     const helper = createDataTableColumnHelper<LocationRecord>();
     const columns = helper.columns([
-        helper.accessor('name', { header: 'Nama lokasi' }),
+        helper.accessor('name', {
+            header: 'Nama lokasi',
+            cell: ({ row }) => (
+                <Link
+                    href={show(row.original.id)}
+                    className="inline-flex min-h-11 items-center rounded-md break-words underline-offset-4 hover:underline focus-visible:ring-1 focus-visible:ring-foreground"
+                >
+                    {row.original.name}
+                </Link>
+            ),
+        }),
         helper.accessor('type_label', { header: 'Tipe' }),
         helper.display({ id: 'manager', header: 'Penanggung jawab', cell: ({ row }) => row.original.manager.name }),
         helper.accessor('address', { header: 'Alamat' }),

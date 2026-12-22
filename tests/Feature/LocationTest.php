@@ -25,14 +25,15 @@ beforeEach(function () {
 
 it('creates and updates a location with private gallery and primary photo', function () {
     Storage::fake('local');
-    $this->actingAs($this->actor)->post('/locations', [...$this->payload, 'added' => [['key' => 'first', 'file' => UploadedFile::fake()->image('photo.webp', 1200, 900)]], 'primary' => ['key' => 'first']])->assertRedirect('/locations');
+    $response = $this->actingAs($this->actor)->post('/locations', [...$this->payload, 'added' => [['key' => 'first', 'file' => UploadedFile::fake()->image('photo.webp', 1200, 900)]], 'primary' => ['key' => 'first']]);
     $location = Location::firstOrFail();
+    $response->assertRedirect(route('locations.show', $location));
     expect($location->manager_id)->toBe($this->manager->id)->and($location->photos)->toHaveCount(1);
     $photo = $location->photos->first();
     expect($location->primary_photo_id)->toBe($photo->id);
     Storage::disk('local')->assertExists($photo->path);
     $this->get('/locations/'.$location->uuid.'/photos/'.$photo->uuid)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-    $this->put('/locations/'.$location->uuid, [...$this->payload, 'name' => 'Baru', 'retained_ids' => [$photo->uuid], 'primary' => ['id' => $photo->uuid]])->assertRedirect('/locations');
+    $this->put('/locations/'.$location->uuid, [...$this->payload, 'name' => 'Baru', 'retained_ids' => [$photo->uuid], 'primary' => ['id' => $photo->uuid]])->assertRedirect(route('locations.show', $location));
     expect($location->fresh()->name)->toBe('Baru');
     $this->put('/locations/'.$location->uuid, [...$this->payload, 'removed_ids' => [$photo->uuid]])->assertRedirect();
     Storage::disk('local')->assertMissing($photo->path);
@@ -83,7 +84,7 @@ it('denies location endpoints and private photos without permissions', function 
     $this->get('/locations/'.$location->uuid.'/photos/'.$photo->uuid)->assertForbidden();
     $this->getJson('/locations/managers')->assertForbidden();
     $this->getJson('/locations/reverse-geocode?latitude=0&longitude=0')->assertForbidden();
-    $this->get('/locations/'.$location->uuid)->assertStatus(405);
+    $this->get('/locations/'.$location->uuid)->assertForbidden();
     $this->delete('/locations/'.$location->uuid)->assertForbidden();
 });
 

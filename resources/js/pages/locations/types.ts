@@ -1,4 +1,11 @@
 export type NamedLocationOption = { id: string; name: string };
+export type LocationEmployee = {
+    id: string;
+    name: string;
+    job_position: string;
+    employment_type_label: string;
+    is_active: boolean;
+};
 export type LocationRecord = {
     id: string;
     name: string;

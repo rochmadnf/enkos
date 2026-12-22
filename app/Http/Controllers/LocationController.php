@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ListingRequest;
+use App\Http\Requests\LocationDetailRequest;
 use App\Http\Requests\LocationListingRequest;
 use App\Http\Requests\ReverseGeocodeRequest;
 use App\Http\Requests\SaveLocationRequest;
+use App\Http\Resources\LocationEmployeeResource;
 use App\Http\Resources\LocationResource;
 use App\Models\ApplicationSetting;
 use App\Models\MasterData\Employee;
@@ -46,6 +48,31 @@ class LocationController extends Controller
         return $this->form();
     }
 
+    public function show(LocationDetailRequest $request, Location $location): Response
+    {
+        $props = ['record' => fn () => new LocationResource($location->load('manager:id,uuid,name', 'photos'))];
+        if ($request->user()->can('employees.view')) {
+            $filters = $request->safe()->only(['keyword', 'status', 'page', 'per_page']);
+            $props['filters'] = $filters;
+            $props['employees'] = function () use ($location, $filters): AnonymousResourceCollection {
+                $query = $location->employees()->with('jobPosition:id,name')->orderBy('name')->orderBy('id');
+                if (($keyword = $filters['keyword'] ?? '') !== '') {
+                    $query->where('name', 'like', "%{$keyword}%");
+                }
+                if ($status = $filters['status'] ?? null) {
+                    $query->where('is_active', $status === 'active');
+                }
+
+                return LocationEmployeeResource::collection($query->paginate(
+                    $filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE,
+                    ['id', 'uuid', 'name', 'job_position_id', 'employment_type', 'is_active'],
+                )->appends($filters));
+            };
+        }
+
+        return inertia('locations/show', $props);
+    }
+
     public function edit(Location $location): Response
     {
         return $this->form($location);
@@ -58,10 +85,10 @@ class LocationController extends Controller
 
     public function store(SaveLocationRequest $request, SaveLocation $save): RedirectResponse
     {
-        $save->handle($request);
+        $location = $save->handle($request);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Lokasi berhasil ditambahkan.']);
 
-        return to_route('locations.index');
+        return $request->user()->can('locations.view') ? to_route('locations.show', $location) : to_route('locations.index');
     }
 
     public function update(SaveLocationRequest $request, Location $location, SaveLocation $save): RedirectResponse
@@ -69,7 +96,7 @@ class LocationController extends Controller
         $save->handle($request, $location);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Lokasi berhasil diperbarui.']);
 
-        return to_route('locations.index');
+        return $request->user()->can('locations.view') ? to_route('locations.show', $location) : to_route('locations.index');
     }
 
     public function managers(LocationListingRequest $request): AnonymousResourceCollection

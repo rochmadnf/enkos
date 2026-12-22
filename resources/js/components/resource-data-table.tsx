@@ -9,6 +9,10 @@ import { DataTableFooter } from '@/components/data-table/footer';
 import { DataTableSearch } from '@/components/data-table/search';
 import { FieldError } from '@/components/ui/field';
 import type { ReactNode } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ReloadIcon } from '@hugeicons/core-free-icons';
+import { Button } from '@/components/ui/button';
+import { cn } from 'cn';
 export type ListingFilters = {
     location_id?: string;
     type?: string;
@@ -42,6 +46,9 @@ export function ResourceDataTable<T extends RowData>({
     reloadProps = ['filters'],
     toolbar,
     disabled = false,
+    inlineFeedback = false,
+    stackToolbarOnMobile = false,
+    emptyMessage,
 }: {
     data: T[];
     columns: TableOptions<DataTableFeatures, T>['columns'];
@@ -55,12 +62,17 @@ export function ResourceDataTable<T extends RowData>({
     reloadProps?: string[];
     toolbar?: ReactNode | ((context: DataTableToolbarContext) => ReactNode);
     disabled?: boolean;
+    inlineFeedback?: boolean;
+    stackToolbarOnMobile?: boolean;
+    emptyMessage?: ReactNode;
 }) {
     const searchErrorId = useId();
     const { url: currentUrl } = usePage();
     const [keyword, setKeyword] = useState(filters.keyword ?? '');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
+    const [requestError, setRequestError] = useState('');
+    const lastRequest = useRef<Record<string, string | number | undefined>>({});
     const activeRequest = useRef<{ cancel: () => void } | null>(null);
     const generation = useRef(0);
     const table = useDataTable({
@@ -83,6 +95,8 @@ export function ResourceDataTable<T extends RowData>({
             return;
         }
         const query = result.data;
+        lastRequest.current = query;
+        setRequestError('');
         router.get(
             url,
             Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined)),
@@ -97,6 +111,21 @@ export function ResourceDataTable<T extends RowData>({
                     setErrors(errors);
                     focusFirstError(errors);
                 },
+                ...(inlineFeedback && {
+                    onNetworkError: () => {
+                        if (generation.current === id) {
+                            setRequestError('Data gagal dimuat. Periksa koneksi Anda lalu coba lagi.');
+                        }
+                        return false;
+                    },
+                    onHttpException: (response: { status: number }) => {
+                        if (response.status === 403 || response.status === 404) return;
+                        if (generation.current === id) {
+                            setRequestError('Data gagal dimuat. Coba lagi.');
+                        }
+                        return false;
+                    },
+                }),
                 onCancelToken: (token) => {
                     activeRequest.current = token;
                 },
@@ -134,7 +163,12 @@ export function ResourceDataTable<T extends RowData>({
     return (
         <div className="@container/data-table flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-2">
-                <div className="flex items-end gap-2 @min-[40rem]/data-table:gap-4">
+                <div
+                    className={cn(
+                        'flex items-end gap-2 @min-[40rem]/data-table:gap-4',
+                        stackToolbarOnMobile && 'flex-col items-stretch md:flex-row md:items-end',
+                    )}
+                >
                     <DataTableSearch
                         value={keyword}
                         placeholder={placeholder}
@@ -157,7 +191,12 @@ export function ResourceDataTable<T extends RowData>({
                         }}
                     />
                     {toolbar && (
-                        <div className="ml-auto flex h-11 shrink-0 items-center justify-end">
+                        <div
+                            className={cn(
+                                'ml-auto flex h-11 shrink-0 items-center justify-end',
+                                stackToolbarOnMobile && 'ml-0 justify-start md:ml-auto md:justify-end',
+                            )}
+                        >
                             {typeof toolbar === 'function'
                                 ? toolbar({
                                       isLoading: loading,
@@ -179,14 +218,36 @@ export function ResourceDataTable<T extends RowData>({
                         ),
                 )}
             </div>
+            {inlineFeedback && loading && (
+                <p role="status" className="type-body-sm text-muted-foreground">
+                    Memuat data…
+                </p>
+            )}
+            {inlineFeedback && requestError && (
+                <div className="flex flex-wrap items-center gap-4">
+                    <p role="alert" className="type-body-sm text-destructive">
+                        {requestError}
+                    </p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={loading}
+                        onClick={() => visit(lastRequest.current)}
+                    >
+                        <HugeiconsIcon icon={ReloadIcon} aria-hidden="true" />
+                        Coba lagi
+                    </Button>
+                </div>
+            )}
             <DataTable
                 table={table}
                 caption={caption}
-                isLoading={loading}
+                isLoading={loading && !inlineFeedback}
                 emptyMessage={
-                    filters.keyword || filters.role_id || filters.status
+                    emptyMessage ??
+                    (filters.keyword || filters.role_id || filters.status
                         ? 'Tidak ada data yang sesuai pencarian atau filter.'
-                        : 'Belum ada data.'
+                        : 'Belum ada data.')
                 }
                 footer={
                     <DataTableFooter
