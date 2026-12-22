@@ -6,6 +6,17 @@ args = ["artisan", "boost:mcp"]
 command = "codegraph"
 args = ["serve", "--mcp"]
 
+[mcp_servers.figcraft-headless]
+command = "/usr/bin/figcraft-cli"
+args = [
+    "mcp",
+    "--headless",
+    "--automation-read-root",
+    "/home/rochmadnf/FigCraft",
+    "--automation-write-root",
+    "/home/rochmadnf/FigCraft",
+]
+
 [mcp_servers.shadcn]
 command = "pnx"
 args = ["shadcn@latest", "mcp"]
