@@ -1,3 +1,5 @@
+import { index as productsIndex } from '@/routes/products';
+import { PackageIcon } from '@hugeicons/core-free-icons';
 import { index as locationsIndex } from '@/actions/App/Http/Controllers/LocationController';
 import { index as partnersIndex } from '@/actions/App/Http/Controllers/PartnerController';
 import { HandshakeIcon, MapsIcon } from '@hugeicons/core-free-icons';
@@ -76,6 +78,15 @@ export const navigationItems = [
         href: locationsIndex(),
         icon: MapsIcon,
         permission: 'locations.view',
+        section: 'Data Master',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Produk',
+        href: productsIndex(),
+        icon: PackageIcon,
+        permission: 'products.view',
         section: 'Data Master',
         group: true,
         placement: 'main',

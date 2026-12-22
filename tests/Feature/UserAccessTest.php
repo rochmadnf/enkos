@@ -31,8 +31,11 @@ it('grants the initial permission matrix through Gate', function (string $role, 
     $user = manager($role);
     expect($user->can('dashboard.view'))->toBeTrue();
     expect($user->can('users.activate-inactive-employee'))->toBe($role === 'Super Admin');
-    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update', 'users.activate-inactive-employee']) as $permission) {
+    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update', 'users.activate-inactive-employee', ...Access::PRODUCT_PERMISSIONS]) as $permission) {
         expect($user->can($permission))->toBe($manage);
+    }
+    foreach (Access::PRODUCT_PERMISSIONS as $permission) {
+        expect($user->can($permission))->toBe(in_array($role, ['Super Admin', 'Owner'], true) || ($role === 'Kasir' && $permission === 'products.view'));
     }
 })->with([['Super Admin', true], ['Owner', true], ['Admin', true], ['Finance', false], ['Kasir', false]]);
 

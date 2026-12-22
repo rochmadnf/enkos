@@ -4,7 +4,10 @@ namespace App\Support;
 
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
+use App\Models\MasterData\OpeningStockEntry;
 use App\Models\MasterData\Partner;
+use App\Models\MasterData\Product;
+use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +40,20 @@ class DeleteMasterData
         });
     }
 
+    public function product(Product $product): void
+    {
+        DB::transaction(function () use ($product): void {
+            $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $opening = $product->openingStock()->lockForUpdate()->first();
+            if ($product->batches()->exists() || $opening?->approved_at) {
+                throw ValidationException::withMessages(['product' => 'Produk sudah memiliki histori stok atau transaksi dan tidak dapat dihapus, meskipun stoknya nol.']);
+            }
+            $product->prices()->delete();
+            $opening?->delete();
+            $product->delete();
+        }, attempts: 3);
+    }
+
     public function location(Location $location): void
     {
         DB::transaction(function () use ($location): void {
@@ -44,6 +61,9 @@ class DeleteMasterData
             $location = Location::whereKey($location->id)->lockForUpdate()->firstOrFail();
             if ($location->employees()->exists()) {
                 throw ValidationException::withMessages(['location' => 'Lokasi masih memiliki penempatan pegawai. Pindahkan seluruh penempatan pegawai terlebih dahulu.']);
+            }
+            if (OpeningStockEntry::where('location_id', $location->id)->exists() || StockBalance::where('location_id', $location->id)->exists()) {
+                throw ValidationException::withMessages(['location' => 'Lokasi masih digunakan dalam saldo awal atau catatan stok dan tidak dapat dihapus.']);
             }
             $this->deleteGalleryRecord($location);
         });

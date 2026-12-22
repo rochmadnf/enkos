@@ -17,9 +17,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $newEmployeePermissions = [];
         $newLocationPermissions = [];
         $newPartnerPermissions = [];
+        $newProductPermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::PRODUCT_PERMISSIONS, true)) {
+                $newProductPermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::PARTNER_PERMISSIONS, true)) {
                 $newPartnerPermissions[] = $name;
             }
@@ -41,9 +45,14 @@ class RolesAndPermissionsSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
+                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS));
                 $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ['dashboard.view']);
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            $productPermissions = $role->wasRecentlyCreated ? Access::PRODUCT_PERMISSIONS : $newProductPermissions;
+            if ($productPermissions !== []) {
+                $role->givePermissionTo(in_array($name, ['Super Admin', 'Owner'], true) ? $productPermissions : ($name === 'Kasir' ? array_values(array_intersect($productPermissions, ['products.view'])) : []));
             }
             if ($newEmployeePermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newEmployeePermissions);

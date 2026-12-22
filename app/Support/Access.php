@@ -27,7 +27,10 @@ class Access
 
     public const EMPLOYEE_PERMISSIONS = ['employees.view', 'employees.create', 'employees.update', 'employees.delete'];
 
+    public const PRODUCT_PERMISSIONS = ['products.view', 'products.create', 'products.update', 'products.delete', 'products.prices.view', 'products.prices.update', 'products.capital.view', 'products.opening-stock.manage'];
+
     public const PERMISSIONS = [
+        ...self::PRODUCT_PERMISSIONS,
         'dashboard.view',
         'users.view',
         'users.create',
@@ -58,6 +61,7 @@ class Access
                 'employees.view' => 'employees.index',
                 'locations.view' => 'locations.index',
                 'partners.view' => 'partners.index',
+                'products.view' => 'products.index',
                 'settings.view' => 'settings.application.edit',
             ] as $permission => $route
         ) {

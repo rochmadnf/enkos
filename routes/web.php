@@ -5,8 +5,10 @@ use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\OpeningStockController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -18,6 +20,19 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::post('/settings/application', [ApplicationSettingController::class, 'update'])->name('settings.application.update')->can('settings.update');
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');
+
+    Route::get('/products/locations', [ProductController::class, 'locations'])->name('products.locations')->can('products.view');
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index')->can('products.view');
+    Route::post('/products', [ProductController::class, 'store'])->name('products.store')->middleware(['can:products.view', 'can:products.create']);
+    Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show')->can('products.view');
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy')->middleware(['can:products.view', 'can:products.delete']);
+    Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update')->middleware(['can:products.view', 'can:products.update']);
+    Route::put('/products/{product}/prices', [ProductController::class, 'prices'])->name('products.prices.update')->middleware(['can:products.view', 'can:products.prices.view', 'can:products.prices.update']);
+    Route::middleware(['can:products.view', 'can:products.opening-stock.manage', 'can:products.capital.view'])->group(function (): void {
+        Route::get('/products/{product}/opening-stock', [OpeningStockController::class, 'edit'])->name('products.opening-stock.edit');
+        Route::put('/products/{product}/opening-stock', [OpeningStockController::class, 'update'])->name('products.opening-stock.update');
+        Route::post('/products/{product}/opening-stock/approve', [OpeningStockController::class, 'approve'])->name('products.opening-stock.approve');
+    });
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');

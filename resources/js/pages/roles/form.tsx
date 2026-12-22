@@ -16,11 +16,16 @@ const groups: Record<string, string> = {
     employees: 'Pegawai',
     partners: 'Mitra',
     locations: 'Lokasi',
+    products: 'Produk',
     roles: 'Peran dan Hak Akses',
     'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',
 };
 const actions: Record<string, string> = {
+    'prices.view': 'Lihat harga jual',
+    'prices.update': 'Ubah harga jual',
+    'capital.view': 'Lihat modal',
+    'opening-stock.manage': 'Kelola saldo awal',
     view: 'Lihat',
     create: 'Tambah',
     update: 'Ubah',
@@ -123,7 +128,7 @@ export default function RoleForm({
                                                         );
                                                     }}
                                                 />
-                                                {actions[permission.split('.')[1]]}
+                                                {actions[permission.split('.').slice(1).join('.')]}
                                             </FieldLabel>
                                         </Field>
                                     ))}

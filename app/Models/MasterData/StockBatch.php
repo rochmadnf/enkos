@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Models\MasterData;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['code', 'product_id', 'opening_stock_entry_id', 'product_price_id', 'received_date', 'filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'])]
+class StockBatch extends Model
+{
+    use HasUuids;
+
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
+    protected function casts(): array
+    {
+        return ['received_date' => 'date'];
+    }
+
+    public function balances(): HasMany
+    {
+        return $this->hasMany(StockBalance::class);
+    }
+
+    public function price(): BelongsTo
+    {
+        return $this->belongsTo(ProductPrice::class, 'product_price_id');
+    }
+
+    public function movements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+}
