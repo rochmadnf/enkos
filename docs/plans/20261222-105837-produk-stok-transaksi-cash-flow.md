@@ -3,6 +3,8 @@
 ## Checkpoint
 
 - Tanggal: 22 Desember 2026, WITA.
+- Checkpoint terkini: tahap 2 selesai dan sudah di-commit (`3dba90d` mockup, `96e4fa6` implementasi). Migration/permission lokal dan verifikasi sudah selesai. Pengguna menunda audit semua tahap ke akhir dan mengizinkan kelanjutan tanpa menunggu persetujuan wireframe/FigCraft per tahap. Tahap 3 memiliki eksplorasi, wireframe dan mockup awal; keputusan bisnis serta langkah berikutnya ada pada bagian terakhir.
+- Riwayat: pengguna menerima mockup tahap 2, meminta implementasi kode, lalu menyetujui spesifikasi final dengan “Setuju, implementasikan”. Keputusan modal per kondisi sudah diterapkan; tidak perlu mengulang pertanyaan tahap 2.
 - Kelanjutan terakhir: 22 Desember 2026 sekitar 11.10 WITA; pengguna meminta melanjutkan sesi yang terhenti tanpa mengulang. Pemeriksaan akhir dilanjutkan dari artefak yang sudah tersimpan.
 - Status: fitur Produk, harga, fondasi stok/batch, dan saldo awal dinyatakan selesai untuk saat ini oleh pengguna pada 22 Desember 2026, setelah koreksi toolbar dan empty state Batch.
 - Wireframe tahap 1 disetujui pengguna. Pengguna mengizinkan mockup interaktif yang bisa dijalankan, memakai sidebar, ikon, dan komponen proyek saat ini.
@@ -15,8 +17,8 @@
 - Lingkup hanya Produk, Stok, Transaksi, Cash Flow dan pendukung yang berkaitan langsung.
 - Agent bertindak sebagai system analyst dan senior Laravel developer. Diskusikan aturan bisnis yang belum jelas; jangan menetapkannya sendiri.
 - Baca AGENTS.md, AGENT_RULES.md, FEATURE_WORKFLOW.md dan aturan terkait pada awal tugas. DESIGN.md dan token aplikasi menjadi acuan visual.
-- Pembahasan tampilan diakhiri wireframe. Sesudah disetujui, buat mockup FigCraft. Spesifikasi dan rencana implementasi harus disetujui eksplisit sebelum implementasi fitur produksi.
-- Kerjakan per tahap, laporkan hasil, verifikasi dan langkah audit mandiri; berhenti menunggu instruksi sebelum tahap selanjutnya.
+- Pembahasan tampilan diakhiri wireframe, dilanjutkan FigCraft dan mockup runnable. Instruksi terbaru pengguna mengizinkan kelanjutan tanpa menunggu persetujuan per tahap. Keputusan bisnis penting yang belum jelas tetap ditanyakan.
+- Kerjakan per tahap, laporkan hasil, verifikasi dan langkah audit mandiri. Sesuai instruksi terbaru, audit pengguna ditunda ke tahap akhir dan tidak menjadi gerbang kelanjutan setiap tahap.
 - Referensi berbayar hanya inspirasi; gunakan komponen proyek atau alternatif gratis berlisensi sesuai.
 - Simpan plan/checkpoint di docs/plans/{datetime}-{feature}.md. Perbarui status, hasil, audit, koreksi, dan langkah selanjutnya.
 - Perintah MVS: berikan prompt siap salin berisi konteks, seluruh kesepakatan, lokasi plan ini, checkpoint, hasil audit/koreksi, serta tugas berikutnya.
@@ -106,8 +108,8 @@
 ## Tahap pengerjaan
 
 1. Produk, harga terpusat, detail stok/batch, dan saldo awal: selesai untuk saat ini, diterima pengguna setelah koreksi terakhir.
-2. Pembelian Pertamina, surat jalan, penerimaan: belum wireframe/mockup.
-3. Pengiriman Mitra, supir/mobile/offline, pengembalian: belum wireframe/mockup.
+2. Pembelian Pertamina, surat jalan, penerimaan: implementasi produksi dan verifikasi selesai, sudah di-commit; audit pengguna ditunda ke akhir sesuai instruksi terbaru. Pembayaran tetap tahap Keuangan, distribusi langsung ke Mitra tetap tahap 3.
+3. Pengiriman Mitra, supir/mobile/offline, pengembalian: eksplorasi, wireframe dan mockup awal tersedia; lanjut implementasi tanpa menunggu persetujuan desain per tahap sesuai instruksi terbaru.
 4. Kasir, penggantian bocor, koreksi: belum wireframe/mockup.
 5. Kas/rekening, pembayaran, utang/piutang, pinjaman, laporan: belum wireframe/mockup.
 
@@ -254,3 +256,280 @@
 - Pengguna menyatakan “kita anggap selesai fitur ini untuk saat ini.” Fitur Produk/Stok tahap 1 diterima untuk cakupan saat ini.
 - Tidak ada perubahan kode atau pengujian ulang pada penutupan ini. Hasil verifikasi dan batasannya tetap tercatat di atas.
 - Belum ada commit. Tahap 2 dan pekerjaan tambahan tetap menunggu instruksi pengguna.
+
+## Perencanaan tahap 2 — Pembelian Pertamina, surat jalan, penerimaan
+
+- Tahap 1 tetap diterima dan tidak dibuka ulang. Pemeriksaan Git pada sesi lanjutan menemukan working tree bersih dan empat commit terakhir `995a4df`, `99e367a`, `6112abc`, `1605539`. Keterangan belum di-commit pada checkpoint sebelumnya sudah tidak menggambarkan kondisi Git saat ini.
+- Keputusan baru pengguna: pembayaran pembelian ditunda ke tahap Keuangan, termasuk fondasi kas/rekening yang dibutuhkan pembayaran. Tahap 2 tidak mencatat pembayaran atau mengubah saldo uang.
+- Keputusan baru pengguna: satu pesanan Pertamina sama dengan satu perjalanan; tidak ada pemecahan pesanan ke beberapa perjalanan atau penggabungan beberapa pesanan dalam satu perjalanan.
+- Pemeriksaan kode menggunakan CodeGraph dan pembacaan sumber: `StockBalance` sudah memisahkan kondisi fisik dan keberadaan; `StockBatch` menyimpan tanggal penerimaan, modal dan snapshot harga. Operasi tulis stok yang tersedia masih khusus saldo awal melalui `SaveOpeningStock`.
+- Kebutuhan teknis tahap 2 yang teridentifikasi: alokasi FIFO keluar, hubungan dokumen/perjalanan dengan batch dan mutasi, jejak modal penggantian bocor, serta pengesahan keberangkatan/penerimaan yang atomik dan idempoten. Tidak menggunakan dokumen saldo awal untuk pembelian baru.
+- Constraint `stock_opening_movement_unique` saat ini unik per batch/jenis/kondisi, sehingga perlu diperluas melalui migration baru untuk mendukung mutasi berulang dengan identitas kejadian yang tepat, sambil mempertahankan pencegahan duplikasi saldo awal.
+- Tampilan sumber batch dan judul mutasi pada `ProductController` masih tetap “Saldo awal”; integrasi tahap 2 harus menggunakan asal dokumen sebenarnya dan menangani kuantitas keluar tanpa awalan positif yang keliru.
+- Master Lokasi sudah mengenal Truk, Gudang dan Kantor. Karyawan memiliki relasi akun dan lokasi. Belum ada modul pembelian, surat jalan/perjalanan, penerimaan atau kas/rekening dalam model/controller/migration yang diperiksa.
+- Klarifikasi berikutnya: lokasi penerimaan setelah pulang, perlakuan barang aktual ketika ada selisih yang belum selesai, lalu mekanisme klasifikasi/penomoran dan pembatalan surat jalan. Jangan menetapkan jawaban sebagai aturan bisnis tanpa persetujuan.
+- Status UI: belum ada wireframe tahap 2 yang diajukan/disetujui, belum membuat FigCraft atau fixture tahap 2. Setelah alur penting jelas, ajukan wireframe desktop/ponsel; setelah disetujui, buat mockup FigCraft dan pratinjau yang dapat dijalankan.
+- Verifikasi sesi ini hanya inspeksi kode/riwayat Git, bukan pengujian ulang aplikasi. Tidak ada perubahan kode produksi, dependensi atau database, dan tidak ada commit otomatis.
+- Audit pengguna tahap klarifikasi: cocokkan batas pembayaran dan relasi pesanan/perjalanan di atas dengan keputusan sesi; jawab alur penerimaan sebelum wireframe. Audit UI/UX menunggu wireframe/mockup tersedia.
+- Persetujuan dua keputusan bisnis ini belum merupakan persetujuan spesifikasi/rencana implementasi akhir. Hentikan sebelum implementasi produksi sampai persetujuan akhir diperoleh.
+
+### Klarifikasi lanjutan: distribusi pulang dan selisih
+
+- Pengguna menyatakan satu perjalanan dapat menurunkan barang pada beberapa pangkalan/Mitra, lalu sisanya diturunkan di gudang. Ini bukan pemecahan pesanan menjadi beberapa perjalanan; keputusan satu pesanan = satu perjalanan tetap berlaku.
+- Pengguna menyetujui stok aktual tersedia setelah pengesahan owner meskipun tindak lanjut selisih masih terbuka. Ketersediaan stok dan penutupan perjalanan harus dipisahkan; perjalanan tetap memerlukan persetujuan selisih/tindak lanjut sebelum ditutup.
+- Penurunan pada Mitra mengikuti keputusan sebelumnya: menjadi penjualan saat diterima/diserahkan. Jangan memperlakukan Mitra sebagai lokasi stok internal atau menambahkan barang yang sama ke stok gudang.
+- Dampak cakupan: perjalanan pengambilan Pertamina dapat sekaligus mencakup distribusi ke Mitra yang sebelumnya ditempatkan di tahap 3. Perlu keputusan apakah alur gabungan harus berfungsi dalam tahap 2 atau pengoperasiannya menunggu tahap 3; belum ada persetujuan perluasan implementasi. Jika pencatatan oleh supir masuk cakupan, kewajiban offline sejak versi pertama tetap berlaku.
+- Belum membahas susunan tampilan, membuat wireframe/mockup, mengubah kode produksi/database, atau menjalankan tes aplikasi. Langkah berikutnya mengunci batas tahap 2 terhadap distribusi Mitra, lalu memperjelas titik penerimaan Pertamina/pengesahan sebelum merancang layar.
+
+### Batas tahap 2 dikonfirmasi
+
+- Pengguna memilih tahap 2 hanya menyelesaikan pembelian/penerimaan. Distribusi langsung ke Mitra pada perjalanan pengambilan baru dapat digunakan setelah tahap 3; jangan membentuk penjualan atau menyamarkan penyerahan Mitra sebagai stok lokasi internal pada tahap 2.
+- Alur gabungan Pertamina → beberapa Mitra → sisa gudang tetap kebutuhan tahap 3, dengan satu pesanan = satu perjalanan. Pembayaran pembelian tetap ditunda ke tahap Keuangan.
+- Keputusan stok aktual tersedia setelah disahkan owner walau tindak lanjut selisih masih terbuka tetap berlaku untuk penerimaan tahap 2.
+- Langkah klarifikasi berikutnya: sumber klasifikasi surat, saat nomor resmi diterbitkan/perlakuan nomor batal, dan penanganan urutan habis. Setelahnya selesaikan aturan penerimaan/selisih yang memengaruhi alur, lalu ajukan wireframe desktop/ponsel. Belum ada persetujuan spesifikasi/rencana akhir atau perubahan kode produksi/database.
+
+### Penomoran surat jalan dikonfirmasi
+
+- Owner mengelola daftar kode klasifikasi; petugas memilih klasifikasi dari daftar tersebut.
+- Nomor resmi diterbitkan saat owner mengesahkan keberangkatan. Draf belum mengambil nomor. Nomor yang sudah terbit tetap disimpan bila dibatalkan dan tidak digunakan ulang.
+- Jika urutan klasifikasi mencapai `99.99`, penerbitan berikutnya untuk klasifikasi tersebut dihentikan sampai periode bulan berikutnya. Jangan memperluas rentang atau mengganti klasifikasi otomatis.
+- Format, urutan per klasifikasi/per bulan, pergantian `01.99` ke `02.01`, dan penggunaan surat yang sama saat berangkat/pulang tetap mengikuti kesepakatan sebelumnya.
+- Klarifikasi modal yang masih diperlukan sebelum rancangan penerimaan: perlakuan nilai tabung kosong asal saat menjadi isi setelah refill. Angka tagihan refill supplier tidak boleh diasumsikan sudah mencakup modal tabung asal. Jejak modal batch asal dan penggantian bocor gratis tetap wajib dipertahankan. Belum menetapkan rumus atau pembulatan baru.
+- Perubahan sesi ini hanya checkpoint; belum ada wireframe yang disetujui, implementasi produksi, perubahan database, atau pengujian ulang aplikasi.
+
+### Tambahan cakupan: tabung + gas baru dan acuan modal
+
+- Pengguna meminta surat jalan juga mendukung penambahan tabung + gas baru, bukan hanya refill. Satu dokumen/perjalanan dapat mencatat kebutuhan refill, penggantian bocor gratis dan pembelian tabung + gas baru; bedakan jenisnya agar barang baru tidak disyaratkan memiliki tabung kosong/bocor keluar.
+- Refill dan penggantian bocor menukar tabung asal; pembelian tabung + gas baru menambah jumlah tabung usaha saat penerimaan aktual disahkan. Tetap catat kondisi/jumlah aktual dan tindak lanjut selisih, bukan otomatis menganggap semua target sudah diterima.
+- Pengguna menyatakan modal dapat berbeda pada setiap surat jalan; isian otomatis menggunakan “harga modal akhir”, dan owner tetap boleh mengisi modal secara mandiri. Modal transaksi/batch lama tidak boleh ditimpa oleh perubahan pada dokumen baru.
+- Arti acuan “harga modal akhir” belum terkonfirmasi: harga refill supplier terakhir yang masih perlu ditambah modal tabung asal, atau modal akhir barang isi yang sudah mencakup tabung dan gas. Pertanyaan ini tetap terbuka; tambahan tabung + gas baru tidak menggantikan klarifikasi modal tersebut.
+- Pemeriksaan CodeGraph mengonfirmasi harga terpusat Produk saat ini adalah harga jual refill/tabung+gas untuk pangkalan/ecer, bukan master harga modal supplier. Jangan menggunakan harga jual itu sebagai acuan modal pembelian.
+- Status tetap klarifikasi sebelum wireframe; hanya checkpoint diubah, tidak ada implementasi produksi/database atau commit.
+
+### Modal akhir dikonfirmasi dan usulan wireframe tahap 2
+
+- Pengguna mengonfirmasi pilihan 2: harga modal akhir barang isi terakhir sudah mencakup tabung dan gas; aplikasi tidak menambahkan modal tabung asal lagi. Konfirmasi ini menyelesaikan pertanyaan arti “modal akhir” pada bagian sebelumnya.
+- Setiap surat jalan dapat memakai modal berbeda. Modal akhir terakhir hanya acuan isian otomatis yang boleh diubah owner. Nilai dokumen/batch lama tetap; harga jual terpusat bukan acuan modal pembelian. Penggantian bocor gratis tetap mempertahankan jejak modal asal tanpa tagihan ulang.
+- Usulan UI berikut belum disetujui: menu Pembelian dalam kelompok Transaksi, ikon Hugeicons; satu daftar/detail menggabungkan konteks pembelian dan surat jalan karena relasinya 1:1. Tidak membuat tiga daftar terpisah untuk pembelian, surat jalan dan penerimaan.
+- Daftar: judul Pembelian, tombol Tambah pembelian dan Klasifikasi surat (owner), pencarian nomor surat/referensi pesanan, filter status/periode, tabel desktop dan kartu ponsel, serta DataTableFooter aplikasi. Kolom utama tanggal, nomor surat/referensi, supir/truk, status perjalanan, penanda selisih, aksi Detail. Awal semua status/periode dengan urutan terbaru.
+- Draf/ubah memakai halaman khusus berpola Saldo awal: identitas pesanan Pertamina, klasifikasi, tanggal rencana berangkat, supir/truk, kemudian rincian produk. Tiap baris memuat produk/lokasi asal tabung yang ditukar, kosong untuk refill, bocor untuk penggantian, tambahan tabung+gas baru, dan target isi pulang. Tambahan baru tidak memerlukan tabung keluar. Owner melihat isian total modal barang dengan acuan modal akhir terakhir; petugas tidak melihat modal. Simpan draf dan pengesahan keberangkatan terpisah; nomor resmi belum tersedia pada draf.
+- Detail: identitas/status dan nomor resmi, tab Surat jalan / Penerimaan / Tindak lanjut. Surat jalan menampilkan rencana dan alokasi batch asal FIFO tanpa modal bagi petugas. Cetak operasional tidak membocorkan modal. Rincian identitas/referensi supplier dan ketentuan cetak masih perlu dikonsolidasikan dalam spesifikasi final.
+- Penerimaan memakai halaman khusus, berisi tanggal aktual dan rincian per produk/jenis penerimaan/lokasi internal dengan kondisi Isi/Kosong/Bocor; beberapa lokasi dapat dicatat tanpa memakai Mitra sebagai lokasi stok. Tampilkan perbandingan rencana–aktual dan catatan selisih, isian modal hanya owner, Simpan penerimaan serta Sahkan penerimaan. Pengesahan stok aktual dan Tutup perjalanan menjadi tindakan berbeda bila tindak lanjut selisih masih terbuka.
+- Ponsel: sidebar menjadi sheet aplikasi; daftar menjadi kartu; formulir satu kolom dengan kartu rincian per produk/lokasi dan tombol tambah baris; urutan kolom desktop dipertahankan sebagai urutan isian, tombol membungkus dengan target minimal 44. Tidak memaksa tabel isian lebar ke layar ponsel.
+- Gunakan AppLayout/sidebar/header, Button, Card, Table, Tabs, Badge, Empty, FormField, DatePickerInput, combobox remote, ConfirmAction dan DataTableFooter lokal. Loading memakai skeleton, hasil kosong memakai Empty, error isian di dekat kolom dan fokus pertama, error koneksi mempertahankan isian dan menawarkan ulang, aksi pengesahan dinonaktifkan selama request.
+- Wireframe teks desktop/ponsel diajukan dalam percakapan; belum merupakan mockup yang dijalankan atau persetujuan implementasi. Setelah pengguna mengoreksi/menyetujui wireframe, buat FigCraft dan fixture mockup, lalu konsolidasikan spesifikasi serta minta persetujuan implementasi akhir.
+- Audit wireframe: periksa kemudahan menemukan pembelian/surat yang sama, pemisahan refill/bocor/barang baru, kerahasiaan modal, pencatatan penerimaan per lokasi/kondisi, dan pemisahan pengesahan stok dari penutupan selisih. Belum ada pengujian UI/browser baru. Perubahan hanya file plan; tidak ada kode produksi/database/dependensi atau commit.
+
+## Mockup tahap 2 — hasil dan checkpoint audit
+
+### Persetujuan dan artefak
+
+- Pengguna meminta “lanjutkan” sesudah wireframe desktop/ponsel tahap 2 diajukan. Ini diperlakukan sebagai persetujuan melanjutkan ke mockup FigCraft dan pratinjau interaktif, bukan persetujuan implementasi produksi.
+- Fixture baru: `resources/js/tests/fixtures/purchase-preview.html` dan `purchase-preview.tsx`. Memakai AppLayout/sidebar/header aplikasi, Hugeicons dan komponen lokal. Menu Pembelian hanya ditambahkan ke data navigasi dalam modul fixture; file navigasi/route produksi tidak diubah.
+- File native `docs/mockups/pembelian-surat-jalan-tahap-2.figcraft`: sembilan frame editable, 2.952 node. Enam frame desktop (daftar, draf, detail surat, penerimaan, tindak lanjut, klasifikasi) dan tiga ponsel (daftar, draf, penerimaan). Teks, geometri, nilai input dan ikon berasal dari tampilan browser; bukan sembilan gambar raster. Terdapat 34 komponen tombol dan 82 instance untuk kontrol berulang.
+- FigCraft diperiksa melalui render native, termasuk overlay dialog. Konversi warna CSS campuran dinormalisasi untuk mempertahankan warna semantik, dan teks pembaca layar/input tersembunyi dikeluarkan dari konversi. Arsip ZIP dan JSON desain dapat dibaca.
+- Tidak membuat ulang mockup Produk, tidak menambah dependensi/token, tidak mengubah backend/database, dan tidak membuat commit.
+
+### Cakupan interaksi mockup
+
+- Daftar dengan 12 pesanan contoh: pencarian surat/referensi, filter status/periode, tabel desktop/kartu ponsel, DataTableFooter, detail dan pratinjau surat operasional tanpa modal.
+- Formulir beberapa rincian produk/lokasi asal: kosong untuk refill, bocor untuk penggantian gratis, serta tabung+gas baru; ringkasan jumlah berangkat dan target pulang. Pembelian tabung baru saja dapat disimpan tanpa tabung asal yang ditukar.
+- Owner dapat mengubah total modal akhir setelah diisi dari nilai acuan contoh; nilai tidak ditambah modal tabung asal. Draf bisa disimpan, dibuka ulang dan disahkan. Nomor resmi terbit saat pengesahan menggunakan klasifikasi dan periode yang dipilih; counter hanya berada di memori fixture.
+- Klasifikasi contoh dapat ditambah dan namanya diubah oleh owner. Bentuk/batas kode, kebijakan perubahan kode yang telah digunakan, dan ketentuan cetak produksi tetap akan dikonsolidasikan dalam spesifikasi final; validasi contoh tidak otomatis menjadi keputusan bisnis baru.
+- Penerimaan memiliki rincian per produk/jenis dan lokasi internal, kondisi Isi/Kosong/Bocor, catatan selisih dan isian modal owner. Simpan penerimaan tidak mengesahkan stok; pengesahan aktual terpisah dari penutupan perjalanan. Penutupan contoh tertahan selama selisih belum ditindaklanjuti owner.
+- Simulasi tindak lanjut hanya menyimpan catatan hasil, tanpa mutasi penggantian/uang tambahan. Mekanisme tindak lanjut nyata (barang pengganti, kekurangan/kelebihan, koreksi setelah penerimaan) dan alokasi modal akhir ketika beberapa jenis/lokasi/kondisi bercampur belum diimplementasikan; harus dipastikan dalam spesifikasi produksi setelah audit mockup.
+- Semua data/perubahan ada di memori dan direset saat reload. Pilihan dari master disimulasikan dengan SearchableCombobox lokal agar tidak mengirim request ke aplikasi. Integrasi remote berizin/paginasi tetap kebutuhan implementasi produksi. Kasir/Owner hanya simulasi tampilan, bukan bukti otorisasi backend.
+- Form memakai Valibot/useValibotForm, error dekat isian, fokus invalid pertama, isian tetap setelah simulasi kegagalan, dan konfirmasi pengesahan dengan pencegahan klik ganda. Confirmation fixture mengomposisi AlertDialog lokal karena ConfirmAction aplikasi mengirim request nyata.
+
+### Menjalankan dan membuka layar
+
+- Server sesi ini: `pnpm run dev --host 127.0.0.1 --port 5174`. Port 5173 terpakai ketika server dimulai; gunakan port yang benar pada output Vite bila menjalankan ulang. URL pratinjau diverifikasi dengan Boost get-absolute-url dan browser.
+- Pratinjau: `http://127.0.0.1:5174/resources/js/tests/fixtures/purchase-preview.html`.
+- Draf terisi: `?view=create&id=3&edit=1`; draf baru: `?view=create`.
+- Detail surat: `?view=detail`; form penerimaan: `?view=receive`.
+- Penerimaan disahkan berselisih: `?view=detail&id=2&tab=penerimaan`; tindak lanjut: `?view=detail&id=2&tab=tindak`.
+- Simulasi peran: tambahkan `role=kasir`. Tombol Ganti pada banner memuat ulang dan mereset data contoh.
+- Keadaan khusus: `?state=empty`, `?state=loading`, `?state=error`, serta `?view=create&id=3&edit=1&state=save-error`. Kegagalan simpan hanya terjadi sekali agar tombol simpan dapat dipakai mencoba ulang dengan data yang sama.
+
+### Verifikasi baru pada tahap mockup
+
+- Format/lint kedua fixture melalui `pnpm exec vp check --fix ...`: lulus. `pnpm lint` dan `pnpm run types:check`: lulus. Lima pemeriksaan komponen UI dari AGENTS.md tidak menghasilkan temuan; `git diff --check` lulus. pnpm mencetak peringatan deprecation `peerDependencyRules` yang sudah ada, tanpa mengubah konfigurasi.
+- Browser desktop 1440×1000 serta ponsel 390×844/1000: tidak ada overflow horizontal pada daftar, draf, detail dan penerimaan yang diperiksa. Sidebar ponsel dapat dibuka. Frame desain panjang juga diperiksa tanpa overflow.
+- Pagination berpindah 6–10 dari 12; pencarian tanpa hasil menunjukkan satu empty state; menghapus pencarian kembali ke halaman pertama; filter Draf menghasilkan satu pesanan. Keadaan loading/error dapat dipulihkan.
+- Simpan kosong menampilkan error dengan fokus klasifikasi; tambah klasifikasi kosong fokus kode; catatan selisih wajib ketika jumlah/kondisi berbeda; catatan tindak lanjut kosong fokus isian tindak lanjut.
+- Contoh 180 kosong + 1 bocor + 10 baru: acuan modal barang otomatis 59.100.000 pada fixture; owner dapat mengubah menjadi 59.000.000, menyimpan draf dan membuka ulang nilai yang sama. Pengesahan menghasilkan nomor `001/01.13/STP/XII/2026` pada sesi contoh.
+- Penerimaan 179 isi + 1 bocor untuk refill 180 memunculkan selisih. Pengesahan penerimaan contoh berhasil; Tutup perjalanan tetap disabled sampai tindak lanjut dicatat, kemudian perjalanan dapat ditutup. Pengujian ini hanya memeriksa state UI lokal, bukan transaksi stok/database.
+- Simulasi gagal simpan mempertahankan modal 58.000.000; retry dan buka ulang berhasil. Kasir tidak melihat isian/rincian modal atau tombol pengesahan. Pratinjau surat operasional tidak memuat nominal rupiah.
+- Tidak ada request non-GET/HEAD selama alur audit simpan/retry/pratinjau yang diamati. Log browser terbaru tidak memiliki error. Tes backend dan build produksi tidak dijalankan karena tidak ada implementasi produksi; tidak mengklaim hasil tes lama sebagai verifikasi baru.
+
+### Audit mandiri pengguna dan tahap selanjutnya
+
+1. Buka pratinjau; cocokkan sidebar/header, ikon, tombol, tabel dan pagination dengan aplikasi. Coba cari, kosongkan hasil, pindah halaman dan filter status/periode.
+2. Buka Draf terisi. Periksa pemisahan refill/bocor/barang baru dan ringkasan 181 berangkat/191 target isi. Ubah modal, simpan draf dan buka ulang; sahkan untuk memeriksa konfirmasi dan nomor surat.
+3. Pada tab Penerimaan, catat aktual per jenis/lokasi; coba pecah jumlah satu jenis ke dua lokasi. Buat satu barang bocor/kurang, isi catatan, lalu sahkan aktual. Periksa penutupan tetap menunggu tindak lanjut.
+4. Buka tab Tindak lanjut, simpan catatan hasil, lalu kembali ke Penerimaan dan tutup perjalanan. Ini simulasi alur, bukan penyelesaian klaim Pertamina sungguhan.
+5. Buka pratinjau surat dan pastikan tidak ada modal. Ganti peran Kasir, periksa modal dan pengesahan tersembunyi. Uji formulir kosong, gagal simpan/retry, ponsel, sidebar, fokus keyboard dan label yang membungkus.
+6. Buka file FigCraft dan audit sembilan frame pada desain yang sama. Interaksi lengkap dijalankan pada fixture browser; file FigCraft digunakan untuk audit visual.
+- Status: mockup siap diaudit. Tunggu koreksi/persetujuan pengguna. Sesudah audit, konsolidasikan sisa keputusan penerimaan/modal/tindak lanjut serta spesifikasi dan rencana final; dapatkan persetujuan eksplisit sebelum mengubah kode produksi/database.
+- Usulan pengelompokan commit yang belum dijalankan: (1) mockup Pembelian/Surat Jalan/Penerimaan (dua fixture dan desain FigCraft); (2) checkpoint keputusan/perencanaan/audit. Saat diminta commit, baca ulang working tree, app.version dan release note lalu sertakan catatan rilis sesuai konteks setiap commit. Tidak ada commit otomatis.
+
+## Audit mockup diterima — persiapan implementasi tahap 2
+
+- Pengguna menyatakan “mockup sudah sesuai, sekarang lanjutkan ke implementasi kode”. Tampilan dan alur mockup diterima. Jangan membuat ulang desain Produk atau mengulang keputusan modal akhir mencakup tabung dan gas.
+- Aturan kerja dan checkpoint dibaca ulang; CodeGraph dipakai menelusuri operasi saldo awal, saldo/batch/mutasi, pembatasan penghapusan master dan permission. Tidak menimpa pekerjaan yang belum di-commit.
+- Dua aturan yang memang dicatat terbuka pada tahap mockup masih harus dikunci sebelum produksi: (1) pembagian total modal barang ketika penerimaan satu jenis/produk mencakup kondisi Isi dan Bocor/Kosong; (2) apakah barang pengganti/kekurangan yang datang setelah pengesahan penerimaan pertama dicatat sebagai penerimaan tindak lanjut pada dokumen yang sama, atau tahap 2 hanya mencatat keputusan owner tanpa menambah stok lanjutan.
+- Jangan menganggap catatan tindak lanjut mockup yang menutup penanda selisih sebagai implementasi penyelesaian klaim/penambahan stok nyata. Jangan membagi modal per kondisi secara diam-diam. Semua keputusan modal harus tetap mempertahankan modal akhir tanpa penambahan modal tabung asal, serta jejak modal asal untuk penggantian bocor gratis.
+- Sesudah jawaban diterima, konsolidasikan spesifikasi dan rencana implementasi akhir menurut FEATURE_WORKFLOW.md bagian 4–5, mencakup desain yang telah disetujui, skema/operasi stok, nomor, permission, aturan selisih dan verifikasi. Minta persetujuan atas konsolidasi tersebut sebelum implementasi produksi; jangan meminta ulang persetujuan mockup yang sudah diberikan.
+- Sesi pra-implementasi ini hanya memperbarui checkpoint; belum menjalankan migration, mengubah kode produksi atau melakukan commit.
+
+## Konsolidasi final tahap 2 — menunggu persetujuan implementasi
+
+### Jawaban terakhir pengguna
+
+- Modal Bocor tetap diisi manual oleh owner dan dapat berbeda dari modal Isi. Jangan membagi satu total modal rata ke kondisi Isi/Bocor. Total per kondisi disimpan terpisah; modal akhir tetap mencakup tabung dan gas tanpa menambah modal tabung asal.
+- Pengguna menyatakan barang harus datang bersamaan. Tidak ada penerimaan tambahan untuk barang pengganti yang datang belakangan pada surat jalan yang sama. Ini tidak membatalkan pencatatan lokasi internal yang berbeda untuk barang dalam kedatangan yang sama.
+- Selisih aktual tetap dicatat. Setelah pengesahan owner, stok aktual tersedia; tindak lanjut keputusan owner dapat tetap terbuka sebelum perjalanan ditutup. Catatan tindak lanjut tidak otomatis menambah stok atau menciptakan penerimaan susulan.
+
+### Spesifikasi yang dikonsolidasikan untuk persetujuan
+
+- Tetap mengikuti sembilan frame mockup yang disetujui: menu Pembelian, daftar/detail terpadu dengan surat jalan, halaman draf dan penerimaan, tab Surat jalan/Penerimaan/Tindak lanjut, pengelolaan klasifikasi oleh owner, serta pratinjau surat operasional tanpa modal. Tambahan koreksi modal hanya pada kartu penerimaan owner: jumlah dan total modal dipisahkan per kondisi Isi/Kosong/Bocor, tanpa pembagian otomatis ke kondisi yang berbeda. Isian modal untuk kondisi tanpa barang dinonaktifkan/nol; nilai Bocor wajib ditentukan owner ketika ada barang Bocor.
+- Data surat/draf: referensi pesanan opsional, tanggal pesanan/berangkat, klasifikasi, supir, truk, rincian produk/lokasi asal dan jumlah refill, penggantian bocor, tabung+gas baru, modal akhir dan catatan. Satu pesanan = satu perjalanan. Draf belum memengaruhi stok/nomor.
+- Refill, penggantian bocor dan tabung baru dibedakan pada penyimpanan/alokasi meskipun dapat berada pada kartu produk yang sama. Modal akhir terakhir menjadi acuan yang dapat diubah owner, bukan harga jual. Penerimaan mencatat total modal aktual per jenis/produk/lokasi/kondisi; penggantian bocor gratis mempertahankan sumber dan modal asal, bukan menggunakan harga pembelian baru.
+- Keberangkatan: owner mengesahkan dalam transaksi; validasi stok terkini dan alokasikan batch FIFO yang memenuhi produk/lokasi/kondisi; pindahkan tabung keluar ke keberadaan Perjalanan dan kurangi ketersediaan di lokasi asal. Pembelian baru tidak membutuhkan tabung keluar. Dokumen berangkat terkunci, dan tidak ada pembalikan stok/koreksi pascapengesahan melalui edit biasa.
+- Nomor surat: daftar klasifikasi dikelola owner; urutan per klasifikasi/per bulan; nomor baru pada pengesahan, `01.99` dilanjutkan `02.01`, batas `99.99` lalu berhenti sampai bulan berikutnya. Nomor terbit tidak didaur ulang. Gunakan penguncian dan constraint database untuk mencegah nomor ganda. Tidak membuat alur pembatalan perjalanan berangkat/koreksi stok otomatis di tahap ini.
+- Penerimaan: satu kedatangan dengan beberapa rincian jenis/produk/lokasi internal/kondisi. Draf penerimaan dapat diubah sebelum disahkan. Owner mengesahkan aktual sekali; buat/ubah posisi batch sesuai asalnya, catat mutasi dan snapshot harga jual saat penerimaan, simpan jejak modal gratis dan pisahkan dokumen asal pembelian dari saldo awal. Request berulang tidak menggandakan stok. Selisih per jenis/produk/jumlah/kondisi wajib memiliki catatan; stok aktual dan status tindak lanjut terpisah.
+- Setelah pengesahan penerimaan, jumlah dan modal yang sudah membentuk stok tidak dapat diedit melalui formulir biasa. Owner mencatat keputusan tindak lanjut selisih, kemudian menutup perjalanan; tidak menambahkan barang/uang secara tersembunyi dari catatan. Penerimaan susulan, koreksi pascapengesahan, pembayaran dan distribusi ke Mitra tidak masuk tahap 2.
+- Hak akses mengikuti pola permission aplikasi: default Owner/Super Admin untuk seluruh operasi; Kasir dapat melihat informasi operasional serta membuat/mengubah draf dan mencatat penerimaan, tanpa modal, pengesahan, penutupan dan pengelolaan klasifikasi. Role lain tidak otomatis mendapat akses. Permission dapat dikelola melalui Peran, dan seeder tidak menimpa pengaturan izin lama.
+- Daftar mencari nomor surat/referensi, filter status/periode, urut terbaru dan pagination server. Pilihan master memakai combobox remote dengan pencarian/paginasi/loading/error/retry dan label pilihan tersimpan. Form dan pencarian memakai Valibot; FormRequest menggunakan Fluent Validation dengan label/error Bahasa Indonesia. Semua data sensitif disaring di respons backend.
+
+### Rencana implementasi
+
+1. Tambahkan migration/model pembelian, rincian, klasifikasi/urutan surat, alokasi batch asal, penerimaan dan tindak lanjut. Hubungkan batch/mutasi ke dokumen asal. Perluas identitas kejadian mutasi untuk mendukung mutasi berulang sambil mempertahankan idempotensi saldo awal. Lindungi penghapusan master yang sudah direferensikan.
+2. Implementasikan operasi draf, pengesahan keberangkatan, penerimaan dan penutupan dengan transaksi, penguncian, pemeriksaan permission, validasi ulang stok dan idempotensi. Pertahankan fondasi stok/Produk yang sudah ada; hanya sesuaikan integrasi sumber batch, judul/tanda mutasi dan perlindungan histori yang diperlukan.
+3. Hubungkan halaman produksi ke Inertia/Wayfinder dan komponen lokal sesuai mockup, dengan tambahan isian modal per kondisi untuk owner. Hindari impor fixture ke modul produksi; fixture dan FigCraft tetap artefak desain. Tambahkan view cetak operasional yang tidak mengirim/menampilkan modal.
+4. Uji backend: permission/kerahasiaan modal, validasi Indonesia, draf tanpa stok, FIFO lintas batch, stok kurang, barang baru tanpa tabung keluar, nomor per klasifikasi/periode/batas/duplikasi, kondisi aktual dan beberapa lokasi dalam satu penerimaan, modal Bocor berbeda, penggantian gratis dengan jejak modal, rollback dan idempotensi, penguncian setelah disahkan serta penutupan berselisih. Jalankan regresi Produk/Saldo awal yang terdampak.
+5. Uji frontend yang memberi cakupan bermakna pada validasi/pembatasan isian modal dan alur penting; jalankan format/lint, TypeScript, build, Pint untuk PHP dan pemeriksaan UI proyek. Audit browser desktop/ponsel terhadap mockup, kondisi kosong/loading/gagal, isian/fokus, modal Kasir dan surat operasional. Catat hasil baru beserta batasannya; jangan memakai klaim tes sesi lama.
+6. Perbarui checkpoint hasil implementasi dan audit pengguna; tampilkan pengelompokan commit berdasarkan working tree saat itu. Tidak ada commit/push otomatis, perubahan versi, dependensi atau token desain. Pembayaran tetap tahap Keuangan; distribusi dan tugas/offline supir tetap tahap 3.
+
+- Konsolidasi ini diajukan untuk persetujuan eksplisit menurut FEATURE_WORKFLOW.md bagian 4–5. Belum ada perubahan kode produksi/database tahap 2. Wireframe kecil koreksi modal owner diajukan di percakapan; bukan permintaan membuat ulang seluruh mockup.
+
+## Implementasi produksi tahap 2 — selesai, menunggu audit pengguna
+
+### Persetujuan dan kelanjutan sesi
+
+- Pengguna menyetujui konsolidasi spesifikasi/rencana beserta koreksi wireframe modal per kondisi melalui “Setuju, implementasikan”. Implementasi berikut sudah mendapat persetujuan; jangan meminta ulang persetujuan tersebut atau mengulang pembuatan Produk/mockup dari awal.
+- Sesi terputus karena limit 5 jam ketika pemeriksaan terakhir masih berjalan. Pengguna meminta melanjutkan tanpa mengulang. Kode yang sudah ditulis dipertahankan; kelanjutan hanya menyelesaikan verifikasi, koreksi alignment kecil, serta checkpoint ini.
+- Fixture/FigCraft adalah mockup awal yang telah disetujui. Isian modal owner per kondisi pada implementasi mengikuti koreksi wireframe konsolidasi final; jangan mengembalikannya menjadi satu modal gabungan seperti fixture sebelum klarifikasi terakhir.
+
+### Hasil backend dan integrasi stok
+
+- `PurchaseController`, lima FormRequest dan operasi `SavePurchase`/`SavePurchaseReceipt` mengelola daftar, draf, keberangkatan, penerimaan satu kedatangan, tindak lanjut owner, penutupan, klasifikasi serta surat operasional.
+- Model/factory pendukung berada dalam struktur MasterData yang sudah ada. Migration baru `2026_12_22_131358_create_purchase_inventory_tables.php` membuat pembelian/rincian/alokasi/penerimaan, klasifikasi dan urutan surat. Migration saldo awal yang sudah digunakan tidak diubah.
+- Batch dan mutasi terhubung dokumen pembelian; mutasi mendapat identitas kejadian unik yang menggantikan batas unik khusus saldo awal. Identitas mutasi saldo awal lama dibackfill dan pengesahan saldo awal tetap idempoten. Rollback migration pembelian yang sudah memiliki dokumen ditolak agar histori tidak dihapus diam-diam.
+- Draf menyimpan token pengiriman formulir unik untuk mencegah duplikasi create akibat retry. Belum ada nomor, reservasi atau perubahan stok. Kasir tidak dapat mengirim nilai modal; modal yang sudah ada dipertahankan pada penyimpanan operasional yang berhak.
+- Owner mengesahkan keberangkatan dalam transaksi dengan penguncian dan pemeriksaan stok terbaru. FIFO berdasarkan tanggal batch lalu ID; alokasi per batch/kondisi tersimpan. Tabung keluar beralih ke Perjalanan pada truk dan tidak tersedia di lokasi asal. Penambahan tabung+gas baru tidak membutuhkan stok keluar.
+- Nomor diterbitkan saat pengesahan, berjalan per klasifikasi/per bulan, `01.99` ke `02.01`, maksimal `99.99` (9.801 nomor) kemudian berhenti untuk periode tersebut. Urutan/nomor dilindungi penguncian dan constraint; nomor terbit tidak didaur ulang. Kode klasifikasi yang sudah digunakan tidak dapat diganti, namanya dapat diperbarui.
+- Penerimaan draf dapat dibuka ulang; pengesahan aktual hanya sekali. Setiap rincian terhubung jenis refill/penggantian/tabung baru, lokasi internal serta jumlah/modal Isi/Kosong/Bocor. Modal Bocor berbayar diisi manual owner, bukan diratakan dengan Isi. Nilai akhir tidak ditambah lagi modal tabung asal.
+- Penggantian bocor gratis tetap satu banding satu, memakai alokasi batch bocor asal dan membuat batch penerimaan dengan hubungan `source_batch_id`; modal asal dipertahankan, termasuk ketika sumbernya beberapa batch dan tujuan beberapa lokasi. Alokasi nominal rupiah tetap menjumlah tepat ke modal sumber, tanpa mencampur modal antar kondisi pembelian berbayar.
+- Pengesahan penerimaan mengonsumsi posisi Perjalanan dan membuat stok lokasi aktual, batch/modal dan mutasi secara atomik. Snapshot harga jual diambil setelah produk dikunci, sehingga mengikuti harga aktif saat pengesahan dan tidak berubah saat harga berikutnya diperbarui.
+- Selisih per jenis/jumlah/kondisi wajib dicatat. Stok aktual tersedia setelah disahkan walaupun keputusan tindak lanjut belum selesai. Owner menyimpan keputusan lalu menutup perjalanan; catatan tidak menambahkan stok atau uang. Penerimaan susulan serta edit jumlah/modal setelah pengesahan ditolak.
+- Halaman Produk tetap memakai desain yang sudah diterima, dengan integrasi sumber surat jalan/batch asal dan tanda positif/negatif mutasi yang benar. Produk/lokasi/supir yang direferensikan dokumen dilindungi dari penghapusan; ukuran produk yang sudah memiliki rincian pembelian terkunci.
+- Delapan permission Pembelian ditambahkan. Owner/Super Admin mendapat operasi lengkap; Kasir mendapat lihat, tambah/ubah draf dan pencatatan penerimaan tanpa modal/pengesahan/penutupan/klasifikasi. Admin/Finance tidak mendapat akses otomatis. Seeder mempertahankan konfigurasi izin lama dan halaman Peran menampilkan label Indonesia untuk izin baru.
+
+### Hasil frontend
+
+- Menu produksi Pembelian pada kelompok Transaksi dan 15 route bernama. Halaman berada di `resources/js/pages/purchases`: daftar, tambah/ubah, detail, penerimaan dan surat operasional. Route dipanggil melalui Wayfinder; fixture tidak diimpor ke produksi.
+- Daftar mencari nomor surat/referensi, filter status/periode, urut terbaru, pagination server, tabel desktop dan kartu ponsel. Loading memakai Skeleton; request pencarian tertunda dibatalkan saat filter berubah agar tidak menimpa filter terbaru.
+- Pilihan master memakai SearchableCombobox remote berizin, pencarian/paginasi, loading, kosong, gagal/retry dan label tersimpan. Pilihan jenis penerimaan berasal dari rincian dokumen yang sudah dimuat, bukan daftar master tanpa batas.
+- Valibot/useValibotForm memvalidasi formulir/pencarian sebelum request; server memakai FormRequest dan Fluent Validation. Isian dipertahankan saat gagal, fokus invalid pertama, konfirmasi pengesahan, pending dan pencegahan kirim ganda.
+- Kartu penerimaan owner mengikuti koreksi wireframe: baris per kondisi, isian jumlah dan modal sejajar di desktop, satu kolom pada ponsel. Modal kondisi tanpa barang dinonaktifkan/nol; ketika jumlah Bocor berubah dari nol ke positif, modal dikosongkan agar owner mengisinya secara eksplisit.
+- Surat operasional menyaring properti modal/harga dari respons backend termasuk untuk owner. Tampilan cetak menyembunyikan sidebar/header aplikasi; ekspor PDF A4 sudah dicoba. Tidak menambah dependensi, komponen UI bersama, token atau dark mode.
+
+### Database lokal dan data audit
+
+- Migration pembelian telah dijalankan pada database MySQL lokal aplikasi pada sesi implementasi, kemudian `RolesAndPermissionsSeeder` dijalankan untuk menambah permission baru. Bukan hanya migration pada database tes.
+- Query read-only Boost pada akhir kelanjutan sesi: `purchases=0`, `classifications=0`, `purchase_permissions=8` pada database aplikasi. Tidak memasukkan transaksi, klasifikasi atau stok contoh ke database usaha.
+- Audit browser sebelum terputus memakai SQLite terpisah `/tmp/enkos-purchase-browser-20261222.sqlite`. Lingkungan sementara itu hilang saat sesi terputus; kelanjutan membuat ulang hanya data audit pada `/tmp/enkos-purchase-browser-resume.sqlite`, bukan mengulang implementasi atau mengubah data usaha.
+- Server audit sementara memakai port 8094. Alamat aplikasi pengguna diverifikasi lewat Boost: `http://localhost:8082/purchases`. Data audit/akun contoh dan screenshot/PDF berada di area sementara/`.playwright-mcp` yang diabaikan Git, bukan bagian commit.
+
+### Verifikasi yang sudah dijalankan
+
+- Sebelum sesi terputus: suite backend pernah lulus 412 tes; kemudian ditambahkan tes snapshot harga penerimaan. Hasil lama ini bukan hasil final yang dipakai untuk menutup tahap.
+- Pada kelanjutan sesi: `php artisan test --compact` **413 tes / 3.070 assertions lulus**. Selanjutnya pemeriksaan positif create klasifikasi dan independensi urutan antar klasifikasi ditambahkan pada dua tes yang sudah ada; pengujian terakhir `PurchaseTest.php` **18 tes / 188 assertions lulus**. Jumlah tes keseluruhan tetap 413. Tidak menjalankan ulang seluruh suite hanya untuk tambahan assertions tersebut.
+- `pnpm exec vp test run`: **349 tes pada 51 berkas lulus**. Sepuluh tes baru menguji kontrak validasi pembelian/penerimaan: jenis barang campuran, barang baru tanpa tabung asal, tanggal, modal per kondisi, input invalid dan data operasional tanpa modal.
+- `pnpm lint`, `pnpm run types:check`, format/lint seluruh 11 berkas frontend produksi/tes terkait, `vendor/bin/pint --dirty --format agent`, lima pemeriksaan komponen UI dan `git diff --check`: lulus. Sesudah koreksi alignment, format/lint berkas penerimaan, TypeScript dan build diperiksa kembali dan lulus.
+- `pnpm run build`: lulus. Peringatan chunk besar dan impor layout dinamis tetap seperti yang sudah ada; pnpm juga mencetak deprecation `peerDependencyRules`. Tidak mengubah dependensi/konfigurasi untuk menyembunyikannya.
+- Backend mencakup permission/default role/custom grant, UUID, draf tanpa efek stok, retry create, FIFO lintas batch, persaingan stok dengan perjalanan lain, stok kurang dan rollback, nomor klasifikasi/periode/batas, beberapa lokasi/kondisi, modal Bocor manual, sumber/modal penggantian gratis, rollback seluruh penerimaan saat penulisan mutasi gagal, idempotensi, dokumen terkunci, tindak lanjut sebelum tutup, snapshot harga, kerahasiaan lookup/detail/cetak dan perlindungan master.
+- Matriks tes izin lama diperluas agar menguji hak Pembelian yang disepakati. Ekspektasi izin fitur lama tetap dipertahankan, bukan melemahkan tes untuk membuat suite lulus.
+- Browser sebelum terputus menjalankan alur produksi lengkap: draf 180 kosong + 1 bocor + 10 baru, simpan/buka ulang modal 59.100.000, pengesahan nomor `001/01.01/STP/XII/2026`, penerimaan 179 isi + 1 bocor refill pada gudang pertama, penggantian gratis bermodal asal 300.000, sepuluh tabung baru pada gudang kedua, pengesahan aktual, penutupan tertahan, tindak lanjut owner dan penutupan. Kasir tidak melihat nominal/isian modal/tombol pengesahan. Simulasi koneksi terputus mempertahankan isian dan retry berhasil. Acuan modal refill pada draf berikutnya berasal dari penerimaan terakhir.
+- Browser akhir setelah kelanjutan memeriksa desktop 1440×1000 dan ponsel 390×844: input jumlah/modal sejajar (selisih posisi vertikal 0), tidak overflow horizontal, loading Skeleton muncul, filter status tetap bertahan saat pencarian debounced, hasil kosong tunggal, create klasifikasi berhasil dan tidak ada error JavaScript pada log browser baru.
+- Surat cetak akhir diperiksa dengan media print: sidebar dan header `display:none`, tanpa kolom/nominal modal pada data audit, PDF A4 berhasil dibuat (58.883 byte). Screenshot akhir dan PDF adalah artefak pemeriksaan, bukan data usaha atau dokumen operasional nyata.
+- Batas verifikasi: suite backend memakai SQLite; migration MySQL lokal sudah berhasil. Idempotensi, rollback dan validasi stok terbaru diuji, tetapi dua proses MySQL yang benar-benar berjalan paralel belum disimulasikan. Tidak mengklaim pengujian konkurensi MySQL paralel sudah dilakukan.
+
+### Audit mandiri pengguna
+
+1. Masuk sebagai Owner dan buka Pembelian. Buat kode/nama pada Klasifikasi surat, lalu periksa pencarian, filter status/periode dan pagination. Daftar awal kosong karena tidak ada transaksi contoh pada database aplikasi.
+2. Tambah pembelian menggunakan produk, lokasi, pegawai aktif dan Truk yang sesuai. Bedakan jumlah kosong untuk refill, bocor untuk diganti dan tabung+gas baru. Cek ringkasan, acuan/ubah modal akhir, simpan draf, lalu buka ulang. Draf belum menambah/mengurangi stok atau mengambil nomor.
+3. Setelah data usaha benar, sahkan keberangkatan. Periksa nomor surat, alokasi batch FIFO, berkurangnya stok lokasi asal serta bertambahnya Perjalanan pada Produk. Pastikan draf yang sama tidak dapat diubah lagi.
+4. Catat seluruh barang pada kedatangan yang sama. Coba rincian beberapa lokasi internal dan kondisi aktual. Owner mengisi modal tiap kondisi, khusus Bocor secara manual; penggantian gratis membawa modal sumber. Simpan/buka ulang draf penerimaan sebelum pengesahan.
+5. Sahkan aktual, lalu cocokkan batch, sumber surat, jejak batch asal, mutasi dan stok lokasi. Jika ada selisih, pastikan stok aktual tersedia tetapi perjalanan belum dapat ditutup sampai keputusan owner dicatat. Pastikan tidak ada opsi penerimaan susulan atau edit jumlah/modal yang sudah disahkan.
+6. Buka Pratinjau surat dan Cetak surat: periksa nomor, supir/truk, muatan dan aktual tanpa modal. Periksa pada ponsel dan gunakan keyboard untuk pilihan/fokus error. Masuk sebagai Kasir untuk memastikan modal/pengesahan/klasifikasi/penutupan tidak tersedia, termasuk akses langsung yang tidak diizinkan.
+- Status awal checkpoint: implementasi siap diaudit. Instruksi pengguna berikutnya menunda audit ke tahap akhir dan meminta melanjutkan tahap 3; status menunggu audit ini tidak lagi menjadi penghalang.
+
+### Working tree dan usulan commit
+
+- Semua perubahan produksi, tes, mockup dan checkpoint masih belum di-commit. Tidak ada reset, penghapusan pekerjaan pengguna, commit atau push otomatis.
+1. Mockup Pembelian/Surat Jalan/Penerimaan: dua fixture interaktif dan file FigCraft tahap 2.
+2. Implementasi produksi tahap 2: backend/schema, halaman produksi/navigasi/Wayfinder, permission, integrasi Produk/stok dan pengujian terkait termasuk pembaruan matriks izin.
+3. Checkpoint: keputusan bisnis, spesifikasi yang disetujui, hasil implementasi/verifikasi, batas dan langkah audit lintas sesi.
+- Tunggu perintah commit sesuai nomor/konteks. Sebelum setiap commit baca ulang `app.version` lewat Artisan, baca/perbarui release file yang sesuai dan sertakan bersama perubahan terkait. Belum memperbarui release note pada tahap ini karena belum ada perintah commit; jangan mengubah versi sendiri.
+
+## Kelanjutan 22 Desember 2026 — commit tahap 2 dan persiapan tahap 3
+
+### Instruksi terbaru yang menggantikan gerbang audit/persetujuan sebelumnya
+
+- Pengguna: **"commit dan lanjut dulu, saya akan audit di tahap akhir."** Tiga kelompok commit tahap 2 yang diajukan di atas diizinkan. Jangan meminta persetujuan commit yang sama lagi. Tidak ada instruksi push.
+- Pengguna: **"tetap buat figcraft dan wireframe tapi tidak perlu menunggu persetujuan saya, langsung lanjut saja. saya akan audit semua diakhir."** Wireframe, FigCraft dan mockup runnable tetap wajib, tetapi tidak menunggu persetujuan visual/spesifikasi tiap tahap. Lanjut pekerjaan yang lingkup dan aturan bisnisnya sudah jelas; keputusan bisnis penting yang belum ditentukan tetap diklarifikasi, bukan dikarang.
+- Audit manual pengguna untuk tahap 2 dan tahap berikutnya dikumpulkan di akhir. Daftar audit di atas tetap berlaku dan belum diklaim lulus oleh pengguna.
+
+### Commit yang sudah dibuat
+
+1. `3dba90d` — `design: add purchase and delivery note mockups`: fixture Pembelian/Surat Jalan/Penerimaan, FigCraft tahap 2, catatan rilis terkait.
+2. `96e4fa6` — `feat: add Pertamina purchases and inventory receipts`: implementasi produksi tahap 2, integrasi stok/Produk/permission, tes, catatan rilis terkait.
+3. Checkpoint tahap 2 dan keputusan persiapan tahap 3 disimpan dalam commit dokumentasi berikut beserta catatan rilisnya. Hash commit dokumentasi ini tidak ditulis ke dirinya sendiri.
+- Sebelum setiap commit `app.version` dibaca melalui Artisan: **0.1.0**. Catatan rilis diperbarui terpisah sesuai lingkup masing-masing commit. Versi tidak diubah. Tidak ada push.
+
+### Fakta kesiapan tahap 3
+
+- CodeGraph memeriksa `Purchase`, `SavePurchase`, `SavePurchaseReceipt`, `StockBalance`, `StockMovement`, `Partner`, `Employee`, `User` dan `Access::landingRoute` sebelum penelusuran tambahan.
+- Kondisi stok dan keberadaan sudah terpisah. Saldo/mutasi memiliki event unik dan penguncian, tetapi `SavePurchase::move()` masih khusus dokumen pembelian dan wajib menerima `Purchase`. Pergerakan pengiriman perlu identitas dokumen sendiri; jangan menyamarkan pengiriman sebagai pembelian atau saldo awal.
+- Penerimaan pembelian saat ini langsung membuat stok lokasi. Perjalanan gabungan memerlukan alur penerimaan yang tetap Perjalanan, kemudian mengonsumsi alokasi penyerahan dan menempatkan sisa ke gudang tanpa menghitung barang dua kali. Alur pembelian biasa tahap 2 tetap harus berfungsi.
+- Pegawai sudah terhubung akun pribadi. Belum ada default Peran Supir, permission tugas sendiri, atau landing tugas supir. Mitra tersedia sebagai master aktif, belum memiliki relasi tagihan penjualan.
+- Belum ditemukan IndexedDB, service worker atau manifest/offline shell pada kode aplikasi. Tidak mengklaim offline tersedia hanya karena mockup memiliki tombol simulasi.
+- Versi frontend diperiksa di `package.json`: React 19, Inertia 3, Tailwind 4, Base UI 1, Valibot 1; tidak menambah dependensi. Dokumentasi Inertia/Tailwind diperiksa melalui Boost untuk pola terkait.
+
+### Jawaban bisnis baru pengguna — sudah diputuskan
+
+- Perangkat sasaran **Android Chrome dan iPhone Safari**. Tugas yang telah dipersiapkan harus dapat dicatat offline; sinkronisasi ketika aplikasi terbuka/dibuka kembali. Jangan menjanjikan sinkronisasi aplikasi tertutup atau jaminan penyimpanan browser yang tidak dapat hilang.
+- Bukti penyerahan: **nama penerima dan catatan, tanpa foto/tanda tangan**.
+- Pada perjalanan gabungan Pertamina → Mitra → gudang, owner mengesahkan penerimaan Pertamina **setelah supir selesai berkeliling atau kembali**.
+- Laporan yang telah tersinkron sebelum pengesahan itu **disimpan dahulu; setelah penerimaan disahkan owner, server otomatis membentuk penjualan/tagihan**. Bedakan tersimpan di perangkat, diterima server tetapi menunggu penerimaan, dan sudah diproses. Harga/jatuh tempo tetap dikunci sebelum berangkat dan tanggal penyerahan sebenarnya dipertahankan.
+- Jika perangkat hilang sebelum sinkron, **owner boleh mencatat ulang berdasarkan konfirmasi supir/penerima dengan alasan pemulihan**, jejak pelaku dan pemeriksaan laporan ganda. Laporan lama dari perangkat yang ditemukan kembali tidak boleh membentuk penjualan kedua atau menimpa pemulihan diam-diam.
+- Tabung kosong hasil tukar refill: **catat jumlah dahulu; penilaian modal/HPP menunggu tahap Keuangan**. Belum dinilai bukan modal nol, bukan seluruh modal asal otomatis, dan bukan laba/HPP final. Modal batch penerimaan Pertamina yang disahkan tetap dipertahankan.
+
+### Wireframe dan mockup awal tahap 3
+
+- Wireframe desktop dan ponsel telah disajikan dalam percakapan tanpa meminta persetujuan: daftar Pengiriman, detail muatan/penyerahan/pengembalian; Tugas saya untuk supir, jumlah diterima/kosong kembali, waktu penyerahan, catatan dan antrean laporan. Setelah jawaban bukti penyerahan, nama penerima ditambahkan pada mockup.
+- Komposisi mengikuti `AppLayout` produksi, sidebar/header, Hugeicons, FormField, Card, Button semantik, Badge, Table, Empty dan Skeleton lokal. Tidak ada dependensi/token/UI primitive baru.
+- Fixture runnable baru: `resources/js/tests/fixtures/delivery-preview.html` dan `delivery-preview.tsx`. Parameter `role=supir` memperlihatkan tugas tanpa nilai keuangan; `source=purchase` memperlihatkan perjalanan gabungan yang menunggu penerimaan. Ini fixture simulasi **di memori**, reload menghapusnya, bukan implementasi IndexedDB/service worker/API stok/penjualan.
+- FigCraft: `docs/mockups/pengiriman-supir-tahap-3.figcraft`, delapan frame yang dapat diedit, komponen tombol dan Hugeicons yang dipakai ulang, mengikuti hasil render mockup. Font Figtree dimuat ke sesi desain, tanpa mengubah dependensi aplikasi.
+- Frame: daftar desktop; detail/pengembalian desktop; penyerahan desktop; tugas supir ponsel; penyerahan ponsel; laporan offline ponsel; perjalanan gabungan; laporan menunggu pengesahan penerimaan.
+- Mockup awal ini belum meliputi seluruh form persiapan pengiriman, rincian tabung+gas/transfer gudang, halaman pemulihan atau daftar tagihan. Lengkapi bukti visual tersebut sebelum menganggap desain tahap 3 lengkap.
+
+### Verifikasi kelanjutan dan langkah berikutnya
+
+- Hasil tes produksi tahap 2 pada checkpoint sebelumnya tetap hasil terbaru yang relevan; tidak menjalankan ulang seluruh suite hanya untuk commit/dokumentasi/mockup ini.
+- Mockup tahap 3: TypeScript lulus, format/lint scoped lulus; browser memeriksa validasi pertukaran kurang, penyerahan sebagian 45/50, antrean saat simulasi offline, sinkronisasi saat koneksi simulasi dipulihkan, tidak ada informasi keuangan pada tugas supir, serta tidak ada overflow horizontal pada 390 px.
+- Browser memeriksa perjalanan gabungan: setelah laporan tersimpan server, jumlah penjualan simulasi masih 0; setelah simulasi owner mengesahkan penerimaan menjadi 50; pengembalian contoh belum tersedia sebelum disahkan. Ini membuktikan interaksi mockup, bukan backend/sinkronisasi offline produksi.
+- Artefak tahap 3 baru tetap terpisah dari tiga kelompok commit tahap 2 yang diotorisasi. Tampilkan usulan commit sesuai konteks bila nanti diminta; jangan otomatis memasukkan fitur berikutnya ke commit tahap 2.
+- Berikutnya: konsolidasikan spesifikasi tahap 3 sesuai keputusan di atas, lengkapi form persiapan/pemulihan dan wireframe/FigCraftnya, implementasikan identitas pengiriman/alokasi/tagihan serta antrean IndexedDB dan offline shell; uji deduplikasi, akses tugas sendiri, pemulihan, pemrosesan tertunda penerimaan Pertamina dan pengembalian owner. Lanjut tanpa gerbang persetujuan desain baru; jangan memindahkan pembayaran atau penilaian HPP ke tahap ini.
