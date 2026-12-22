@@ -33,6 +33,20 @@ class PurchaseReceiptEntry extends Model
         return $this->belongsTo(Location::class);
     }
 
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(DeliveryCorrection::class);
+    }
+
+    /** @return array<string,int> */
+    public function effectiveValues(): array
+    {
+        $this->loadMissing('corrections');
+        $latest = $this->corrections->sortByDesc('id')->first();
+
+        return $latest?->after_payload ?? $this->only(['filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital']);
+    }
+
     public function batches(): HasMany
     {
         return $this->hasMany(StockBatch::class);

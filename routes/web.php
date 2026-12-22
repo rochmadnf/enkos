@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
+use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\DeliveryOfflineController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\LocationController;
@@ -16,11 +18,33 @@ use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 
+Route::get('/driver/offline', [DeliveryOfflineController::class, 'shell'])->name('driver.offline');
+Route::get('/delivery-worker.js', [DeliveryOfflineController::class, 'worker'])->name('driver.worker');
+
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/settings/application', [ApplicationSettingController::class, 'edit'])->name('settings.application.edit')->can('settings.view');
     Route::post('/settings/application', [ApplicationSettingController::class, 'update'])->name('settings.application.update')->can('settings.update');
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');
+
+    Route::get('/driver/tasks', [DeliveryController::class, 'driver'])->name('driver.index')->can('deliveries.tasks');
+    Route::get('/driver/tasks/data', [DeliveryController::class, 'tasks'])->name('driver.data')->can('deliveries.tasks');
+    Route::post('/driver/tasks/{delivery}/reports', [DeliveryController::class, 'report'])->name('driver.reports')->can('deliveries.tasks');
+    Route::get('/sales', [DeliveryController::class, 'sales'])->name('sales.index')->can('sales.view');
+    Route::middleware('can:deliveries.view')->group(function (): void {
+        Route::get('/deliveries/options', [DeliveryController::class, 'options'])->name('deliveries.options');
+        Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
+        Route::get('/deliveries/create', [DeliveryController::class, 'create'])->name('deliveries.create')->can('deliveries.create');
+        Route::post('/deliveries', [DeliveryController::class, 'store'])->name('deliveries.store');
+        Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
+        Route::get('/deliveries/{delivery}/edit', [DeliveryController::class, 'edit'])->name('deliveries.edit')->can('deliveries.update');
+        Route::put('/deliveries/{delivery}', [DeliveryController::class, 'update'])->name('deliveries.update');
+        Route::post('/deliveries/{delivery}/corrections/report', [DeliveryController::class, 'correctReport'])->name('deliveries.corrections.report');
+        Route::post('/deliveries/{delivery}/corrections/receipt', [DeliveryController::class, 'correctReceipt'])->name('deliveries.corrections.receipt');
+        Route::post('/deliveries/{delivery}/depart', [DeliveryController::class, 'depart'])->name('deliveries.depart')->can('deliveries.approve');
+        Route::post('/deliveries/{delivery}/recovery', [DeliveryController::class, 'recover'])->name('deliveries.recover');
+        Route::put('/deliveries/{delivery}/return', [DeliveryController::class, 'saveReturn'])->name('deliveries.return');
+    });
 
     Route::middleware('can:purchases.view')->group(function (): void {
         Route::get('/purchases/options', [PurchaseController::class, 'options'])->name('purchases.options');

@@ -63,7 +63,7 @@ type Batch = {
     received_date: string;
     initial: number;
     remaining: number;
-    capital?: string;
+    capital?: string | null;
     prices?: Prices | null;
     location: string;
     source: string;
@@ -321,7 +321,8 @@ export default function Products({
     const batchStock = batchRows.map((row) => row.remaining);
     const panelRows = locationRows.map((row) => ({ ...row, value: row.id }));
     const localStock = (item: Product, _location: unknown) => item.stock;
-    const batchCapital = (_product: Product, i: number) => batchRows[i]?.capital ?? '0';
+    const batchCapital = (_product: Product, i: number) =>
+        batchRows[i]?.capital == null ? 'Belum dinilai' : money(batchRows[i].capital);
     const visit = (next: Record<string, string | number | undefined>) => {
         const parsed = validate(ProductListingSchema, { ...filters, ...next });
         if (!parsed.success) {
@@ -743,7 +744,7 @@ export default function Products({
                                                         <TableCell className="text-right">{count}</TableCell>
                                                         {!cashier && (
                                                             <TableCell className="text-right">
-                                                                {money(batchCapital(product, index))}
+                                                                {batchCapital(product, index)}
                                                             </TableCell>
                                                         )}
                                                         <TableCell className="text-right">
@@ -769,7 +770,7 @@ export default function Products({
                                                     Diterima {batchRows[index].received_date}
                                                 </p>
                                                 <p>Sisa {count} tabung</p>
-                                                {!cashier && <p>Modal barang: {money(batchCapital(product, index))}</p>}
+                                                {!cashier && <p>Modal barang: {batchCapital(product, index)}</p>}
                                                 <Button variant="outline" onClick={() => setBatch(index)}>
                                                     Detail batch
                                                 </Button>
@@ -874,7 +875,7 @@ export default function Products({
                                 </div>
                                 <div className="flex justify-between gap-4">
                                     <dt className="text-muted-foreground">Modal barang</dt>
-                                    <dd>{money(batchCapital(product, batch ?? 0))}</dd>
+                                    <dd>{batchCapital(product, batch ?? 0)}</dd>
                                 </div>
                             </dl>
                             {can('products.prices.view') && (

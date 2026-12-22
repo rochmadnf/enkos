@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\MasterData\Delivery;
+use App\Models\MasterData\DeliveryLine;
+use App\Models\MasterData\DeliveryStop;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
 use App\Models\MasterData\OpeningStockEntry;
@@ -32,7 +35,7 @@ class DeleteMasterData
             if ($employee->is_active) {
                 throw ValidationException::withMessages(['employee' => 'Nonaktifkan pegawai terlebih dahulu sebelum menghapusnya.']);
             }
-            if (Purchase::where('driver_id', $employee->id)->exists()) {
+            if (Purchase::where('driver_id', $employee->id)->exists() || Delivery::where('driver_id', $employee->id)->exists()) {
                 throw ValidationException::withMessages(['employee' => 'Pegawai sudah digunakan sebagai supir pada dokumen pembelian.']);
             }
             if ($employee->managedLocation()->exists()) {
@@ -51,7 +54,7 @@ class DeleteMasterData
         DB::transaction(function () use ($product): void {
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $opening = $product->openingStock()->lockForUpdate()->first();
-            if ($product->batches()->exists() || $opening?->approved_at || PurchaseLine::where('product_id', $product->id)->exists()) {
+            if ($product->batches()->exists() || $opening?->approved_at || PurchaseLine::where('product_id', $product->id)->exists() || DeliveryLine::where('product_id', $product->id)->exists()) {
                 throw ValidationException::withMessages(['product' => 'Produk sudah memiliki histori stok atau transaksi dan tidak dapat dihapus, meskipun stoknya nol.']);
             }
             $product->prices()->delete();
@@ -67,6 +70,9 @@ class DeleteMasterData
             $location = Location::whereKey($location->id)->lockForUpdate()->firstOrFail();
             if (Purchase::where('truck_id', $location->id)->exists() || PurchaseLine::where('origin_id', $location->id)->exists() || PurchaseReceiptEntry::where('location_id', $location->id)->exists()) {
                 throw ValidationException::withMessages(['location' => 'Lokasi masih digunakan pada dokumen pembelian.']);
+            }
+            if (Delivery::where('truck_id', $location->id)->orWhere('origin_id', $location->id)->exists() || DeliveryStop::where('location_id', $location->id)->exists()) {
+                throw ValidationException::withMessages(['location' => 'Lokasi sudah digunakan pada dokumen pengiriman.']);
             }
             if ($location->employees()->exists()) {
                 throw ValidationException::withMessages(['location' => 'Lokasi masih memiliki penempatan pegawai. Pindahkan seluruh penempatan pegawai terlebih dahulu.']);
@@ -84,6 +90,9 @@ class DeleteMasterData
             $partner = Partner::whereKey($partner->id)->lockForUpdate()->firstOrFail();
             if ($partner->is_active) {
                 throw ValidationException::withMessages(['partner' => 'Nonaktifkan Mitra terlebih dahulu sebelum menghapusnya.']);
+            }
+            if (DeliveryStop::where('partner_id', $partner->id)->exists()) {
+                throw ValidationException::withMessages(['partner' => 'Mitra sudah digunakan pada dokumen pengiriman atau tagihan.']);
             }
             $this->deleteGalleryRecord($partner);
         });

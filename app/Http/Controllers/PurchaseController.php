@@ -7,6 +7,7 @@ use App\Http\Requests\ResolvePurchaseRequest;
 use App\Http\Requests\SaveLetterClassificationRequest;
 use App\Http\Requests\SavePurchaseReceiptRequest;
 use App\Http\Requests\SavePurchaseRequest;
+use App\Models\MasterData\Delivery;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\LetterClassification;
 use App\Models\MasterData\Location;
@@ -136,7 +137,7 @@ class PurchaseController extends Controller
             if ($p->closed_at) {
                 return;
             }
-            if (! $p->received_at || ($p->has_discrepancy && ! $p->resolved_at)) {
+            if (! $p->received_at || ($p->has_discrepancy && ! $p->resolved_at) || Delivery::where('purchase_id', $p->id)->whereNull('returned_at')->exists()) {
                 throw ValidationException::withMessages(['purchase' => 'Sahkan penerimaan dan selesaikan tindak lanjut selisih sebelum menutup perjalanan.']);
             }
             $p->forceFill(['status' => 'closed', 'closed_at' => now(), 'closed_by' => $request->user()->id])->save();
@@ -195,7 +196,7 @@ class PurchaseController extends Controller
     /** @return array<string,mixed> */
     private function detailed(Purchase $p, Request $request, bool $financial = true): array
     {
-        $p->load(['classification', 'driver', 'truck', 'lines.product', 'lines.origin', 'lines.allocations.batch', 'lines.receipts.location']);
+        $p->load(['classification', 'driver', 'truck', 'lines.product', 'lines.origin', 'lines.allocations.batch', 'lines.receipts.location', 'lines.receipts.corrections']);
 
         return $this->record($p, $request, $financial);
     }
@@ -209,7 +210,7 @@ class PurchaseController extends Controller
         if ($p->relationLoaded('lines')) {
             $costs = $can ? $this->costs($p->lines->pluck('product_id')->all()) : [];
             $data['lines'] = $p->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);
-            $data['entries'] = $p->lines->flatMap(fn ($l) => $l->receipts->map(fn ($r) => ['id' => $r->uuid, 'line_id' => $l->uuid, 'kind' => $r->kind, 'location' => $option($r->location), ...$r->only(['filled', 'empty', 'damaged']), ...($can ? array_map(fn ($v) => (string) $v, $r->only(['filled_capital', 'empty_capital', 'damaged_capital'])) : [])]))->values();
+            $data['entries'] = $p->lines->flatMap(fn ($l) => $l->receipts->map(fn ($r) => ['id' => $r->uuid, 'line_id' => $l->uuid, 'kind' => $r->kind, 'location' => $option($r->location), ...array_intersect_key($r->effectiveValues(), array_flip(['filled', 'empty', 'damaged'])), ...($can ? array_map(fn ($v) => (string) $v, array_intersect_key($r->effectiveValues(), array_flip(['filled_capital', 'empty_capital', 'damaged_capital']))) : [])]))->values();
         }
 
         return $data;
@@ -218,12 +219,13 @@ class PurchaseController extends Controller
     /** @param list<int> $products @return array<int,array<string,array<string,int>>> */
     private function costs(array $products): array
     {
-        $rows = PurchaseReceiptEntry::query()->join('purchase_lines', 'purchase_lines.id', '=', 'purchase_receipt_entries.purchase_line_id')->join('purchases', 'purchases.id', '=', 'purchase_lines.purchase_id')->whereIn('purchase_lines.product_id', $products)->whereNotNull('purchases.received_at')->whereIn('kind', ['refill', 'new'])->orderByDesc('purchases.receipt_date')->orderByDesc('purchase_receipt_entries.id')->select('purchase_receipt_entries.*', 'purchase_lines.product_id')->get();
+        $rows = PurchaseReceiptEntry::query()->with('corrections')->join('purchase_lines', 'purchase_lines.id', '=', 'purchase_receipt_entries.purchase_line_id')->join('purchases', 'purchases.id', '=', 'purchase_lines.purchase_id')->whereIn('purchase_lines.product_id', $products)->whereNotNull('purchases.received_at')->whereIn('kind', ['refill', 'new'])->orderByDesc('purchases.receipt_date')->orderByDesc('purchase_receipt_entries.id')->select('purchase_receipt_entries.*', 'purchase_lines.product_id')->get();
         $result = [];
         foreach ($rows as $r) {
+            $values = $r->effectiveValues();
             foreach (['filled', 'empty', 'damaged'] as $c) {
-                if ($r->$c > 0 && ! isset($result[$r->product_id][$r->kind.'_'.$c])) {
-                    $result[$r->product_id][$r->kind.'_'.$c] = ['total' => (int) $r->{$c.'_capital'}, 'quantity' => (int) $r->$c];
+                if ($values[$c] > 0 && ! isset($result[$r->product_id][$r->kind.'_'.$c])) {
+                    $result[$r->product_id][$r->kind.'_'.$c] = ['total' => (int) $values[$c.'_capital'], 'quantity' => (int) $values[$c]];
                 }
             }
         }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\MasterData\Delivery;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\LetterClassification;
 use App\Models\MasterData\Location;
@@ -32,7 +33,7 @@ class SavePurchase
             }
             if ($purchase) {
                 $purchase = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
-                if ($purchase->departed_at) {
+                if ($purchase->departed_at || Delivery::where('purchase_id', $purchase->id)->whereNotNull('departed_at')->exists()) {
                     throw ValidationException::withMessages(['purchase' => 'Pembelian yang sudah berangkat tidak dapat diubah.']);
                 }
             }
@@ -101,8 +102,11 @@ class SavePurchase
                     foreach ($balances as $balance) {
                         $take = min($remaining, (int) $balance->quantity);
                         $batch = $balance->batch;
+                        if ($condition === 'damaged' && $batch->damaged_capital === null) {
+                            throw ValidationException::withMessages(['lines' => 'Modal batch bocor belum dinilai. Selesaikan penilaian sebelum penggantian gratis.']);
+                        }
                         $offset = (int) PurchaseAllocation::where('stock_batch_id', $batch->id)->where('condition', $condition)->sum('quantity');
-                        $capital = self::portion((int) $batch->{$condition.'_capital'}, max(1, (int) $batch->$condition), $offset, $take);
+                        $capital = $batch->{$condition.'_capital'} === null ? null : self::portion((int) $batch->{$condition.'_capital'}, max(1, (int) $batch->$condition), $offset, $take);
                         $allocation = $line->allocations()->create(['stock_batch_id' => $batch->id, 'origin_id' => $line->origin_id, 'condition' => $condition, 'quantity' => $take, 'capital' => $capital]);
                         $this->move($purchase, $actor, $batch->id, $line->origin_id, $condition, 'location', -$take, 'departure', 'depart-out:'.$allocation->id, $purchase->departure_date->format('Y-m-d'));
                         $this->move($purchase, $actor, $batch->id, $purchase->truck_id, $condition, 'transit', $take, 'departure', 'depart-transit:'.$allocation->id, $purchase->departure_date->format('Y-m-d'));

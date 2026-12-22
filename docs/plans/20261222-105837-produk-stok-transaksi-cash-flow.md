@@ -3,7 +3,7 @@
 ## Checkpoint
 
 - Tanggal: 22 Desember 2026, WITA.
-- Checkpoint terkini: tahap 2 selesai dan sudah di-commit (`3dba90d` mockup, `96e4fa6` implementasi). Migration/permission lokal dan verifikasi sudah selesai. Pengguna menunda audit semua tahap ke akhir dan mengizinkan kelanjutan tanpa menunggu persetujuan wireframe/FigCraft per tahap. Tahap 3 memiliki eksplorasi, wireframe dan mockup awal; keputusan bisnis serta langkah berikutnya ada pada bagian terakhir.
+- Checkpoint terkini: tahap 3 sudah terintegrasi dan telah diperintahkan untuk di-commit beserta artefak, pengujian, catatan rilis dan checkpoint. Audit pengguna tetap di akhir. Setelah commit, buat MVS untuk tahap 4 (Kasir, penggantian bocor, koreksi): langsung kode produksi, tanpa FigCraft maupun wireframe; keputusan bisnis penting yang belum jelas tetap ditanyakan. Rincian hasil dan batas verifikasi ada pada bagian terakhir.
 - Riwayat: pengguna menerima mockup tahap 2, meminta implementasi kode, lalu menyetujui spesifikasi final dengan “Setuju, implementasikan”. Keputusan modal per kondisi sudah diterapkan; tidak perlu mengulang pertanyaan tahap 2.
 - Kelanjutan terakhir: 22 Desember 2026 sekitar 11.10 WITA; pengguna meminta melanjutkan sesi yang terhenti tanpa mengulang. Pemeriksaan akhir dilanjutkan dari artefak yang sudah tersimpan.
 - Status: fitur Produk, harga, fondasi stok/batch, dan saldo awal dinyatakan selesai untuk saat ini oleh pengguna pada 22 Desember 2026, setelah koreksi toolbar dan empty state Batch.
@@ -17,7 +17,7 @@
 - Lingkup hanya Produk, Stok, Transaksi, Cash Flow dan pendukung yang berkaitan langsung.
 - Agent bertindak sebagai system analyst dan senior Laravel developer. Diskusikan aturan bisnis yang belum jelas; jangan menetapkannya sendiri.
 - Baca AGENTS.md, AGENT_RULES.md, FEATURE_WORKFLOW.md dan aturan terkait pada awal tugas. DESIGN.md dan token aplikasi menjadi acuan visual.
-- Pembahasan tampilan diakhiri wireframe, dilanjutkan FigCraft dan mockup runnable. Instruksi terbaru pengguna mengizinkan kelanjutan tanpa menunggu persetujuan per tahap. Keputusan bisnis penting yang belum jelas tetap ditanyakan.
+- Artefak tahap 1–3 tetap dipertahankan. Untuk tahap 4, instruksi terbaru pengguna menggantikan gerbang visual: langsung kode produksi tanpa FigCraft maupun wireframe, tanpa mengulang tahap mockup terpisah atau menunggu persetujuan desain. Keputusan bisnis penting yang belum jelas tetap ditanyakan; DESIGN.md dan komponen proyek tetap wajib diikuti.
 - Kerjakan per tahap, laporkan hasil, verifikasi dan langkah audit mandiri. Sesuai instruksi terbaru, audit pengguna ditunda ke tahap akhir dan tidak menjadi gerbang kelanjutan setiap tahap.
 - Referensi berbayar hanya inspirasi; gunakan komponen proyek atau alternatif gratis berlisensi sesuai.
 - Simpan plan/checkpoint di docs/plans/{datetime}-{feature}.md. Perbarui status, hasil, audit, koreksi, dan langkah selanjutnya.
@@ -109,8 +109,8 @@
 
 1. Produk, harga terpusat, detail stok/batch, dan saldo awal: selesai untuk saat ini, diterima pengguna setelah koreksi terakhir.
 2. Pembelian Pertamina, surat jalan, penerimaan: implementasi produksi dan verifikasi selesai, sudah di-commit; audit pengguna ditunda ke akhir sesuai instruksi terbaru. Pembayaran tetap tahap Keuangan, distribusi langsung ke Mitra tetap tahap 3.
-3. Pengiriman Mitra, supir/mobile/offline, pengembalian: eksplorasi, wireframe dan mockup awal tersedia; lanjut implementasi tanpa menunggu persetujuan desain per tahap sesuai instruksi terbaru.
-4. Kasir, penggantian bocor, koreksi: belum wireframe/mockup.
+3. Pengiriman Mitra, supir/mobile/offline, pengembalian: implementasi produksi terintegrasi, termasuk tagihan, perjalanan gabungan, pemulihan dan koreksi khusus. Siap audit akhir; batas perangkat nyata/konkurensi MySQL tetap tercatat.
+4. Kasir, penggantian bocor, koreksi: tahap berikutnya. Langsung kode produksi tanpa FigCraft maupun wireframe sesuai instruksi terbaru; klarifikasi keputusan bisnis yang belum ditentukan sebelum mengerjakan bagian yang bergantung padanya.
 5. Kas/rekening, pembayaran, utang/piutang, pinjaman, laporan: belum wireframe/mockup.
 
 ## Hasil tahap 1
@@ -533,3 +533,144 @@
 - Browser memeriksa perjalanan gabungan: setelah laporan tersimpan server, jumlah penjualan simulasi masih 0; setelah simulasi owner mengesahkan penerimaan menjadi 50; pengembalian contoh belum tersedia sebelum disahkan. Ini membuktikan interaksi mockup, bukan backend/sinkronisasi offline produksi.
 - Artefak tahap 3 baru tetap terpisah dari tiga kelompok commit tahap 2 yang diotorisasi. Tampilkan usulan commit sesuai konteks bila nanti diminta; jangan otomatis memasukkan fitur berikutnya ke commit tahap 2.
 - Berikutnya: konsolidasikan spesifikasi tahap 3 sesuai keputusan di atas, lengkapi form persiapan/pemulihan dan wireframe/FigCraftnya, implementasikan identitas pengiriman/alokasi/tagihan serta antrean IndexedDB dan offline shell; uji deduplikasi, akses tugas sendiri, pemulihan, pemrosesan tertunda penerimaan Pertamina dan pengembalian owner. Lanjut tanpa gerbang persetujuan desain baru; jangan memindahkan pembayaran atau penilaian HPP ke tahap ini.
+
+## Checkpoint lanjutan — fondasi antrean offline tahap 3
+
+- Tiga commit yang diotorisasi sudah tersimpan: `3dba90d`, `96e4fa6`, `2b75f52`. Seluruhnya menyertakan pembaruan `resources/releases/0.1.0.md` sesuai lingkup; tidak ada push atau perubahan versi.
+- Pekerjaan tahap 3 sesudah commit tersebut **belum di-commit**: FigCraft delapan frame, dua fixture, modul `resources/js/lib/delivery-offline.ts`, tes `resources/js/tests/lib/delivery-offline.test.ts`, dan pembaruan checkpoint ini. Jangan memasukkan otomatis ke commit tahap 2 yang sudah selesai.
+- FigCraft akhir diverifikasi: 8 frame, 42 komponen (tombol/Hugeicons), 164 instance; berkas native berhasil disimpan dan dibaca ulang sebagai arsip valid, 127.295 byte. Frame ponsel ditinjau dari render FigCraft setelah font Figtree dan ikon dimuat.
+
+### Modul kode yang sudah tersedia
+
+- `IndexedDeliveryOutbox` memakai IndexedDB bawaan browser, database per UUID akun, tanpa paket baru. Cache tugas dibatasi skema operasional sehingga properti harga/modal tambahan tidak ikut disimpan, termasuk pada rincian produk.
+- Validasi laporan mencakup versi tugas, tujuan/rincian yang benar, waktu penyerahan ISO, nama penerima, jumlah bulat, batas rencana, pengembalian kosong sesuai refill, dan alasan penyerahan sebagian. Pesan yang dapat ditampilkan kepada pengguna memakai Bahasa Indonesia.
+- Penulisan dinyatakan berhasil setelah transaksi IndexedDB selesai, bukan hanya request penulisannya berhasil. Jika penyimpanan tidak tersedia/gagal, modul menolak operasi; tidak beralih diam-diam ke memori lalu menampilkan klaim tersimpan.
+- Satu laporan lokal per tugas/tujuan memiliki `submission_id` tetap untuk retry. Penulisan bersamaan tidak menghasilkan dua laporan. Laporan tersimpan tidak ditimpa data berbeda. Pembaruan versi tugas tidak menimpa laporan versi lama yang belum tersinkron.
+- `DeliverySynchronizer` menahan pemanggilan ulang saat masih berjalan, memakai transport yang nantinya diikat ke API, berhenti saat akun berubah/sesi perlu login/retry, mempertahankan laporan saat jaringan gagal, serta memisahkan pending/accepted/waiting_receipt/conflict/invalid. Balasan server divalidasi; balasan lama tidak menurunkan accepted menjadi waiting_receipt.
+- Laporan accepted/waiting_receipt/conflict tidak dihapus otomatis atau dikirim ulang sebagai penyerahan baru. Penanganan pemulihan owner dan deduplikasi server tetap harus dibuat; identitas lokal saja belum cukup mencegah duplikasi lintas perangkat.
+- Acuan perilaku transaksi: [MDN — IndexedDB transaction complete](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction/complete_event) dan [Using IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB).
+
+### Hasil pemeriksaan baru
+
+- Tes modul baru **22 lulus**: kontrak laporan, data tidak sesuai, refill/tabung baru, retry identitas/waktu asli, single-flight, sesi/retry, laporan menunggu penerimaan, konflik, perubahan akun, penyimpanan tidak tersedia dan respons server tidak valid.
+- Suite frontend keseluruhan: **371 tes / 52 berkas lulus**. Setelah koreksi kecil bahasa validasi dan lifecycle fixture, tes modul 22 kasus diperiksa kembali dan lulus; tidak mengulang seluruh suite untuk koreksi tersebut.
+- `pnpm lint`, `pnpm run types:check`, format/lint scoped empat berkas, dan `git diff --check` lulus. Tidak mengubah PHP, route, permission atau database aplikasi pada pekerjaan tahap 3 ini; tidak mengklaim suite PHP dijalankan ulang.
+- Browser Chromium memeriksa IndexedDB nyata, bukan mock: properti finansial dibuang, retry identitas tetap, laporan berbeda ditolak, pergantian versi tertahan, penyimpanan saat `navigator.onLine=false`, dua penulisan bersamaan idempoten, laporan tetap ada sesudah close/reopen dan reload, akun lain kosong, ACK identitas salah ditolak, accepted tidak turun oleh balasan lama.
+- Pemeriksaan terakhir mockup: nama penerima kosong memunculkan pesan Indonesia dan fokus ke isian penerima; tidak ada error console/page baru pada pemuatan bersih. Peringatan duplicate root/key akibat hot reload fixture ditemukan dan lifecycle root/listener/navigasi diperbaiki. Tidak mengubah komponen aplikasi bersama.
+- Batas: browser uji Chromium desktop dengan viewport ponsel; belum pengujian perangkat Android Chrome atau iPhone Safari nyata. Belum ada offline shell/service worker, API pengiriman, default peran Supir, tagihan otomatis, atau integrasi stok tahap 3. Modul belum diimpor ke halaman produksi; fixture tetap simulasi memori dan tidak memakai database usaha.
+
+### Audit mandiri yang dikumpulkan untuk tahap akhir
+
+1. Mockup desktop/ponsel: bandingkan daftar, kartu tujuan, nama penerima, jumlah/waktu, error/fokus dan antrean dengan FigCraft. Uji penyerahan 45/50 dengan 45 kosong, lalu coba 44 kosong untuk memastikan ditolak.
+2. Perjalanan gabungan: laporan dapat sampai server sebelum pengesahan penerimaan, tetapi tagihan menunggu pengesahan; tanggal penyerahan asli tetap digunakan. Bedakan label tersimpan di perangkat dan tersimpan server.
+3. Setelah integrasi produksi tersedia: siapkan tugas online di Android Chrome dan iPhone Safari, putus jaringan, simpan laporan, tutup/buka ulang aplikasi, sambungkan kembali, pastikan satu laporan/satu tagihan. Jangan menyamakan uji antrean IndexedDB saat ini dengan kelulusan alur aplikasi offline tersebut.
+4. Setelah pemulihan owner tersedia: pulihkan dengan alasan, lalu sinkronkan perangkat lama; pastikan konflik terlihat dan tidak ada stok/tagihan ganda. Periksa pemisahan akun, larangan harga/modal supir dan label modal tabung kosong belum dinilai.
+
+### Kelanjutan konkret
+
+- Lengkapi spesifikasi/visual form persiapan pengiriman dan pemulihan, lalu backend dokumen/alokasi FIFO/tagihan dan kaitan pembelian gabungan. Tidak perlu menunggu persetujuan desain baru.
+- Integrasikan modul antrean yang sudah ada; jangan menulis ulang IndexedDB/synchronizer dari awal. Transport harus menyaring data finansial dan menegakkan pemilik tugas, versi serta deduplikasi di server.
+- Tambahkan offline shell/service worker yang tidak mencache halaman keuangan atau respons akun lain, kemudian hubungkan lifecycle online/visibility/open dan UI status/retry. Verifikasi offline reload nyata serta pembatasan sesi pada dua browser sasaran.
+- Pertahankan aturan: sisa hanya gudang, pengembalian tersedia setelah owner mengesahkan, pembayaran tetap tahap Keuangan, modal/HPP tabung kosong belum dinilai. Tahap 3 belum selesai dan belum siap audit fungsional produksi penuh.
+
+## Kelanjutan tahap 3 — integrasi produksi dan rekonsiliasi owner
+
+### Keputusan tambahan pengguna
+
+- Jika penerimaan Isi aktual lebih sedikit dari laporan penyerahan: owner merekonsiliasi, lalu memakai **koreksi khusus laporan/penerimaan dengan alasan dan jejak audit**, sebelum tagihan konflik diproses. Dokumen disahkan tetap tidak dibuka melalui edit biasa.
+- Koreksi penerimaan: owner mengisi **jumlah aktual dan total modal terkoreksi per kondisi**. Histori/modal batch lama tetap tersimpan. Sistem hanya merevisi stok yang belum diproses; koreksi yang menyentuh barang terjual/terproses ditahan ke tahap Keuangan.
+- Penggantian bocor gratis tetap mempertahankan asal dan modal sumber; koreksi tidak boleh memperbesar penggantian melewati tabung bocor asal.
+
+### Hasil implementasi pada working tree (belum di-commit)
+
+- Dokumen Pengiriman, tujuan/rincian, alokasi FIFO dan mutasi beridentitas `delivery_id`, laporan, konflik lintas perangkat, tagihan terkait, pengembalian, serta catatan koreksi terpisah dari Pembelian dan Saldo awal.
+- Harga aktif Mitra/jatuh tempo dikunci pada pengesahan keberangkatan; supir hanya menerima DTO operasional. Default Supir hanya tugas sendiri, Kasir operasi persiapan/pengembalian/tagihan total, owner pengesahan/pemulihan/koreksi. Pengaturan izin lama dipertahankan saat seeder diulang.
+- Penerimaan gabungan tetap di Perjalanan; laporan dapat ditampung server sebelumnya. Setelah pengesahan, server mengalokasikan **jumlah benar-benar diserahkan**, memproses stok/tagihan dan mempertahankan waktu asli. Sisa tidak dialihkan ke Mitra lain. Pembelian biasa tetap langsung menempatkan stok lokasi seperti tahap 2.
+- Penerimaan aktual yang tidak cukup tidak dibatalkan hanya karena laporan: stok aktual disimpan, laporan menjadi konflik tanpa tagihan parsial tersembunyi. Owner dapat mengoreksi laporan yang belum diproses, atau merevisi penerimaan yang belum dikonsumsi.
+- Revisi penerimaan membalik posisi batch yang belum diproses dan membuat batch revisi bersumber pada histori. Nilai batch lama tidak ditimpa. Jumlah/modal efektif dan saran modal Pembelian membaca revisi; surat operasional tetap menyaring keuangan.
+- Tabung kosong hasil refill membuat batch dengan modal **NULL / belum dinilai**, bukan nol. Pengembalian yang berubah kondisi juga belum dinilai. Nilai belum dinilai dipertahankan pada alokasi pembelian berikutnya; penggantian gratis dari bocor yang belum dinilai ditahan agar tidak mengarang modal sumber.
+- Halaman produksi: daftar/form/detail Pengiriman, Tugas saya, penyerahan, pengembalian, pemulihan owner, rekonsiliasi/koreksi dan jejak audit, serta Tagihan pengiriman. Data master menggunakan combobox remote; semua form memakai Valibot dan FormRequest Fluent Validation.
+- IndexedDeliveryOutbox/DeliverySynchronizer checkpoint dipakai langsung, ditambah transport API, pengecekan akun/CSRF, pembaruan ACK, dan lifecycle buka/online/visibility. DTO cache memuat kondisi dan status operasional, tanpa harga/modal.
+- Shell offline generik + service worker mencache hanya shell/aset publik dari manifest build. Halaman/respons akun dan keuangan tidak masuk Cache Storage. IndexedDB tetap per UUID akun. Logout/perubahan akun mengunci tampilan lokal; penyimpanan laporan lama dipertahankan untuk akun yang benar.
+- FigCraft ditambah empat frame wireframe editable untuk persiapan, pemulihan, tagihan dan pelengkap ponsel (total 12 frame). Fixture runnable dilengkapi simulasi ketiga alur tersebut. Empat frame tambahan masih wireframe; bukan klaim kesetaraan visual penuh produksi.
+
+### Verifikasi sementara yang sudah dijalankan
+
+- Sebelum penambahan koreksi: 54 tes backend terkait Produk/Pembelian/Pengiriman, 476 assertions lulus. Suite frontend 371 tes / 52 berkas lulus.
+- Suite backend luas sempat menghasilkan 420/422 lulus; dua kegagalan berasal dari matriks izin lama yang belum memuat kelompok Pengiriman. Matriks diperbarui secara eksplisit, tidak mengurangi pemeriksaan izin. Tes terkait berikutnya 56 tes / 658 assertions lulus.
+- Tambahan pengujian koreksi laporan/penerimaan, histori modal, deduplikasi koreksi, larangan Kasir, dan pemeliharaan izin: tes Pengiriman terakhir pada titik ini 12 tes / 139 assertions lulus. Pemeriksaan akhir masih berjalan; angka ini bukan klaim seluruh suite terakhir.
+- Tes frontend antrean/transport/service worker 39 lulus, mencakup sesi, perbedaan akun, ACK setelah penerimaan, laporan yang dikoreksi owner, serta larangan mengintersep halaman keuangan/API akun. Build pernah lulus; peringatan lama ukuran chunk/impor layout/pnpm tetap dicatat, tidak disembunyikan.
+- Browser Chromium nyata pada SQLite audit `/tmp/enkos-delivery-browser-stage3.sqlite`, server audit port 8095: login Supir mengarah ke Tugas saya; tidak ada data finansial dalam tugas; persiapan service worker berhasil; **reload offline benar-benar memakai shell**; nama penerima kosong memunculkan error di kolom dan fokus; laporan tersimpan ketika jaringan diputus, bertahan setelah tab ditutup/dibuka, otomatis tersinkron ketika tersambung. Retry tidak menambah tagihan.
+- Browser menguji pemulihan owner melalui konteks akun terpisah, kemudian menyambungkan perangkat lama: konflik terlihat pada perangkat dan detail owner, tidak membentuk tagihan kedua. Pengembalian dapat disimpan dahulu, label gudang bertahan setelah reload, lalu tersedia setelah owner mengesahkan. Layout ponsel 390 px tidak overflow pada alur yang diperiksa.
+- Query audit setelah dua penyerahan dan satu pengembalian: 2 laporan, 2 tagihan, 1 konflik; stok lokasi 80, Perjalanan 20 dari awal 100 tabung. Modal batch kosong hasil tukar tetap NULL. Ini data audit, bukan database usaha.
+- Batas yang tetap berlaku: belum perangkat Android Chrome/iPhone Safari nyata; belum simulasi konkurensi dua proses MySQL. Pemeriksaan browser perjalanan gabungan/koreksi/persiapan lengkap dan pemeriksaan akhir masih dilanjutkan. Jangan menyatakan seluruh tahap selesai hanya berdasarkan checkpoint sementara ini.
+
+## Checkpoint akhir sesi — tahap 3 terintegrasi, menunggu audit pengguna/perangkat
+
+### Status dan batas lingkup
+
+- Tahap 3 kini terhubung dari halaman persiapan → pengesahan/FIFO → tugas supir/IndexedDB → API → penyerahan/tagihan → pengembalian yang disahkan owner, termasuk sumber pembelian gabungan, pemulihan perangkat dan koreksi khusus yang disepakati.
+- Ini kesiapan implementasi untuk audit akhir, **bukan klaim audit pengguna atau pengujian perangkat sasaran sudah selesai**. Pembayaran, alokasi pembayaran, HPP/laba final, penilaian tabung kosong dan koreksi yang menyentuh barang/tagihan terproses tetap tahap Keuangan.
+- Tidak mengubah dependensi, token desain, `app.version`, konfigurasi MCP, atau pekerjaan di luar lingkup. Tidak ada commit/push tahap 3. Release note belum diperbarui karena belum ada perintah commit baru.
+
+### Pemeriksaan akhir dan koreksi yang sudah ditangani
+
+- Suite backend penuh sesudah integrasi dan perbaikan migrasi: **427 tes / 3.270 assertions lulus**. Sesudah itu ditambah regresi pembulatan koreksi penggantian gratis: total modal sumber dibatasi oleh modal yang tersisa sesudah alokasi rincian lain, sehingga koreksi tidak menambah selisih rupiah. Pemeriksaan paling akhir yang mencakup perubahan ini: **Pengiriman + Pembelian 33 tes / 338 assertions lulus** (Pengiriman sendiri 15 tes / 150 assertions).
+- Suite frontend penuh: **391 tes / 55 berkas lulus**. Tambahan berikutnya menguji penahanan form pengembalian sebelum laporan diproses dan pesan jaringan Indonesia. Pemeriksaan akhir transport/waktu/tampilan terkait: **15 tes / 3 berkas lulus**. Tidak menyamakan jumlah suite penuh sebelumnya dengan suite yang belum dijalankan ulang setelah dua tambahan tersebut.
+- `pnpm lint`, `pnpm run types:check`, `vendor/bin/pint --dirty --format agent`, format scoped, pemeriksaan token/ikon/fokus halaman baru, `git diff --check` dan build terakhir lulus. Build masih menampilkan peringatan lama ukuran chunk, impor layout statis/dinamis, dan deprecation pnpm; tidak mengubah hal lain untuk menyembunyikannya.
+- Format waktu koreksi mempertahankan instant asli, termasuk detik/milidetik, ketika owner hanya mengubah kolom lain. Ada tiga tes regresi waktu. Browser membuktikan waktu `18:00:05` tetap `18:00:05` setelah koreksi jumlah dan pemrosesan tagihan belakangan.
+- Pada draft, label jatuh tempo menyatakan rencana; setelah berangkat menyatakan terkunci. Owner melihat harga aktif/terkunci; kasir dan DTO tugas tidak memuat harga satuan. Form pengembalian tidak ditawarkan sebelum semua laporan berstatus diproses server.
+- Pesan gagal jaringan/persiapan offline diterjemahkan ke Indonesia; kegagalan penyimpanan tetap tidak boleh dinyatakan berhasil atau dialihkan diam-diam ke memori.
+
+### Hasil MySQL lokal aplikasi
+
+- Percobaan pertama akses MySQL dibatasi sandbox; perintah diulang dengan izin eksekusi yang sesuai.
+- Migrasi sempat berhenti karena nama indeks unik konflik bawaan terlalu panjang untuk MySQL. Diperbaiki menjadi `delivery_conflict_submission_unique`. Migrasi dibuat dapat dilanjutkan dari tabel yang sudah terbentuk, melengkapi indeks/foreign key dan melewati perubahan nullable yang sudah diterapkan. **Tidak menghapus tabel/data untuk mengulangnya.** Regresi kelanjutan migrasi dengan dokumen/stok yang sudah ada lulus.
+- Migrasi `2026_12_22_172452_create_delivery_inventory_tables.php` dan `RolesAndPermissionsSeeder` kemudian berhasil diterapkan pada MySQL lokal aplikasi. Boost memverifikasi indeks unik dan kedua foreign key tabel konflik.
+- Query read-only Boost setelah migrasi/seeder: **purchases=0, deliveries=0, reports=0, sales=0, permission Pengiriman/Tagihan=10**. Tidak ada transaksi contoh dimasukkan ke database usaha.
+
+### Bukti browser tambahan
+
+- Form persiapan produksi menyimpan draft, mempertahankan label lokasi/supir/truk/Mitra/produk saat dibuka untuk edit, memfokuskan `origin_id` pada pengiriman kosong, dan tidak overflow pada 390 px.
+- Pemulihan owner dilakukan melalui konteks browser terpisah dari perangkat supir. Sinkronisasi laporan lama menghasilkan satu konflik yang dapat diperiksa owner, tanpa tagihan kedua.
+- Pengembalian disimpan sebagai catatan dahulu; label gudang tersimpan tetap tampil sesudah reload. Setelah pengesahan owner, mutasi lokasi/Perjalanan sesuai jumlah, dan aksi pengembalian dikunci.
+- Koreksi penerimaan lewat halaman produksi: catatan empat Isi direvisi menjadi lima dengan modal Rp525.000; batch lama Rp400.000 tetap histori, batch revisi menjadi sumber alokasi dan satu tagihan. UI jejak audit menampilkan pelaku/waktu/alasan serta nilai sebelum/sesudah.
+- Perjalanan gabungan kedua diuji melalui halaman produksi: laporan diterima server sebelum penerimaan, owner mengoreksi penyerahan menjadi empat, lalu mengesahkan penerimaan lima melalui halaman Pembelian. Server otomatis membentuk tagihan **Rp600.000**, menyisakan **1 Isi + 4 Kosong** di Perjalanan; waktu penyerahan asli tidak berubah.
+- Logout melalui menu aplikasi menghapus penanda akun aktif. Membuka shell secara offline setelah logout tidak memperlihatkan tugas akun sebelumnya; antrean per akun tetap tersimpan untuk pemiliknya.
+- Mockup rekonsiliasi tambahan diuji pada ponsel: validasi/fokus, simulasi revisi dan label bahwa transaksi hanya simulasi, tanpa error JavaScript atau overflow pada pemuatan yang diperiksa.
+- Artefak tangkapan layar audit berada di `.playwright-mcp` yang diabaikan Git. Database audit tetap `/tmp/enkos-delivery-browser-stage3.sqlite`, terpisah dari MySQL usaha.
+
+### Artefak dan lingkungan kelanjutan
+
+- FigCraft final tahap 3: **14 frame**, arsip native valid **134.330 byte**. Delapan frame awal dan enam wireframe pelengkap (persiapan, pemulihan, tagihan, ponsel, koreksi laporan dan revisi penerimaan). Frame pelengkap berupa wireframe editable; tidak diklaim sebagai pembandingan piksel seluruh halaman produksi.
+- Fixture runnable tetap `resources/js/tests/fixtures/delivery-preview.html` + `.tsx`; ada persiapan, tabung+gas/penyimpanan, pemulihan, tagihan dan rekonsiliasi. Fixture tetap simulasi memori, bukan database usaha atau antrean produksi.
+- Aplikasi lokal dan Vite dijalankan kembali pada port **8082** dan **5173**; halaman login aplikasi telah diperiksa. URL Pengiriman sudah diperoleh melalui Boost: `http://localhost:8082/deliveries`.
+- Server audit sementara memakai port **8095** dan database SQLite di atas. Proses bisa berhenti lintas sesi; periksa sebelum menggunakannya. Fixture PHP audit memiliki pemeriksaan pembatas database `/tmp/enkos-delivery-browser-*` agar tidak berjalan pada database usaha.
+
+### Audit akhir yang masih harus dilakukan
+
+1. Pengguna mengaudit Owner/Kasir/Supir serta akses langsung terlarang, harga/jatuh tempo historis, FIFO, kondisi/keberadaan dan tidak ada double count.
+2. **Android Chrome dan iPhone Safari nyata**: siapkan tugas dan halaman offline saat terhubung, putus jaringan, catat, tutup/buka aplikasi, sambungkan kembali; pastikan satu laporan/satu tagihan dan waktu sebenarnya tetap. Uji Chromium dengan viewport ponsel belum menggantikan audit ini. Sinkronisasi aplikasi tertutup tidak dijanjikan.
+3. Audit perjalanan gabungan, penyerahan sebagian, pertukaran refill ukuran sama, pengembalian sebelum/sesudah pengesahan, pemulihan lalu sinkron perangkat lama, dan koreksi laporan/penerimaan yang belum diproses.
+4. Audit modal kosong/batch perubahan kondisi berlabel belum dinilai, alokasi pembelian berikutnya mempertahankan NULL, modal batch asli tidak ditimpa dan modal penggantian gratis tetap sesuai sumber.
+5. Simulasi konkurensi dua proses MySQL nyata belum dilakukan; jangan mengklaim telah diuji hanya karena penguncian transaksi dan indeks unik tersedia.
+6. Sesudah audit pengguna, perbaiki temuan di lingkup tahap 3. Jika pengguna memerintahkan commit, baca ulang `app.version`, perbarui catatan rilis sesuai kelompok commit, dan ikuti arti nomor commit yang sudah disepakati. Jangan commit/push otomatis.
+
+
+## Instruksi penutupan — commit tahap 3 dan MVS tahap 4
+
+- Pengguna: **“commit dulu, audit akan saya lakukan diakhir. setelah commit lakukan MVS tanpa membuat desain di figcraft untuk tahap 4.”** Seluruh working tree tahap 3 diotorisasi untuk disimpan; tidak ada instruksi push atau perubahan versi. Audit tahap 2/3 tetap dikumpulkan di akhir, tidak menjadi gerbang kelanjutan.
+- Klarifikasi terbaru: **“tahap 4 tanpa wireframe juga, langsung eksekusi ke kode tapi tetap bertanya dulu jika ada yang harus diputuskan.”** Tahap 4 langsung implementasi produksi, tanpa proses FigCraft/wireframe/mockup terpisah dan tanpa gerbang persetujuan visual baru. Tetap baca fakta repositori dan tanyakan keputusan bisnis penting yang belum jelas; jangan mengarang aturan.
+- Satu kelompok commit tahap 3: dokumen/halaman Pengiriman, FIFO, tugas supir offline, transport/API, perjalanan gabungan, tagihan, pengembalian, pemulihan/koreksi dan jejak audit; integrasi Produk/Pembelian/izin; pengujian; artefak tahap 3 yang sudah dibuat; checkpoint dan catatan rilis. Ini tidak mencakup implementasi tahap 4.
+- `app.version` dibaca ulang melalui Artisan sebelum commit: **0.1.0**. Catatan rilis versi tersebut diperbarui sesuai perubahan yang disimpan. Hash commit dicantumkan pada MVS setelah commit berhasil; gunakan `git log` untuk mencocokkan, jangan menuliskan hash rekaan pada commit yang sedang dibuat.
+- Jangan mengulang pemeriksaan yang sudah selesai hanya untuk commit dokumentasi/catatan rilis. Hasil dan batas verifikasi tahap 3 pada checkpoint sebelumnya tetap berlaku; pemeriksaan staged diff dan whitespace dilakukan sebelum penyimpanan.
+
+### Awal tahap 4 yang harus dibawa ke MVS
+
+1. **Tahap 4 adalah Kasir, penggantian bocor pelanggan, dan koreksi**, bukan seluruh Keuangan/Cash Flow. Kas/rekening, pembayaran umum, utang/piutang, pinjaman dan laporan tetap tahap 5, kecuali dukungan minimum yang benar-benar diperlukan dan sudah disepakati.
+2. Gunakan kembali dokumen/Tagihan tahap 3; jangan membuat tagihan kedua untuk penyerahan Pengiriman yang sudah diproses. Penjualan langsung harus mempunyai sumber/identitas sendiri; jangan menyamarkannya menjadi Pengiriman, Pembelian atau Saldo awal.
+3. Aturan tetap: refill wajib menukar tabung ukuran sama sebanyak barang diterima; FIFO; harga aktif untuk transaksi baru dan harga historis tetap; ecer wajib lunas tanpa uang muka, boleh tanpa identitas; piutang hanya Mitra dengan jatuh tempo; status pembayaran dihitung otomatis; kasir tanpa harga satuan/modal/HPP/laba.
+4. Penggantian bocor pelanggan gratis satu banding satu, wajib terkait transaksi asal dan pengesahan owner. Jumlah, kondisi, asal batch dan keberadaan stok harus tetap terpisah; jangan mengarang nilai modal/HPP yang belum dinilai.
+5. Koreksi/pembatalan penjualan dan koreksi stok memerlukan owner dan jejak audit; dokumen disahkan tidak diedit biasa. Koreksi yang menyentuh barang/tagihan/pembayaran terproses belum otomatis tersedia dari tahap 3. Perjelas kasus bisnis tersebut pada tahap terkait.
+6. Sebelum menulis bagian yang bergantung padanya, klarifikasi dukungan pembayaran minimum untuk ecer lunas, sumber kas/rekening serta hak kasir, batas transaksi/pengajuan penggantian bocor, dan akibat koreksi/pembatalan terhadap uang, tagihan dan stok. Jangan menganggap keputusan penilaian tabung/gas, HPP/laba final, saldo awal utang/piutang atau koreksi setelah pembayaran sudah selesai.
+7. **Tidak membuat FigCraft maupun wireframe untuk tahap 4.** Langsung implementasi untuk aturan yang sudah jelas; pertanyaan hanya untuk keputusan yang memang belum ditentukan setelah menelusuri kode/plan. Pengguna belum meminta kode tahap 4 pada turn penutupan ini; keluaran setelah commit adalah MVS siap salin.

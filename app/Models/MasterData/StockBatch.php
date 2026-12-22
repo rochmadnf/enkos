@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['purchase_receipt_entry_id', 'source_batch_id', 'code', 'product_id', 'opening_stock_entry_id', 'product_price_id', 'received_date', 'filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'])]
+#[Fillable(['delivery_report_id', 'purchase_receipt_entry_id', 'source_batch_id', 'code', 'product_id', 'opening_stock_entry_id', 'product_price_id', 'received_date', 'filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'])]
 class StockBatch extends Model
 {
     use HasUuids;

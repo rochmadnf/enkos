@@ -19,9 +19,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $newPartnerPermissions = [];
         $newProductPermissions = [];
         $newPurchasePermissions = [];
+        $newDeliveryPermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::DELIVERY_PERMISSIONS, true)) {
+                $newDeliveryPermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::PURCHASE_PERMISSIONS, true)) {
                 $newPurchasePermissions[] = $name;
             }
@@ -49,10 +53,15 @@ class RolesAndPermissionsSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
-                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS));
-                $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ['dashboard.view']);
+                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS));
+                $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ($name === 'Supir' ? [] : ['dashboard.view']));
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            $deliveryPermissions = $role->wasRecentlyCreated ? Access::DELIVERY_PERMISSIONS : $newDeliveryPermissions;
+            if ($deliveryPermissions !== []) {
+                $defaults = in_array($name, ['Super Admin', 'Owner'], true) ? Access::DELIVERY_PERMISSIONS : ($name === 'Supir' ? ['deliveries.tasks'] : ($name === 'Kasir' ? ['deliveries.view', 'deliveries.create', 'deliveries.update', 'deliveries.returns.update', 'sales.view'] : []));
+                $role->givePermissionTo(array_values(array_intersect($deliveryPermissions, $defaults)));
             }
             $purchasePermissions = $role->wasRecentlyCreated ? Access::PURCHASE_PERMISSIONS : $newPurchasePermissions;
             if ($purchasePermissions !== []) {

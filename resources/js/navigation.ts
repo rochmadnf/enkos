@@ -1,3 +1,6 @@
+import { index as deliveryIndex } from '@/routes/deliveries';
+import { index as driverIndex } from '@/routes/driver';
+import { index as salesIndex } from '@/routes/sales';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as productsIndex } from '@/routes/products';
 import { PackageIcon, DeliveryTruck01Icon } from '@hugeicons/core-free-icons';
@@ -27,6 +30,33 @@ export const navigationItems = [
         permission: 'dashboard.view',
         section: null,
         group: false,
+        placement: 'main',
+    },
+    {
+        title: 'Pengiriman',
+        href: deliveryIndex(),
+        icon: DeliveryTruck01Icon,
+        permission: 'deliveries.view',
+        section: 'Transaksi',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Tugas saya',
+        href: driverIndex(),
+        icon: DeliveryTruck01Icon,
+        permission: 'deliveries.tasks',
+        section: 'Transaksi',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Tagihan pengiriman',
+        href: salesIndex(),
+        icon: DeliveryTruck01Icon,
+        permission: 'sales.view',
+        section: 'Transaksi',
+        group: true,
         placement: 'main',
     },
     {

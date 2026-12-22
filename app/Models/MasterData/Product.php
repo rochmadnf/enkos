@@ -38,6 +38,11 @@ class Product extends Model
         return $this->hasMany(PurchaseLine::class);
     }
 
+    public function deliveryLines(): HasMany
+    {
+        return $this->hasMany(DeliveryLine::class);
+    }
+
     public function prices(): HasMany
     {
         return $this->hasMany(ProductPrice::class);

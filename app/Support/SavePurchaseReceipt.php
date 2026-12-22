@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\MasterData\Delivery;
 use App\Models\MasterData\Location;
 use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class SavePurchaseReceipt
 {
-    public function __construct(public SavePurchase $stock) {}
+    public function __construct(public SavePurchase $stock, public SaveDeliveryReport $deliveries) {}
 
     /** @param array<string,mixed> $data */
     public function save(Purchase $purchase, User $actor, array $data, bool $approve): void
@@ -31,6 +32,10 @@ class SavePurchaseReceipt
             }
             if ($data['receipt_date'] < $purchase->departure_date->format('Y-m-d')) {
                 throw ValidationException::withMessages(['receipt_date' => 'Tanggal penerimaan tidak boleh sebelum tanggal berangkat.']);
+            }
+            $delivery = Delivery::where('purchase_id', $purchase->id)->lockForUpdate()->first();
+            if ($delivery && ! $delivery->departed_at) {
+                throw ValidationException::withMessages(['entries' => 'Sahkan pengiriman gabungan sebelum penerimaan pembelian.']);
             }
             $lines = $purchase->lines()->with(['allocations.batch', 'receipts'])->orderBy('id')->get()->keyBy('uuid');
             Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
@@ -127,6 +132,7 @@ class SavePurchaseReceipt
                 }
             }
             $purchase->forceFill(['status' => 'received', 'received_at' => now(), 'received_by' => $actor->id])->save();
+            $this->deliveries->receivePurchase($purchase, $actor);
         }, attempts: 3);
     }
 
@@ -136,11 +142,12 @@ class SavePurchaseReceipt
         if ($values['filled'] + $values['empty'] + $values['damaged'] === 0) {
             return;
         }
+        $delivery = Delivery::where('purchase_id', $purchase->id)->first();
         $part = $entry->batches()->count() + 1;
         $batch = StockBatch::create([...$values, 'code' => 'PB-'.str_pad((string) $entry->id, 6, '0', STR_PAD_LEFT).'-'.$part, 'product_id' => $product, 'purchase_receipt_entry_id' => $entry->id, 'source_batch_id' => $source, 'product_price_id' => $price, 'received_date' => $date]);
         foreach (['filled', 'empty', 'damaged'] as $c) {
             if ($values[$c] > 0) {
-                $this->stock->move($purchase, $actor, $batch->id, $entry->location_id, $c, 'location', $values[$c], 'purchase_receipt', 'receipt:'.$batch->id.':'.$c, $date);
+                $this->stock->move($purchase, $actor, $batch->id, $delivery?->truck_id ?? $entry->location_id, $c, $delivery ? 'transit' : 'location', $values[$c], 'purchase_receipt', 'receipt:'.$batch->id.':'.$c, $date);
             }
         }
     }

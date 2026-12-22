@@ -12,7 +12,7 @@ class Access
 {
     public const DEFAULT_PASSWORD = '12345678';
 
-    public const ROLES = ['Super Admin', 'Owner', 'Admin', 'Finance', 'Kasir'];
+    public const ROLES = ['Super Admin', 'Owner', 'Admin', 'Finance', 'Kasir', 'Supir'];
 
     public const JOB_POSITION_PERMISSIONS = [
         'job-positions.view',
@@ -31,7 +31,10 @@ class Access
 
     public const PURCHASE_PERMISSIONS = ['purchases.view', 'purchases.create', 'purchases.update', 'purchases.receipts.update', 'purchases.approve', 'purchases.capital.view', 'purchases.close', 'purchases.classifications.manage'];
 
+    public const DELIVERY_PERMISSIONS = ['deliveries.correct', 'deliveries.view', 'deliveries.create', 'deliveries.update', 'deliveries.approve', 'deliveries.returns.update', 'deliveries.recover', 'deliveries.tasks', 'deliveries.prices.view', 'sales.view'];
+
     public const PERMISSIONS = [
+        ...self::DELIVERY_PERMISSIONS,
         ...self::PURCHASE_PERMISSIONS,
         ...self::PRODUCT_PERMISSIONS,
         'dashboard.view',
@@ -65,6 +68,7 @@ class Access
                 'locations.view' => 'locations.index',
                 'partners.view' => 'partners.index',
                 'products.view' => 'products.index', 'purchases.view' => 'purchases.index',
+                'deliveries.view' => 'deliveries.index', 'deliveries.tasks' => 'driver.index', 'sales.view' => 'sales.index',
                 'settings.view' => 'settings.application.edit',
             ] as $permission => $route
         ) {
