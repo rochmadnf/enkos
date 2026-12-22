@@ -27,7 +27,7 @@ class ProductController extends Controller
 {
     private function query(?string $location): Builder
     {
-        $query = Product::query()->withExists(['openingStock', 'batches', 'openingStock as approved_opening_exists' => fn (Builder $query) => $query->whereNotNull('approved_at')]);
+        $query = Product::query()->withExists(['openingStock', 'purchaseLines', 'batches', 'openingStock as approved_opening_exists' => fn (Builder $query) => $query->whereNotNull('approved_at')]);
         foreach (StockBalance::CONDITIONS as $condition) {
             $query->withSum(['balances as '.$condition.'_quantity' => fn (Builder $q) => $q->where('condition', $condition)->where('whereabouts', 'location')->when($location, fn (Builder $q) => $q->whereHas('location', fn (Builder $q) => $q->where('uuid', $location)))], 'quantity');
         }
@@ -65,7 +65,7 @@ class ProductController extends Controller
     {
         DB::transaction(function () use ($request, $product): void {
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
-            if ($request->validated('size') !== Product::normalizeSize($product->size) && ($product->openingStock()->exists() || $product->batches()->exists())) {
+            if ($request->validated('size') !== Product::normalizeSize($product->size) && ($product->openingStock()->exists() || $product->batches()->exists() || $product->purchaseLines()->exists())) {
                 throw ValidationException::withMessages(['size' => 'Ukuran tabung terkunci karena produk sudah memiliki catatan saldo awal atau stok.']);
             }
             $product->update($request->validated());
@@ -113,9 +113,9 @@ class ProductController extends Controller
                 (int) $rows->where('condition', 'damaged')->where('whereabouts', 'location')->sum('quantity'),
                 (int) $rows->where('whereabouts', 'transit')->sum('quantity')]];
         })->values();
-        $batches = $product->batches()->with(['price', 'balances.location'])->when($location, fn (Builder $q) => $q->whereHas('balances.location', fn (Builder $q) => $q->where('uuid', $location)))->get()->map(function (StockBatch $batch) use ($request, $location): array {
+        $batches = $product->batches()->with(['price', 'balances.location', 'receipt.line.purchase', 'sourceBatch'])->when($location, fn (Builder $q) => $q->whereHas('balances.location', fn (Builder $q) => $q->where('uuid', $location)))->get()->map(function (StockBatch $batch) use ($request, $location): array {
             $positions = $batch->balances->when($location, fn ($rows) => $rows->filter(fn ($b) => $b->location->uuid === $location));
-            $row = ['id' => $batch->uuid, 'code' => $batch->code, 'received_date' => $batch->received_date->format('d/m/Y'), 'initial' => $batch->filled + $batch->empty + $batch->damaged, 'remaining' => (int) $positions->sum('quantity'), 'stock' => [(int) $positions->where('condition', 'filled')->sum('quantity'), (int) $positions->where('condition', 'empty')->sum('quantity'), (int) $positions->where('condition', 'damaged')->sum('quantity')], 'location' => $positions->pluck('location.name')->unique()->implode(', '), 'source' => 'Saldo awal'];
+            $row = ['id' => $batch->uuid, 'code' => $batch->code, 'received_date' => $batch->received_date->format('d/m/Y'), 'initial' => $batch->filled + $batch->empty + $batch->damaged, 'remaining' => (int) $positions->sum('quantity'), 'stock' => [(int) $positions->where('condition', 'filled')->sum('quantity'), (int) $positions->where('condition', 'empty')->sum('quantity'), (int) $positions->where('condition', 'damaged')->sum('quantity')], 'location' => $positions->pluck('location.name')->unique()->implode(', '), 'source' => ($batch->receipt?->line?->purchase?->number ?? 'Saldo awal').($batch->sourceBatch ? ' · Asal '.$batch->sourceBatch->code : '')];
             if ($request->user()->can('products.capital.view')) {
                 $row['capital'] = (string) ($batch->filled_capital + $batch->empty_capital + $batch->damaged_capital);
             }
@@ -125,7 +125,9 @@ class ProductController extends Controller
 
             return $row;
         });
-        $movements = StockMovement::with(['location', 'batch'])->whereHas('batch', fn (Builder $q) => $q->where('product_id', $product->id))->when($location, fn (Builder $q) => $q->whereHas('location', fn (Builder $q) => $q->where('uuid', $location)))->orderByDesc('occurred_date')->orderByDesc('id')->get()->map(fn (StockMovement $m): array => ['id' => $m->id, 'title' => 'Saldo awal', 'detail' => $m->location->name.' · '.$m->batch->code, 'date' => $m->occurred_date->format('d/m/Y'), 'qty' => '+'.$m->quantity.' '.['filled' => 'isi', 'empty' => 'kosong', 'damaged' => 'bocor'][$m->condition]]);
+        $movements = StockMovement::with(['location', 'batch', 'purchase'])->whereHas('batch', fn (Builder $q) => $q->where('product_id', $product->id))->when($location, fn (Builder $q) => $q->whereHas('location', fn (Builder $q) => $q->where('uuid', $location)))->orderByDesc('occurred_date')->orderByDesc('id')->get()->map(fn (StockMovement $m): array => ['id' => $m->id, 'title' => $m->purchase ? match ($m->type) {
+            'departure' => 'Keberangkatan', 'supplier_exchange' => 'Penukaran Pertamina', default => 'Penerimaan pembelian'
+        } : 'Saldo awal', 'detail' => $m->location->name.' · '.$m->batch->code.($m->purchase ? ' · '.$m->purchase->number : ''), 'date' => $m->occurred_date->format('d/m/Y'), 'qty' => ($m->quantity > 0 ? '+' : '').$m->quantity.' '.['filled' => 'isi', 'empty' => 'kosong', 'damaged' => 'bocor'][$m->condition]]);
         $props = ['record' => ProductResource::make($record), 'locationRows' => $locations, 'batchRows' => $batches, 'movements' => $movements, 'filters' => $request->safe()->only(['location_id', 'tab']), 'selectedLocation' => $this->selectedLocation($location)];
         if ($request->user()->can('products.prices.view')) {
             $props['priceHistory'] = $product->prices()->with('author:id,name')->orderByDesc('id')->get()->map(fn (ProductPrice $price): array => ['id' => $price->id, 'prices' => $price->only(ProductPrice::FIELDS), 'created_at' => $price->created_at->format('d/m/Y H:i'), 'author' => $price->author->name]);

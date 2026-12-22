@@ -29,7 +29,10 @@ class Access
 
     public const PRODUCT_PERMISSIONS = ['products.view', 'products.create', 'products.update', 'products.delete', 'products.prices.view', 'products.prices.update', 'products.capital.view', 'products.opening-stock.manage'];
 
+    public const PURCHASE_PERMISSIONS = ['purchases.view', 'purchases.create', 'purchases.update', 'purchases.receipts.update', 'purchases.approve', 'purchases.capital.view', 'purchases.close', 'purchases.classifications.manage'];
+
     public const PERMISSIONS = [
+        ...self::PURCHASE_PERMISSIONS,
         ...self::PRODUCT_PERMISSIONS,
         'dashboard.view',
         'users.view',
@@ -61,7 +64,7 @@ class Access
                 'employees.view' => 'employees.index',
                 'locations.view' => 'locations.index',
                 'partners.view' => 'partners.index',
-                'products.view' => 'products.index',
+                'products.view' => 'products.index', 'purchases.view' => 'purchases.index',
                 'settings.view' => 'settings.application.edit',
             ] as $permission => $route
         ) {

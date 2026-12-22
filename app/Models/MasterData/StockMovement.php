@@ -6,12 +6,17 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['stock_batch_id', 'location_id', 'condition', 'whereabouts', 'type', 'quantity', 'occurred_date', 'created_by'])]
+#[Fillable(['purchase_id', 'event_key', 'stock_batch_id', 'location_id', 'condition', 'whereabouts', 'type', 'quantity', 'occurred_date', 'created_by'])]
 class StockMovement extends Model
 {
     protected function casts(): array
     {
         return ['occurred_date' => 'date'];
+    }
+
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
     }
 
     public function location(): BelongsTo

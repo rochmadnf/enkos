@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\PurchaseListingRequest;
+use App\Http\Requests\ResolvePurchaseRequest;
+use App\Http\Requests\SaveLetterClassificationRequest;
+use App\Http\Requests\SavePurchaseReceiptRequest;
+use App\Http\Requests\SavePurchaseRequest;
+use App\Models\MasterData\Employee;
+use App\Models\MasterData\LetterClassification;
+use App\Models\MasterData\Location;
+use App\Models\MasterData\Product;
+use App\Models\MasterData\Purchase;
+use App\Models\MasterData\PurchaseReceiptEntry;
+use App\Support\SavePurchase;
+use App\Support\SavePurchaseReceipt;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class PurchaseController extends Controller
+{
+    public function index(PurchaseListingRequest $request): Response
+    {
+        $filters = $request->safe()->only(['keyword', 'status', 'period', 'page', 'per_page']);
+        $query = Purchase::with(['driver', 'truck', 'classification'])->orderByDesc('order_date')->orderByDesc('id');
+        if ($keyword = $filters['keyword'] ?? null) {
+            $query->where(fn ($q) => $q->where('number', 'like', '%'.$keyword.'%')->orWhere('reference', 'like', '%'.$keyword.'%'));
+        }
+        if ($status = $filters['status'] ?? null) {
+            $query->where('status', $status);
+        }
+        if ($period = $filters['period'] ?? null) {
+            $query->whereBetween('order_date', [$period.'-01', Carbon::parse($period.'-01')->endOfMonth()->toDateString()]);
+        }
+
+        return inertia('purchases/index', ['resources' => JsonResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)->through(fn ($p) => $this->record($p, $request))), 'filters' => $filters, 'classifications' => $request->user()->can('purchases.classifications.manage') ? LetterClassification::orderBy('code')->get()->map(fn ($c) => ['id' => $c->uuid, 'code' => $c->code, 'name' => $c->name]) : []]);
+    }
+
+    public function create(): Response
+    {
+        return inertia('purchases/form', ['record' => null, 'submissionId' => (string) Str::uuid()]);
+    }
+
+    public function edit(Request $request, Purchase $purchase): Response|RedirectResponse
+    {
+        if ($purchase->departed_at) {
+            return to_route('purchases.show', $purchase);
+        }
+
+        return inertia('purchases/form', ['record' => $this->detailed($purchase, $request), 'submissionId' => $purchase->submission_id]);
+    }
+
+    public function show(Request $request, Purchase $purchase): Response
+    {
+        return inertia('purchases/show', ['record' => $this->detailed($purchase, $request)]);
+    }
+
+    public function store(SavePurchaseRequest $request, SavePurchase $save): RedirectResponse
+    {
+        $purchase = DB::transaction(function () use ($request, $save): Purchase {
+            $p = $save->draft(null, $request->user(), $request->validated());
+            if ($request->boolean('approve')) {
+                $save->depart($p, $request->user());
+            }
+
+            return $p;
+        }, attempts: 3);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? 'Keberangkatan berhasil disahkan.' : 'Draf pembelian berhasil disimpan.']);
+
+        return to_route('purchases.show', $purchase);
+    }
+
+    public function update(SavePurchaseRequest $request, Purchase $purchase, SavePurchase $save): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $purchase, $save): void {
+            $save->draft($purchase, $request->user(), $request->validated());
+            if ($request->boolean('approve')) {
+                $save->depart($purchase, $request->user());
+            }
+        }, attempts: 3);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? 'Keberangkatan berhasil disahkan.' : 'Draf pembelian berhasil disimpan.']);
+
+        return to_route('purchases.show', $purchase);
+    }
+
+    public function depart(Request $request, Purchase $purchase, SavePurchase $save): RedirectResponse
+    {
+        $save->depart($purchase, $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Keberangkatan berhasil disahkan.']);
+
+        return to_route('purchases.show', $purchase);
+    }
+
+    public function receipt(Request $request, Purchase $purchase): Response
+    {
+        abort_if(! $purchase->departed_at || $purchase->received_at, 403);
+
+        return inertia('purchases/receipt', ['record' => $this->detailed($purchase, $request)]);
+    }
+
+    public function saveReceipt(SavePurchaseReceiptRequest $request, Purchase $purchase, SavePurchaseReceipt $save): RedirectResponse
+    {
+        $save->save($purchase, $request->user(), $request->validated(), $request->boolean('approve'));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? 'Penerimaan aktual berhasil disahkan.' : 'Draf penerimaan berhasil disimpan.']);
+
+        return to_route('purchases.show', [$purchase, 'tab' => 'receipt']);
+    }
+
+    public function resolve(ResolvePurchaseRequest $request, Purchase $purchase): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $purchase): void {
+            $p = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            if (! $p->received_at || ! $p->has_discrepancy || $p->closed_at) {
+                throw ValidationException::withMessages(['resolution' => 'Tindak lanjut hanya dapat dicatat untuk penerimaan berselisih yang sudah disahkan dan belum ditutup.']);
+            }
+            $p->forceFill(['resolution' => $request->validated('resolution'), 'resolved_at' => now(), 'resolved_by' => $request->user()->id])->save();
+        });
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Keputusan tindak lanjut berhasil disimpan.']);
+
+        return back();
+    }
+
+    public function close(Request $request, Purchase $purchase): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $purchase): void {
+            $p = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            if ($p->closed_at) {
+                return;
+            }
+            if (! $p->received_at || ($p->has_discrepancy && ! $p->resolved_at)) {
+                throw ValidationException::withMessages(['purchase' => 'Sahkan penerimaan dan selesaikan tindak lanjut selisih sebelum menutup perjalanan.']);
+            }
+            $p->forceFill(['status' => 'closed', 'closed_at' => now(), 'closed_by' => $request->user()->id])->save();
+        });
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Perjalanan berhasil ditutup.']);
+
+        return back();
+    }
+
+    public function print(Request $request, Purchase $purchase): Response
+    {
+        abort_unless($purchase->departed_at, 403);
+
+        return inertia('purchases/print', ['record' => $this->detailed($purchase, $request, false)]);
+    }
+
+    public function saveClassification(SaveLetterClassificationRequest $request, ?LetterClassification $classification = null): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $classification): void {
+            if (! $classification) {
+                LetterClassification::create($request->validated());
+
+                return;
+            }
+            $classification = LetterClassification::whereKey($classification->id)->lockForUpdate()->firstOrFail();
+            if ($classification->code !== $request->validated('code') && $classification->purchases()->exists()) {
+                throw ValidationException::withMessages(['code' => 'Kode klasifikasi yang sudah digunakan tidak dapat diubah.']);
+            }
+            $classification->update($request->validated());
+        });
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Klasifikasi surat berhasil disimpan.']);
+
+        return back();
+    }
+
+    public function options(PurchaseListingRequest $request): AnonymousResourceCollection
+    {
+        $kind = $request->validated('kind') ?? 'products';
+        $query = match ($kind) {
+            'products' => Product::query(), 'drivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
+        };
+        if ($keyword = $request->validated('keyword')) {
+            $query->where(function ($q) use ($kind, $keyword): void {
+                $q->where('name', 'like', '%'.$keyword.'%');
+                if ($kind === 'classifications') {
+                    $q->orWhere('code', 'like', '%'.$keyword.'%');
+                }
+            });
+        }
+        $page = $query->orderBy('name')->orderBy('id')->paginate(20);
+        $costs = $kind === 'products' && $request->user()->can('purchases.capital.view') ? $this->costs($page->pluck('id')->all()) : [];
+
+        return JsonResource::collection($page->through(fn ($r) => ['id' => $r->uuid, 'name' => $kind === 'classifications' ? $r->code.' · '.$r->name : $r->name, ...($kind === 'products' && $request->user()->can('purchases.capital.view') ? ['costs' => $costs[$r->id] ?? []] : [])]));
+    }
+
+    /** @return array<string,mixed> */
+    private function detailed(Purchase $p, Request $request, bool $financial = true): array
+    {
+        $p->load(['classification', 'driver', 'truck', 'lines.product', 'lines.origin', 'lines.allocations.batch', 'lines.receipts.location']);
+
+        return $this->record($p, $request, $financial);
+    }
+
+    /** @return array<string,mixed> */
+    private function record(Purchase $p, Request $request, bool $financial = true): array
+    {
+        $can = $financial && $request->user()->can('purchases.capital.view');
+        $option = fn ($r) => $r ? ['id' => $r->uuid, 'name' => $r->name] : null;
+        $data = ['id' => $p->uuid, 'reference' => $p->reference, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date->format('Y-m-d'), 'classification' => ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
+        if ($p->relationLoaded('lines')) {
+            $costs = $can ? $this->costs($p->lines->pluck('product_id')->all()) : [];
+            $data['lines'] = $p->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);
+            $data['entries'] = $p->lines->flatMap(fn ($l) => $l->receipts->map(fn ($r) => ['id' => $r->uuid, 'line_id' => $l->uuid, 'kind' => $r->kind, 'location' => $option($r->location), ...$r->only(['filled', 'empty', 'damaged']), ...($can ? array_map(fn ($v) => (string) $v, $r->only(['filled_capital', 'empty_capital', 'damaged_capital'])) : [])]))->values();
+        }
+
+        return $data;
+    }
+
+    /** @param list<int> $products @return array<int,array<string,array<string,int>>> */
+    private function costs(array $products): array
+    {
+        $rows = PurchaseReceiptEntry::query()->join('purchase_lines', 'purchase_lines.id', '=', 'purchase_receipt_entries.purchase_line_id')->join('purchases', 'purchases.id', '=', 'purchase_lines.purchase_id')->whereIn('purchase_lines.product_id', $products)->whereNotNull('purchases.received_at')->whereIn('kind', ['refill', 'new'])->orderByDesc('purchases.receipt_date')->orderByDesc('purchase_receipt_entries.id')->select('purchase_receipt_entries.*', 'purchase_lines.product_id')->get();
+        $result = [];
+        foreach ($rows as $r) {
+            foreach (['filled', 'empty', 'damaged'] as $c) {
+                if ($r->$c > 0 && ! isset($result[$r->product_id][$r->kind.'_'.$c])) {
+                    $result[$r->product_id][$r->kind.'_'.$c] = ['total' => (int) $r->{$c.'_capital'}, 'quantity' => (int) $r->$c];
+                }
+            }
+        }
+
+        return $result;
+    }
+}

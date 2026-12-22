@@ -1,5 +1,6 @@
+import { index as purchasesIndex } from '@/routes/purchases';
 import { index as productsIndex } from '@/routes/products';
-import { PackageIcon } from '@hugeicons/core-free-icons';
+import { PackageIcon, DeliveryTruck01Icon } from '@hugeicons/core-free-icons';
 import { index as locationsIndex } from '@/actions/App/Http/Controllers/LocationController';
 import { index as partnersIndex } from '@/actions/App/Http/Controllers/PartnerController';
 import { HandshakeIcon, MapsIcon } from '@hugeicons/core-free-icons';
@@ -26,6 +27,15 @@ export const navigationItems = [
         permission: 'dashboard.view',
         section: null,
         group: false,
+        placement: 'main',
+    },
+    {
+        title: 'Pembelian',
+        href: purchasesIndex(),
+        icon: DeliveryTruck01Icon,
+        permission: 'purchases.view',
+        section: 'Transaksi',
+        group: true,
         placement: 'main',
     },
     {

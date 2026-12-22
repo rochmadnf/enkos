@@ -7,6 +7,9 @@ use App\Models\MasterData\Location;
 use App\Models\MasterData\OpeningStockEntry;
 use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
+use App\Models\MasterData\Purchase;
+use App\Models\MasterData\PurchaseLine;
+use App\Models\MasterData\PurchaseReceiptEntry;
 use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\User;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +32,9 @@ class DeleteMasterData
             if ($employee->is_active) {
                 throw ValidationException::withMessages(['employee' => 'Nonaktifkan pegawai terlebih dahulu sebelum menghapusnya.']);
             }
+            if (Purchase::where('driver_id', $employee->id)->exists()) {
+                throw ValidationException::withMessages(['employee' => 'Pegawai sudah digunakan sebagai supir pada dokumen pembelian.']);
+            }
             if ($employee->managedLocation()->exists()) {
                 throw ValidationException::withMessages(['employee' => 'Pegawai masih menjadi penanggung jawab Lokasi. Ganti penanggung jawab melalui menu Lokasi terlebih dahulu.']);
             }
@@ -45,7 +51,7 @@ class DeleteMasterData
         DB::transaction(function () use ($product): void {
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $opening = $product->openingStock()->lockForUpdate()->first();
-            if ($product->batches()->exists() || $opening?->approved_at) {
+            if ($product->batches()->exists() || $opening?->approved_at || PurchaseLine::where('product_id', $product->id)->exists()) {
                 throw ValidationException::withMessages(['product' => 'Produk sudah memiliki histori stok atau transaksi dan tidak dapat dihapus, meskipun stoknya nol.']);
             }
             $product->prices()->delete();
@@ -59,6 +65,9 @@ class DeleteMasterData
         DB::transaction(function () use ($location): void {
             Access::lockUsers();
             $location = Location::whereKey($location->id)->lockForUpdate()->firstOrFail();
+            if (Purchase::where('truck_id', $location->id)->exists() || PurchaseLine::where('origin_id', $location->id)->exists() || PurchaseReceiptEntry::where('location_id', $location->id)->exists()) {
+                throw ValidationException::withMessages(['location' => 'Lokasi masih digunakan pada dokumen pembelian.']);
+            }
             if ($location->employees()->exists()) {
                 throw ValidationException::withMessages(['location' => 'Lokasi masih memiliki penempatan pegawai. Pindahkan seluruh penempatan pegawai terlebih dahulu.']);
             }

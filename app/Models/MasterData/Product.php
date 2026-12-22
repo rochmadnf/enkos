@@ -33,6 +33,11 @@ class Product extends Model
         return $whole.($fraction !== '' ? '.'.$fraction : '');
     }
 
+    public function purchaseLines(): HasMany
+    {
+        return $this->hasMany(PurchaseLine::class);
+    }
+
     public function prices(): HasMany
     {
         return $this->hasMany(ProductPrice::class);

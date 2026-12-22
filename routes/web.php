@@ -10,6 +10,7 @@ use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,24 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::post('/settings/application', [ApplicationSettingController::class, 'update'])->name('settings.application.update')->can('settings.update');
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');
+
+    Route::middleware('can:purchases.view')->group(function (): void {
+        Route::get('/purchases/options', [PurchaseController::class, 'options'])->name('purchases.options');
+        Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
+        Route::get('/purchases/create', [PurchaseController::class, 'create'])->name('purchases.create')->can('purchases.create');
+        Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+        Route::post('/purchases/classifications', [PurchaseController::class, 'saveClassification'])->name('purchases.classifications.store');
+        Route::put('/purchases/classifications/{classification}', [PurchaseController::class, 'saveClassification'])->name('purchases.classifications.update');
+        Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
+        Route::get('/purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit')->can('purchases.update');
+        Route::put('/purchases/{purchase}', [PurchaseController::class, 'update'])->name('purchases.update');
+        Route::post('/purchases/{purchase}/depart', [PurchaseController::class, 'depart'])->name('purchases.depart')->middleware(['can:purchases.approve', 'can:purchases.capital.view']);
+        Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt'])->name('purchases.receipt')->can('purchases.receipts.update');
+        Route::put('/purchases/{purchase}/receipt', [PurchaseController::class, 'saveReceipt'])->name('purchases.receipt.update');
+        Route::post('/purchases/{purchase}/resolution', [PurchaseController::class, 'resolve'])->name('purchases.resolve');
+        Route::post('/purchases/{purchase}/close', [PurchaseController::class, 'close'])->name('purchases.close')->can('purchases.close');
+        Route::get('/purchases/{purchase}/print', [PurchaseController::class, 'print'])->name('purchases.print');
+    });
 
     Route::get('/products/locations', [ProductController::class, 'locations'])->name('products.locations')->can('products.view');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index')->can('products.view');

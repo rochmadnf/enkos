@@ -1,0 +1,383 @@
+<?php
+
+use App\Models\MasterData\Employee;
+use App\Models\MasterData\LetterClassification;
+use App\Models\MasterData\Location;
+use App\Models\MasterData\Product;
+use App\Models\MasterData\Purchase;
+use App\Models\MasterData\PurchaseReceiptEntry;
+use App\Models\MasterData\Role;
+use App\Models\MasterData\StockBalance;
+use App\Models\MasterData\StockBatch;
+use App\Models\MasterData\StockMovement;
+use App\Models\MasterData\User;
+use App\Support\SaveOpeningStock;
+use Carbon\Carbon;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    $this->travelTo(Carbon::parse('2026-12-22 12:00:00'));
+    $this->seed(RolesAndPermissionsSeeder::class);
+});
+function purchaseActor(string $role = 'Owner'): User
+{
+    $actor = User::factory()->create();
+    $actor->syncRoles($role);
+
+    return $actor;
+}
+/** @return array<string,mixed> */
+function purchasePayload(Product $product, Location $origin, array $overrides = []): array
+{
+    return array_replace(['submission_id' => (string) Str::uuid(), 'reference' => 'PO-2026-001', 'order_date' => '2026-12-01', 'departure_date' => '2026-12-02', 'classification_id' => LetterClassification::factory()->create(['code' => fake()->unique()->numerify('###')])->uuid, 'driver_id' => Employee::factory()->create()->uuid, 'truck_id' => Location::factory()->create(['type' => 'truck'])->uuid, 'note' => 'Pesanan contoh', 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'origin_id' => $origin->uuid, 'empty' => 5, 'damaged' => 1, 'added' => 2, 'capital' => 9000]]], $overrides);
+}
+function purchaseOpening(Product $product, Location $origin, User $actor): void
+{
+    app(SaveOpeningStock::class)->approve($product, $actor, ['opening_date' => '2026-12-01', 'entries' => [
+        ['location_id' => $origin->uuid, 'received_date' => '2026-11-01', 'filled' => 0, 'empty' => 2, 'damaged' => 1, 'filled_capital' => 0, 'empty_capital' => 2000, 'damaged_capital' => 1500],
+        ['location_id' => $origin->uuid, 'received_date' => '2026-11-02', 'filled' => 0, 'empty' => 4, 'damaged' => 0, 'filled_capital' => 0, 'empty_capital' => 6000, 'damaged_capital' => 0],
+    ]]);
+}
+/** @return array<string,mixed> */
+function purchaseReceipt(Purchase $purchase, Location $location, array $overrides = []): array
+{
+    $line = $purchase->lines()->firstOrFail();
+
+    return array_replace(['receipt_date' => '2026-12-03', 'receipt_note' => '', 'entries' => array_map(fn ($kind, $qty, $capital) => ['id' => (string) Str::uuid(), 'line_id' => $line->uuid, 'kind' => $kind, 'location_id' => $location->uuid, 'filled' => $qty, 'empty' => 0, 'damaged' => 0, 'filled_capital' => $capital, 'empty_capital' => 0, 'damaged_capital' => 0], ['refill', 'replacement', 'new'], [5, 1, 2], [5000, 0, 4000])], $overrides);
+}
+it('restricts the default purchase roles and preserves manual grants when reseeded', function () {
+    foreach (['Owner', 'Super Admin', 'Kasir', 'Admin', 'Finance'] as $role) {
+        $r = Role::findByName($role);
+        expect($r->hasPermissionTo('purchases.view'))->toBe(in_array($role, ['Owner', 'Super Admin', 'Kasir'], true));
+        expect($r->hasPermissionTo('purchases.approve'))->toBe(in_array($role, ['Owner', 'Super Admin'], true));
+    }
+    Role::findByName('Admin')->givePermissionTo('purchases.view');
+    $this->seed(RolesAndPermissionsSeeder::class);
+    expect(Role::findByName('Admin')->hasPermissionTo('purchases.view'))->toBeTrue();
+});
+it('requires authentication permission and uuid routes', function () {
+    $this->get(route('purchases.index'))->assertRedirect(route('login.index'));
+    $actor = purchaseActor('Finance');
+    $this->actingAs($actor)->get(route('purchases.index'))->assertForbidden();
+    $actor->syncRoles('Kasir');
+    $this->post(route('purchases.classifications.store'), [])->assertForbidden();
+    $p = Purchase::factory()->create();
+    $this->post(route('purchases.depart', $p))->assertForbidden();
+    $this->post(route('purchases.close', $p))->assertForbidden();
+    $this->get(route('purchases.show', $p->id))->assertNotFound();
+});
+it('saves a draft once without reserving stock or issuing a number', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $data = purchasePayload($product, $origin);
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->post(route('purchases.store'), $data)->assertRedirect(route('purchases.show', $p));
+    $this->assertDatabaseCount('purchases', 1);
+    $this->assertDatabaseCount('purchase_lines', 1);
+    $this->assertDatabaseCount('stock_movements', 0);
+    expect($p->number)->toBeNull();
+    $this->get(route('purchases.edit', $p))->assertInertia(fn (Assert $page) => $page->where('record.lines.0.capital', '9000'));
+});
+it('reserves fifo stock on departure and makes receipt approval idempotent', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $data = purchasePayload($product, $origin);
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->post(route('purchases.depart', $p))->assertRedirect();
+    $number = $p->fresh()->number;
+    $this->post(route('purchases.depart', $p))->assertRedirect();
+    expect($p->fresh()->number)->toBe($number);
+    expect($p->lines->first()->allocations()->where('condition', 'empty')->pluck('quantity')->all())->toBe([2, 3]);
+    expect((int) StockBalance::where('whereabouts', 'location')->sum('quantity'))->toBe(1);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(6);
+    $receipt = purchaseReceipt($p, $origin);
+    $this->put(route('purchases.receipt.update', $p), $receipt)->assertRedirect();
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(6);
+    $receipt['approve'] = true;
+    $this->put(route('purchases.receipt.update', $p), $receipt)->assertRedirect();
+    $this->put(route('purchases.receipt.update', $p), $receipt)->assertRedirect();
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(0);
+    expect((int) StockBalance::where('condition', 'filled')->sum('quantity'))->toBe(8);
+    $free = PurchaseReceiptEntry::where('kind', 'replacement')->firstOrFail();
+    expect((int) $free->filled_capital)->toBe(1500);
+    expect((int) $free->batches()->sum('filled_capital'))->toBe(1500);
+    expect($free->batches()->first()->source_batch_id)->not->toBeNull();
+    $this->assertDatabaseCount('stock_batches', 5);
+    $this->post(route('purchases.close', $p))->assertRedirect();
+    expect($p->fresh()->status)->toBe('closed');
+    unset($receipt['approve']);
+    $this->put(route('purchases.receipt.update', $p), $receipt)->assertInvalid('entries');
+});
+it('rolls back all allocations and numbering when departure stock is insufficient', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $data = purchasePayload($product, $origin);
+    $data['lines'][0]['empty'] = 7;
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->post(route('purchases.depart', $p))->assertInvalid();
+    expect($p->fresh()->number)->toBeNull();
+    $this->assertDatabaseCount('purchase_allocations', 0);
+    $this->assertDatabaseCount('letter_sequences', 0);
+    expect((int) StockBalance::sum('quantity'))->toBe(7);
+    $this->assertDatabaseCount('stock_movements', 3);
+});
+it('receives multiple conditions and locations with separate manual capital and an open discrepancy', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $other = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $data = purchasePayload($product, $origin, ['approve' => true]);
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $r = purchaseReceipt($p, $origin, ['approve' => true]);
+    $r['entries'][0]['filled'] = 4;
+    $r['entries'][0]['damaged'] = 1;
+    $r['entries'][0]['filled_capital'] = 4000;
+    $r['entries'][0]['damaged_capital'] = 250;
+    $r['entries'][2]['location_id'] = $other->uuid;
+    $this->put(route('purchases.receipt.update', $p), $r)->assertInvalid('receipt_note');
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(6);
+    $r['receipt_note'] = 'Satu refill diterima bocor; owner menerima kondisi aktual.';
+    $this->put(route('purchases.receipt.update', $p), $r)->assertRedirect();
+    $entry = PurchaseReceiptEntry::where('kind', 'refill')->firstOrFail();
+    expect((int) $entry->filled_capital)->toBe(4000);
+    expect((int) $entry->damaged_capital)->toBe(250);
+    expect((int) $entry->batches()->first()->damaged_capital)->toBe(250);
+    expect((int) StockBalance::where('location_id', $other->id)->sum('quantity'))->toBe(2);
+    $this->post(route('purchases.close', $p))->assertInvalid('purchase');
+    $this->post(route('purchases.resolve', $p), ['resolution' => ''])->assertInvalid('resolution');
+    $this->post(route('purchases.resolve', $p), ['resolution' => 'Selisih kondisi diterima owner; tidak ada penerimaan susulan.'])->assertRedirect();
+    $this->post(route('purchases.close', $p))->assertRedirect();
+    expect($p->fresh()->status)->toBe('closed');
+    unset($r['approve']);
+    $this->put(route('purchases.receipt.update', $p), $r)->assertInvalid('entries');
+});
+it('requires manual damaged capital at approval and rolls back the draft on failure', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $this->actingAs($actor)->post(route('purchases.store'), purchasePayload($product, $origin, ['approve' => true]))->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $r = purchaseReceipt($p, $origin, ['approve' => true, 'receipt_note' => 'Bocor aktual.']);
+    $r['entries'][0]['filled'] = 4;
+    $r['entries'][0]['damaged'] = 1;
+    unset($r['entries'][0]['damaged_capital']);
+    $this->put(route('purchases.receipt.update', $p), $r)->assertInvalid('entries.0.damaged_capital');
+    $this->assertDatabaseCount('purchase_receipt_entries', 0);
+    expect($p->fresh()->received_at)->toBeNull();
+});
+it('prevents financial writes and leaks to cashiers including print and lookup responses', function () {
+    $owner = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $owner);
+    $data = purchasePayload($product, $origin, ['approve' => true]);
+    $this->actingAs($owner)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $cashier = purchaseActor('Kasir');
+    $this->flushSession();
+    $this->actingAs($cashier)->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.0.capital')->missing('record.lines.0.product.costs'));
+    $this->get(route('purchases.print', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.0.capital')->missing('record.lines.0.product.costs'));
+    $this->getJson(route('purchases.options', ['kind' => 'products']))->assertJsonMissingPath('data.0.costs');
+    $this->put(route('purchases.receipt.update', $p), purchaseReceipt($p, $origin))->assertInvalid('entries.0.filled_capital');
+    $r = purchaseReceipt($p, $origin);
+    foreach ($r['entries'] as &$row) {
+        unset($row['filled_capital'],$row['empty_capital'],$row['damaged_capital']);
+    }unset($row);
+    $this->put(route('purchases.receipt.update', $p), $r)->assertRedirect();
+    $this->put(route('purchases.receipt.update', $p), [...$r, 'approve' => true])->assertForbidden();
+});
+it('rejects foreign purchase receipt lines and locks edits after departure', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $data = purchasePayload($product, $origin, ['approve' => true]);
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->put(route('purchases.update', $p), $data)->assertInvalid('purchase');
+    $r = purchaseReceipt($p, $origin, ['approve' => true]);
+    $r['entries'][0]['line_id'] = (string) Str::uuid();
+    $this->put(route('purchases.receipt.update', $p), $r)->assertInvalid('entries.0.line_id');
+    expect($p->fresh()->received_at)->toBeNull();
+});
+it('permits new cylinders without outgoing stock and protects referenced master records', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $data = purchasePayload($product, $origin, ['approve' => true]);
+    $data['lines'][0] = [...$data['lines'][0], 'empty' => 0, 'damaged' => 0, 'origin_id' => null];
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->assertDatabaseCount('purchase_allocations', 0);
+    $this->assertDatabaseCount('stock_movements', 0);
+    $this->delete(route('products.destroy', $product))->assertInvalid('product');
+    $this->delete(route('locations.destroy', $p->truck->uuid))->assertInvalid('location');
+});
+it('advances 01.99 to 02.01 resets each classification and month and rejects exhaustion', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $data = purchasePayload($product, $origin);
+    $data['lines'][0] = [...$data['lines'][0], 'empty' => 0, 'damaged' => 0, 'origin_id' => null];
+    $classification = LetterClassification::where('uuid', $data['classification_id'])->firstOrFail();
+    DB::table('letter_sequences')->insert(['letter_classification_id' => $classification->id, 'period' => '2026-12', 'last_number' => 99]);
+    $this->actingAs($actor)->post(route('purchases.store'), [...$data, 'approve' => true])->assertRedirect();
+    expect(Purchase::first()->number)->toBe($classification->code.'/02.01/STP/XII/2026');
+    $data['submission_id'] = (string) Str::uuid();
+    $data['lines'][0]['id'] = (string) Str::uuid();
+    $data['order_date'] = '2026-11-01';
+    $data['departure_date'] = '2026-11-01';
+    $this->post(route('purchases.store'), [...$data, 'approve' => true])->assertRedirect();
+    expect(Purchase::orderByDesc('id')->first()->number)->toBe($classification->code.'/01.01/STP/XI/2026');
+    $another = LetterClassification::factory()->create(['code' => 'ALT']);
+    $independent = $data;
+    $independent['submission_id'] = (string) Str::uuid();
+    $independent['lines'][0]['id'] = (string) Str::uuid();
+    $independent['classification_id'] = $another->uuid;
+    $independent['departure_date'] = '2026-12-02';
+    $this->post(route('purchases.store'), [...$independent, 'approve' => true])->assertRedirect();
+    expect(Purchase::orderByDesc('id')->first()->number)->toBe('ALT/01.01/STP/XII/2026');
+    DB::table('letter_sequences')->where('period', '2026-12')->update(['last_number' => 9801]);
+    $data['submission_id'] = (string) Str::uuid();
+    $data['lines'][0]['id'] = (string) Str::uuid();
+    $data['departure_date'] = '2026-12-02';
+    $this->post(route('purchases.store'), [...$data, 'approve' => true])->assertInvalid('classification_id');
+    $this->assertDatabaseCount('purchases', 3);
+});
+it('validates Indonesian fields and rejects inactive drivers nontrucks and empty product lines', function () {
+    $actor = purchaseActor();
+    $this->actingAs($actor)->post(route('purchases.store'), [])->assertInvalid(['submission_id', 'order_date', 'classification_id', 'lines']);
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $data = purchasePayload($product, $origin);
+    $data['lines'][0]['empty'] = -1;
+    $this->post(route('purchases.store'), $data)->assertInvalid('lines.0.empty');
+    $data['lines'][0]['empty'] = 5;
+    Employee::where('uuid', $data['driver_id'])->update(['is_active' => false]);
+    $this->post(route('purchases.store'), $data)->assertInvalid('driver_id');
+    $this->assertDatabaseCount('purchases', 0);
+});
+
+it('rechecks available stock when a second journey departs from the same location', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $this->actingAs($actor);
+    $first = purchasePayload($product, $origin);
+    $second = purchasePayload($product, $origin);
+    $this->post(route('purchases.store'), $first)->assertRedirect();
+    $this->post(route('purchases.store'), $second)->assertRedirect();
+    $purchases = Purchase::orderBy('id')->get();
+    $this->post(route('purchases.depart', $purchases[0]))->assertRedirect();
+    $this->post(route('purchases.depart', $purchases[1]))->assertInvalid();
+    expect($purchases[1]->fresh()->departed_at)->toBeNull();
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(6);
+    expect((int) StockBalance::where('whereabouts', 'location')->sum('quantity'))->toBe(1);
+});
+it('rolls back transit consumption and all new batches when receipt movement creation fails', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $this->actingAs($actor)->post(route('purchases.store'), purchasePayload($product, $origin, ['approve' => true]))->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $before = StockMovement::count();
+    Exceptions::fake();
+    $event = 'eloquent.creating: '.StockMovement::class;
+    Event::listen($event, function (StockMovement $m): void {
+        if ($m->type === 'purchase_receipt') {
+            throw new RuntimeException('Receipt persistence failure');
+        }
+    });
+    try {
+        $this->put(route('purchases.receipt.update', $p), purchaseReceipt($p, $origin, ['approve' => true]))->assertServerError();
+        Exceptions::assertReported(RuntimeException::class);
+    } finally {
+        Event::forget($event);
+    }
+    $this->assertDatabaseCount('stock_batches', 2);
+    $this->assertDatabaseCount('purchase_receipt_entries', 0);
+    $this->assertDatabaseCount('stock_movements', $before);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(6);
+    expect($p->fresh()->received_at)->toBeNull();
+});
+it('preserves exact source capital across free replacements from multiple FIFO batches and locations', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $other = Location::factory()->create();
+    app(SaveOpeningStock::class)->approve($product, $actor, ['opening_date' => '2026-12-01', 'entries' => [
+        ['location_id' => $origin->uuid, 'received_date' => '2026-11-01', 'filled' => 0, 'empty' => 0, 'damaged' => 2, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 1001],
+        ['location_id' => $origin->uuid, 'received_date' => '2026-11-02', 'filled' => 0, 'empty' => 0, 'damaged' => 1, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 999],
+    ]]);
+    $data = purchasePayload($product, $origin, ['approve' => true]);
+    $data['lines'][0] = [...$data['lines'][0], 'empty' => 0, 'damaged' => 3, 'added' => 0, 'capital' => 0];
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $line = $p->lines()->first();
+    $entry = ['line_id' => $line->uuid, 'kind' => 'replacement', 'empty' => 0, 'damaged' => 0];
+    $r = ['receipt_date' => '2026-12-03', 'receipt_note' => '', 'approve' => true, 'entries' => [['id' => (string) Str::uuid(), ...$entry, 'location_id' => $origin->uuid, 'filled' => 1], ['id' => (string) Str::uuid(), ...$entry, 'location_id' => $other->uuid, 'filled' => 2]]];
+    $this->put(route('purchases.receipt.update', $p), $r)->assertRedirect();
+    expect(PurchaseReceiptEntry::orderBy('id')->pluck('filled_capital')->map(fn ($c) => (int) $c)->all())->toBe([500, 1500]);
+    expect((int) StockBatch::whereNotNull('source_batch_id')->sum('filled_capital'))->toBe(2000);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(0);
+});
+it('keeps the operational print response free of financial fields even for the owner after receipt', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $this->actingAs($actor)->post(route('purchases.store'), purchasePayload($product, $origin, ['approve' => true]))->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $this->put(route('purchases.receipt.update', $p), purchaseReceipt($p, $origin, ['approve' => true]))->assertRedirect();
+    $this->get(route('purchases.print', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.0.capital')->missing('record.lines.0.product.costs')->missing('record.entries.0.filled_capital')->missing('record.entries.1.filled_capital'));
+    $this->getJson(route('purchases.options', ['kind' => 'products', 'keyword' => $product->name]))->assertJsonPath('data.0.costs.refill_filled.total', 5000)->assertJsonPath('data.0.costs.refill_filled.quantity', 5);
+});
+it('keeps used classification codes immutable and allows owner updates to their names', function () {
+    $actor = purchaseActor();
+    $this->actingAs($actor)->post(route('purchases.classifications.store'), ['code' => 'PEMB-001', 'name' => 'Klasifikasi tambahan'])->assertRedirect();
+    $this->assertDatabaseHas('letter_classifications', ['code' => 'PEMB-001', 'name' => 'Klasifikasi tambahan']);
+    $this->post(route('purchases.classifications.store'), ['code' => 'PEMB-001', 'name' => 'Kode duplikat'])->assertInvalid('code');
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    $data = purchasePayload($product, $origin);
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $c = LetterClassification::where('uuid', $data['classification_id'])->firstOrFail();
+    $this->put(route('purchases.classifications.update', $c), ['code' => 'OTHER', 'name' => 'Diubah'])->assertInvalid('code');
+    $this->put(route('purchases.classifications.update', $c), ['code' => $c->code, 'name' => 'Pengambilan Pertamina'])->assertRedirect();
+    expect($c->fresh()->name)->toBe('Pengambilan Pertamina');
+    $this->post(route('purchases.classifications.store'), ['code' => '001/02', 'name' => 'Kode salah'])->assertInvalid('code');
+});
+
+it('snapshots the selling price at receipt approval and keeps old batch prices after later changes', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
+    $first = $product->prices()->create(['refill_base' => 100, 'refill_retail' => 200, 'full_base' => 300, 'full_retail' => 400, 'created_by' => $actor->id]);
+    $this->actingAs($actor)->post(route('purchases.store'), purchasePayload($product, $origin, ['approve' => true]))->assertRedirect();
+    $p = Purchase::firstOrFail();
+    $current = $product->prices()->create(['refill_base' => 500, 'refill_retail' => 600, 'full_base' => 700, 'full_retail' => 800, 'created_by' => $actor->id]);
+    $this->put(route('purchases.receipt.update', $p), purchaseReceipt($p, $origin, ['approve' => true]))->assertRedirect();
+    expect(StockBatch::whereNotNull('purchase_receipt_entry_id')->pluck('product_price_id')->unique()->all())->toBe([$current->id]);
+    $product->prices()->create(['refill_base' => 900, 'refill_retail' => 1000, 'full_base' => 1100, 'full_retail' => 1200, 'created_by' => $actor->id]);
+    expect(StockBatch::whereNotNull('purchase_receipt_entry_id')->pluck('product_price_id')->unique()->all())->toBe([$current->id]);
+    expect($first->fresh()->refill_base)->toBe(100);
+});

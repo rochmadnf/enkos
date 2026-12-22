@@ -18,9 +18,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $newLocationPermissions = [];
         $newPartnerPermissions = [];
         $newProductPermissions = [];
+        $newPurchasePermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::PURCHASE_PERMISSIONS, true)) {
+                $newPurchasePermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::PRODUCT_PERMISSIONS, true)) {
                 $newProductPermissions[] = $name;
             }
@@ -45,10 +49,14 @@ class RolesAndPermissionsSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
-                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS));
+                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS));
                 $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ['dashboard.view']);
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            $purchasePermissions = $role->wasRecentlyCreated ? Access::PURCHASE_PERMISSIONS : $newPurchasePermissions;
+            if ($purchasePermissions !== []) {
+                $role->givePermissionTo(in_array($name, ['Super Admin', 'Owner'], true) ? $purchasePermissions : ($name === 'Kasir' ? array_values(array_intersect($purchasePermissions, ['purchases.view', 'purchases.create', 'purchases.update', 'purchases.receipts.update'])) : []));
             }
             $productPermissions = $role->wasRecentlyCreated ? Access::PRODUCT_PERMISSIONS : $newProductPermissions;
             if ($productPermissions !== []) {

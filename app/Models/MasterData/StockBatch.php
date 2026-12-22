@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'product_id', 'opening_stock_entry_id', 'product_price_id', 'received_date', 'filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'])]
+#[Fillable(['purchase_receipt_entry_id', 'source_batch_id', 'code', 'product_id', 'opening_stock_entry_id', 'product_price_id', 'received_date', 'filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'])]
 class StockBatch extends Model
 {
     use HasUuids;
@@ -26,6 +26,16 @@ class StockBatch extends Model
     protected function casts(): array
     {
         return ['received_date' => 'date'];
+    }
+
+    public function sourceBatch(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'source_batch_id');
+    }
+
+    public function receipt(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseReceiptEntry::class, 'purchase_receipt_entry_id');
     }
 
     public function balances(): HasMany

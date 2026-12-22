@@ -1,0 +1,45 @@
+export type Option = { id: string; name: string; costs?: Record<string, { total: number; quantity: number }> };
+export type PurchaseLine = {
+    id: string;
+    product: Option;
+    origin: Option | null;
+    empty: number;
+    damaged: number;
+    added: number;
+    capital?: string;
+    allocations: { batch: string; quantity: number; condition: string }[];
+};
+export type ReceiptEntry = {
+    id: string;
+    line_id: string;
+    kind: 'refill' | 'replacement' | 'new';
+    location: Option;
+    filled: number;
+    empty: number;
+    damaged: number;
+    filled_capital?: string;
+    empty_capital?: string;
+    damaged_capital?: string;
+};
+export type PurchaseRecord = {
+    id: string;
+    reference: string | null;
+    order_date: string;
+    departure_date: string;
+    classification: Option & { code: string };
+    driver: Option;
+    truck: Option;
+    number: string | null;
+    status: 'draft' | 'transit' | 'received' | 'closed';
+    note: string | null;
+    receipt_date: string | null;
+    receipt_note: string | null;
+    has_discrepancy: boolean;
+    received_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    resolution: string | null;
+    lines: PurchaseLine[];
+    entries: ReceiptEntry[];
+};
+export type Classification = { id: string; code: string; name: string };

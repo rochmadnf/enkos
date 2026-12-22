@@ -62,7 +62,7 @@ class SaveOpeningStock
                     }
                     $position = ['stock_batch_id' => $batch->id, 'location_id' => $entry->location_id, 'condition' => $condition, 'whereabouts' => 'location', 'quantity' => $entry->$condition];
                     StockBalance::create($position);
-                    StockMovement::create([...$position, 'type' => 'opening', 'occurred_date' => $document->opening_date, 'created_by' => $actor->id]);
+                    StockMovement::create([...$position, 'type' => 'opening', 'event_key' => 'opening:'.$batch->id.':'.$condition, 'occurred_date' => $document->opening_date, 'created_by' => $actor->id]);
                 }
             }
             $document->update(['approved_at' => now(), 'approved_by' => $actor->id]);

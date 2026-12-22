@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models\MasterData;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['submission_id', 'reference', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
+class Purchase extends Model
+{
+    use HasUuids;
+
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return ['order_date' => 'date', 'departure_date' => 'date', 'receipt_date' => 'date', 'departed_at' => 'datetime', 'received_at' => 'datetime', 'resolved_at' => 'datetime', 'closed_at' => 'datetime', 'has_discrepancy' => 'boolean'];
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(PurchaseLine::class);
+    }
+
+    public function classification(): BelongsTo
+    {
+        return $this->belongsTo(LetterClassification::class, 'letter_classification_id');
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'driver_id');
+    }
+
+    public function truck(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'truck_id');
+    }
+}
