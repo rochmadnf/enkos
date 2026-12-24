@@ -1,3 +1,5 @@
+import { QuantityField } from '@/components/quantity-field';
+import { CurrencyField } from '@/components/currency-field';
 import { useRef, useState } from 'react';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -276,14 +278,13 @@ export default function PurchaseForm({
                                                     ['added', 'Tabung + gas baru'],
                                                 ] as const
                                             ).map(([key, title]) => (
-                                                <FormField
+                                                <QuantityField
                                                     key={key}
                                                     id={`lines.${i}.${key}`}
                                                     name={`lines.${i}.${key}`}
                                                     label={title}
-                                                    inputMode="numeric"
                                                     value={l[key]}
-                                                    onChange={(e) => change(i, key, e.target.value)}
+                                                    onValueChange={(value) => change(i, key, value)}
                                                     error={errors[`lines.${i}.${key}`]}
                                                     required
                                                 />
@@ -310,14 +311,13 @@ export default function PurchaseForm({
                                             </p>
                                         </div>
                                         {financial && (
-                                            <FormField
+                                            <CurrencyField
                                                 id={`lines.${i}.capital`}
                                                 name={`lines.${i}.capital`}
-                                                label="Total modal barang (Rp)"
+                                                label="Total modal barang"
                                                 description="Acuan modal akhir terakhir untuk refill dan tabung baru. Sudah mencakup tabung dan gas; dapat diubah owner."
-                                                inputMode="numeric"
                                                 value={l.capital ?? '0'}
-                                                onChange={(e) => change(i, 'capital', e.target.value)}
+                                                onValueChange={(value) => change(i, 'capital', value)}
                                                 error={errors[`lines.${i}.capital`]}
                                             />
                                         )}

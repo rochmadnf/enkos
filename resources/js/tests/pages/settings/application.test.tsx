@@ -62,7 +62,7 @@ describe('application settings fields', () => {
         const html = renderToStaticMarkup(<ApplicationSettings settings={settings} />);
         for (const field of ['map_latitude', 'map_longitude', 'map_zoom']) {
             expect(html).toContain(`for="${field}"`);
-            expect(html).toMatch(new RegExp(`<input[^>]*id="${field}"[^>]*type="number"`));
+            expect(html).toMatch(new RegExp(`<input[^>]*id="${field}"[^>]*type="text"[^>]*inputMode="decimal"`));
         }
         expect(html).toContain('value="-0.9083555"');
         expect(html).toContain('value="119.8862063"');

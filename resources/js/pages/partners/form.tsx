@@ -1,3 +1,4 @@
+import { filterPhone } from '@/lib/input-filters';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -192,6 +193,7 @@ export default function PartnerForm({
                             label="Nomor HP/WA"
                             type="tel"
                             inputMode="tel"
+                            filterValue={filterPhone}
                             placeholder="Contoh: 081234567890"
                             required
                             error={form.errors.phone}

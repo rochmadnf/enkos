@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { useState } from 'react';
 import { setLayoutProps } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
@@ -320,15 +321,14 @@ export default function DeliveryForm({
                                                     }
                                                 />
                                             )}
-                                            <FormField
+                                            <QuantityField
                                                 id={`stops.${i}.lines.${j}.quantity`}
                                                 name={`stops.${i}.lines.${j}.quantity`}
                                                 label="Jumlah tabung"
                                                 value={l.quantity}
-                                                inputMode="numeric"
                                                 required
                                                 error={errors[`stops.${i}.lines.${j}.quantity`]}
-                                                onChange={(e) => changeLine(i, j, { quantity: e.target.value })}
+                                                onValueChange={(value) => changeLine(i, j, { quantity: value })}
                                             />
                                             <Button
                                                 type="button"

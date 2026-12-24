@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { useState } from 'react';
 import { setLayoutProps, useHttp } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
@@ -13,7 +14,7 @@ import { index, create, store, balance } from '@/routes/stock-adjustments';
 import type { AppLayoutProps } from '@/types/ui';
 
 export default function StockAdjustmentForm({ submissionId }: { submissionId: string }) {
-    const { form, submit, bind } = useValibotForm(StockAdjustmentSchema, {
+    const { form, submit, bind, bindValue } = useValibotForm(StockAdjustmentSchema, {
         submission_id: submissionId,
         product_id: '',
         location_id: '',
@@ -156,24 +157,21 @@ export default function StockAdjustmentForm({ submissionId }: { submissionId: st
                         : 'Catatan stok belum diperiksa untuk pilihan ini.'}
                 </p>
                 <div className="grid gap-4 md:grid-cols-3">
-                    <FormField
+                    <QuantityField
                         label="Jumlah aktual Isi"
-                        {...bind('filled')}
-                        inputMode="numeric"
+                        {...bindValue('filled')}
                         error={errors.filled}
                         disabled={busy}
                     />
-                    <FormField
+                    <QuantityField
                         label="Jumlah aktual Kosong"
-                        {...bind('empty')}
-                        inputMode="numeric"
+                        {...bindValue('empty')}
                         error={errors.empty}
                         disabled={busy}
                     />
-                    <FormField
+                    <QuantityField
                         label="Jumlah aktual Bocor"
-                        {...bind('damaged')}
-                        inputMode="numeric"
+                        {...bindValue('damaged')}
                         error={errors.damaged}
                         disabled={busy}
                     />

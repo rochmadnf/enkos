@@ -1,3 +1,4 @@
+import { CurrencyField } from '@/components/currency-field';
 import { VoidForm } from '@/pages/finance/void-form';
 import { useCallback, useState } from 'react';
 import * as v from 'valibot';
@@ -152,13 +153,12 @@ export default function PaymentCorrection({
                                         </FieldError>
                                     )}
                                 </Field>
-                                <FormField
+                                <CurrencyField
                                     id={`allocations.${i}.amount`}
                                     name={`allocations.${i}.amount`}
-                                    label="Nominal alokasi (Rp)"
-                                    inputMode="numeric"
+                                    label="Nominal alokasi"
                                     value={row.amount}
-                                    onChange={(event) => change(i, { amount: event.target.value })}
+                                    onValueChange={(amount) => change(i, { amount })}
                                     error={errors[`allocations.${i}.amount`]}
                                     disabled={form.processing}
                                 />

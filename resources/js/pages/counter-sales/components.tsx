@@ -1,6 +1,6 @@
+import { CurrencyField } from '@/components/currency-field';
 import { useCallback } from 'react';
 import { SearchableCombobox } from '@/components/searchable-combobox';
-import { FormField } from '@/components/form-field';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -128,13 +128,12 @@ export function Payments({
                             </FieldError>
                         )}
                     </Field>
-                    <FormField
+                    <CurrencyField
                         id={`${prefix}.${i}.amount`}
                         name={`${prefix}.${i}.amount`}
-                        label="Nominal (Rp)"
-                        inputMode="numeric"
+                        label="Nominal"
                         value={row.amount}
-                        onChange={(event) => change(i, { amount: event.target.value })}
+                        onValueChange={(amount) => change(i, { amount })}
                         disabled={disabled}
                         error={errors[`${prefix}.${i}.amount`]}
                     />

@@ -1,3 +1,4 @@
+import { filterPhone } from '@/lib/input-filters';
 import {
     options as locationOptions,
     managers as managerOptions,
@@ -338,6 +339,7 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                         <div className="mt-4 flex min-w-0 flex-col gap-4 border-t border-border pt-4">
                             {field('phone', 'Nomor HP/WA', {
                                 type: 'tel',
+                                filterValue: filterPhone,
                                 autoComplete: 'tel',
                                 description: 'Nomor seluler Indonesia, 10–13 digit dalam bentuk lokal.',
                             })}
@@ -380,6 +382,7 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                         <div className="min-w-0 md:col-span-2">
                             {field('emergency_phone', 'Nomor HP/WA kontak darurat', {
                                 type: 'tel',
+                                filterValue: filterPhone,
                                 autoComplete: 'section-emergency tel',
                             })}
                         </div>

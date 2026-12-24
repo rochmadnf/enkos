@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { deliveryTimestamp } from '@/lib/delivery-time';
 import { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -138,24 +139,22 @@ export function ReportEditor({
                                 </p>
                                 <p className="type-body-sm">Rencana {l.quantity} tabung</p>
                                 <div className="grid gap-4 md:grid-cols-2">
-                                    <FormField
+                                    <QuantityField
                                         id={`lines.${i}.received`}
                                         name={`lines.${i}.received`}
                                         label="Jumlah diterima"
-                                        inputMode="numeric"
                                         value={form.data.lines[i].received}
-                                        onChange={(e) => setLine(i, 'received', e.target.value)}
+                                        onValueChange={(value) => setLine(i, 'received', value)}
                                         error={errors[`lines.${i}.received`]}
                                         required
                                     />
                                     {l.kind === 'refill' && (
-                                        <FormField
+                                        <QuantityField
                                             id={`lines.${i}.returned_empty`}
                                             name={`lines.${i}.returned_empty`}
                                             label="Tabung kosong kembali"
-                                            inputMode="numeric"
                                             value={form.data.lines[i].returned_empty}
-                                            onChange={(e) => setLine(i, 'returned_empty', e.target.value)}
+                                            onValueChange={(value) => setLine(i, 'returned_empty', value)}
                                             error={errors[`lines.${i}.returned_empty`]}
                                             required
                                         />

@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -167,32 +168,27 @@ export function ReturnForm({ sale, submissionId }: { sale: SaleRecord; submissio
                                         </FieldLabel>
                                         {selected && (
                                             <div className="grid min-w-0 gap-4 md:grid-cols-3">
-                                                <FormField
+                                                <QuantityField
                                                     id={`lines.${i}.filled`}
                                                     label="Isi layak jual diterima"
-                                                    inputMode="numeric"
                                                     value={row.filled}
-                                                    onChange={(event) => change(i, { filled: event.target.value })}
+                                                    onValueChange={(value) => change(i, { filled: value })}
                                                     error={errors[`lines.${i}.filled`]}
                                                     disabled={form.processing}
                                                 />
-                                                <FormField
+                                                <QuantityField
                                                     id={`lines.${i}.damaged`}
                                                     label="Bocor diterima (belum dinilai)"
-                                                    inputMode="numeric"
                                                     value={row.damaged}
-                                                    onChange={(event) => change(i, { damaged: event.target.value })}
+                                                    onValueChange={(value) => change(i, { damaged: value })}
                                                     error={errors[`lines.${i}.damaged`]}
                                                     disabled={form.processing}
                                                 />
-                                                <FormField
+                                                <QuantityField
                                                     id={`lines.${i}.empty_returned`}
                                                     label="Kosong diserahkan ke pelanggan"
-                                                    inputMode="numeric"
                                                     value={row.empty_returned}
-                                                    onChange={(event) =>
-                                                        change(i, { empty_returned: event.target.value })
-                                                    }
+                                                    onValueChange={(value) => change(i, { empty_returned: value })}
                                                     error={errors[`lines.${i}.empty_returned`]}
                                                     disabled={form.processing || line.kind !== 'refill'}
                                                 />

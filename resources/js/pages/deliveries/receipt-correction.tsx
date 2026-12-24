@@ -1,3 +1,5 @@
+import { QuantityField } from '@/components/quantity-field';
+import { CurrencyField } from '@/components/currency-field';
 import { useState } from 'react';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -17,7 +19,7 @@ export function ReceiptCorrection({
     entry: ReceiptRevision;
     onClose: () => void;
 }) {
-    const { form, bind, submit } = useValibotForm(ReceiptCorrectionSchema, {
+    const { form, bind, bindValue, submit } = useValibotForm(ReceiptCorrectionSchema, {
         submission_id: crypto.randomUUID(),
         entry_id: entry.id,
         reason: '',
@@ -72,25 +74,23 @@ export function ReceiptCorrection({
                     <fieldset disabled={form.processing} className="flex min-w-0 flex-col gap-4">
                         {(Object.keys(conditions) as (keyof typeof conditions)[]).map((c) => (
                             <div key={c} className="grid gap-4 md:grid-cols-2">
-                                <FormField
+                                <QuantityField
                                     id={c}
                                     name={c}
                                     label={`Jumlah aktual ${conditions[c]}`}
                                     value={form.data[c]}
-                                    inputMode="numeric"
-                                    onChange={(e) => {
-                                        if (Number(form.data[c]) === 0 && Number(e.target.value) > 0)
+                                    onValueChange={(value) => {
+                                        if (Number(form.data[c]) === 0 && Number(value) > 0)
                                             form.setData(`${c}_capital`, '');
-                                        form.setData(c, e.target.value);
-                                        if (e.target.value === '0') form.setData(`${c}_capital`, '0');
+                                        form.setData(c, value);
+                                        if (value === '0') form.setData(`${c}_capital`, '0');
                                     }}
                                     error={errors[c]}
                                     required
                                 />
-                                <FormField
+                                <CurrencyField
                                     label={`Total modal terkoreksi ${conditions[c]}`}
-                                    {...bind(`${c}_capital`)}
-                                    inputMode="numeric"
+                                    {...bindValue(`${c}_capital`)}
                                     error={errors[`${c}_capital`]}
                                     required
                                 />

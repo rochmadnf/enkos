@@ -1,3 +1,4 @@
+import { IntegerInput } from '@/components/integer-input';
 import { useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/currency-input';
 import { DatePickerInput } from '@/components/date-picker-input';
 import { SearchableCombobox } from '@/components/searchable-combobox';
 import {
@@ -273,43 +274,52 @@ export default function OpeningStock({ product, document }: Props) {
                                     <div className="hidden grid-cols-3 gap-4 type-caption md:grid">
                                         <span>Kondisi</span>
                                         <span>Jumlah</span>
-                                        <span>Total modal (Rp)</span>
+                                        <span>Total modal</span>
                                     </div>
                                     {conditions.map(([key, label]) => (
                                         <fieldset key={key} className="grid gap-4 md:grid-cols-3 md:items-start">
                                             <legend className="mb-2 type-caption md:sr-only">{label}</legend>
                                             <p className="hidden py-3 type-caption md:block">{label}</p>
-                                            {([key, `${key}_capital`] as const).map((field) => (
-                                                <Field key={field} className="gap-2">
-                                                    <FieldLabel
-                                                        htmlFor={`entries.${i}.${field}`}
-                                                        className="md:sr-only"
-                                                    >
-                                                        {field === key ? 'Jumlah' : 'Total modal (Rp)'}{' '}
-                                                        {label.toLowerCase()}
-                                                    </FieldLabel>
-                                                    <Input
-                                                        id={`entries.${i}.${field}`}
-                                                        name={`entries.${i}.${field}`}
-                                                        value={row[field]}
-                                                        onChange={(e) => editEntry(i, field, e.target.value)}
-                                                        disabled={locked || busy}
-                                                        inputMode="numeric"
-                                                        required
-                                                        aria-invalid={!!errors[`entries.${i}.${field}`]}
-                                                        aria-describedby={
-                                                            errors[`entries.${i}.${field}`]
-                                                                ? `entries.${i}.${field}-error`
-                                                                : undefined
-                                                        }
-                                                    />
-                                                    {errors[`entries.${i}.${field}`] && (
-                                                        <FieldError id={`entries.${i}.${field}-error`}>
-                                                            {errors[`entries.${i}.${field}`]}
-                                                        </FieldError>
-                                                    )}
-                                                </Field>
-                                            ))}
+                                            {([key, `${key}_capital`] as const).map((field) => {
+                                                const inputProps = {
+                                                    id: `entries.${i}.${field}`,
+                                                    name: `entries.${i}.${field}`,
+                                                    value: row[field],
+                                                    disabled: locked || busy,
+                                                    required: true,
+                                                    'aria-invalid': !!errors[`entries.${i}.${field}`],
+                                                    'aria-describedby': errors[`entries.${i}.${field}`]
+                                                        ? `entries.${i}.${field}-error`
+                                                        : undefined,
+                                                };
+                                                return (
+                                                    <Field key={field} className="gap-2">
+                                                        <FieldLabel
+                                                            htmlFor={`entries.${i}.${field}`}
+                                                            className="md:sr-only"
+                                                        >
+                                                            {field === key ? 'Jumlah' : 'Total modal'}{' '}
+                                                            {label.toLowerCase()}
+                                                        </FieldLabel>
+                                                        {field === key ? (
+                                                            <IntegerInput
+                                                                {...inputProps}
+                                                                onValueChange={(value) => editEntry(i, field, value)}
+                                                            />
+                                                        ) : (
+                                                            <CurrencyInput
+                                                                {...inputProps}
+                                                                onValueChange={(value) => editEntry(i, field, value)}
+                                                            />
+                                                        )}
+                                                        {errors[`entries.${i}.${field}`] && (
+                                                            <FieldError id={`entries.${i}.${field}-error`}>
+                                                                {errors[`entries.${i}.${field}`]}
+                                                            </FieldError>
+                                                        )}
+                                                    </Field>
+                                                );
+                                            })}
                                         </fieldset>
                                     ))}
                                 </CardContent>

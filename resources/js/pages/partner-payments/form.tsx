@@ -1,8 +1,8 @@
+import { CurrencyField } from '@/components/currency-field';
 import { useCallback, useState } from 'react';
 import * as v from 'valibot';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
-import { FormField } from '@/components/form-field';
 import { SearchableCombobox } from '@/components/searchable-combobox';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
@@ -126,13 +126,12 @@ export default function PartnerPayment({ submissionId }: { submissionId: string 
                                     </FieldError>
                                 )}
                             </Field>
-                            <FormField
+                            <CurrencyField
                                 id={`allocations.${i}.amount`}
                                 name={`allocations.${i}.amount`}
-                                label="Nominal alokasi (Rp)"
-                                inputMode="numeric"
+                                label="Nominal alokasi"
                                 value={row.amount}
-                                onChange={(event) => change(i, { amount: event.target.value })}
+                                onValueChange={(amount) => change(i, { amount })}
                                 error={errors[`allocations.${i}.amount`]}
                                 disabled={form.processing}
                             />

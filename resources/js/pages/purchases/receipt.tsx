@@ -1,3 +1,5 @@
+import { QuantityField } from '@/components/quantity-field';
+import { CurrencyField } from '@/components/currency-field';
 import { useRef, useState } from 'react';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -7,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-import { FormField } from '@/components/form-field';
 import { SearchableCombobox } from '@/components/searchable-combobox';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { validate, focusFirstError } from '@/lib/validation';
@@ -301,7 +302,7 @@ export default function Receipt({ record }: { record: PurchaseRecord }) {
                                                             </p>
                                                         </div>
                                                     )}
-                                                    <FormField
+                                                    <QuantityField
                                                         id={`entries.${i}.${c}`}
                                                         name={`entries.${i}.${c}`}
                                                         label={
@@ -309,19 +310,17 @@ export default function Receipt({ record }: { record: PurchaseRecord }) {
                                                                 ? `Jumlah ${label}`
                                                                 : label
                                                         }
-                                                        inputMode="numeric"
                                                         value={r[c]}
-                                                        onChange={(e) => change(i, c, e.target.value)}
+                                                        onValueChange={(value) => change(i, c, value)}
                                                         error={errors[`entries.${i}.${c}`]}
                                                     />
                                                     {financial && r.kind !== 'replacement' && (
-                                                        <FormField
+                                                        <CurrencyField
                                                             id={`entries.${i}.${c}_capital`}
                                                             name={`entries.${i}.${c}_capital`}
-                                                            label={`Total modal ${label} (Rp)`}
-                                                            inputMode="numeric"
+                                                            label={`Total modal ${label}`}
                                                             value={r[`${c}_capital`] ?? '0'}
-                                                            onChange={(e) => change(i, `${c}_capital`, e.target.value)}
+                                                            onValueChange={(value) => change(i, `${c}_capital`, value)}
                                                             error={errors[`entries.${i}.${c}_capital`]}
                                                             disabled={Number(r[c]) === 0}
                                                         />

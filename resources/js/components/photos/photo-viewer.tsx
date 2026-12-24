@@ -1,3 +1,4 @@
+import { filterPercentage } from '@/lib/input-filters';
 import { useEffect, useId, useRef, useState } from 'react';
 import { MinusSignIcon, PlusSignIcon, ArrowShrink01Icon } from '@hugeicons/core-free-icons';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -196,6 +197,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                         aria-invalid={!!error}
                         aria-describedby={error ? errorId : undefined}
                         inputMode="decimal"
+                        filterValue={filterPercentage}
                         disabled={!ready}
                         value={editing ? draft : `${view.zoom}%`}
                         className="w-20 border-transparent bg-transparent px-1 text-center text-background focus-visible:border-background focus-visible:ring-background"

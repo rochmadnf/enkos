@@ -1,3 +1,4 @@
+import { filterDigits, filterPositiveDecimal, filterSignedDecimal } from '@/lib/input-filters';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import {
     Tick02Icon,
@@ -410,7 +411,9 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                                         key={field}
                                         {...bind(field)}
                                         label={label}
-                                        type="number"
+                                        type="text"
+                                        inputMode="decimal"
+                                        filterValue={field === 'map_zoom' ? filterPositiveDecimal : filterSignedDecimal}
                                         step="any"
                                         min={min}
                                         max={max}
@@ -448,7 +451,9 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                                                     key={field}
                                                     {...bind(field)}
                                                     label={`${bound === 'min' ? 'Minimal' : 'Maksimal'} jumlah foto`}
-                                                    type="number"
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    filterValue={filterDigits}
                                                     min={bound === 'min' ? 0 : 1}
                                                     max={10}
                                                     step={1}

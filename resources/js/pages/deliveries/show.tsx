@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { report as correctReport } from '@/routes/deliveries/corrections';
 import { ReceiptCorrection } from './receipt-correction';
 import { useState, useRef } from 'react';
@@ -6,7 +7,6 @@ import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { FormField } from '@/components/form-field';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { focusFirstError, validate } from '@/lib/validation';
 import { DeliveryReturnSchema } from '@/schemas/delivery';
@@ -118,19 +118,18 @@ function Returns({ record, remaining }: { record: DeliveryRecord; remaining: Rem
                                 />
                                 <div className="grid gap-4 md:grid-cols-3">
                                     {(Object.keys(conditions) as (keyof typeof conditions)[]).map((c) => (
-                                        <FormField
+                                        <QuantityField
                                             key={c}
                                             id={`entries.${i}.${c}`}
                                             name={`entries.${i}.${c}`}
                                             label={`Jumlah ${conditions[c].toLowerCase()}`}
                                             value={form.data.entries[i][c]}
-                                            inputMode="numeric"
                                             error={errors[`entries.${i}.${c}`]}
-                                            onChange={(event) =>
+                                            onValueChange={(value) =>
                                                 form.setData(
                                                     'entries',
                                                     form.data.entries.map((e, n) =>
-                                                        n === i ? { ...e, [c]: event.target.value } : e,
+                                                        n === i ? { ...e, [c]: value } : e,
                                                     ),
                                                 )
                                             }

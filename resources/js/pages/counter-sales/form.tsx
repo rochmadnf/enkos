@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { useState } from 'react';
 import { Link, setLayoutProps, useHttp } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
@@ -260,21 +261,19 @@ export default function CounterSaleForm({ submissionId }: { submissionId: string
                                         disabled={busy}
                                     />
                                 </Field>
-                                <FormField
+                                <QuantityField
                                     id={`lines.${i}.quantity`}
                                     label="Jumlah barang"
-                                    inputMode="numeric"
                                     value={row.quantity}
-                                    onChange={(event) => changeLine(i, { quantity: event.target.value })}
+                                    onValueChange={(value) => changeLine(i, { quantity: value })}
                                     error={errors[`lines.${i}.quantity`]}
                                     disabled={busy}
                                 />
-                                <FormField
+                                <QuantityField
                                     id={`lines.${i}.returned_empty`}
                                     label="Tabung kosong ukuran sama diterima"
-                                    inputMode="numeric"
                                     value={row.returned_empty}
-                                    onChange={(event) => changeLine(i, { returned_empty: event.target.value })}
+                                    onValueChange={(value) => changeLine(i, { returned_empty: value })}
                                     error={errors[`lines.${i}.returned_empty`]}
                                     disabled={busy || row.kind === 'new'}
                                 />

@@ -1,3 +1,4 @@
+import { QuantityField } from '@/components/quantity-field';
 import { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import { Remote, DateField, localDate, Confirmation, type Choice } from './compo
 import type { SaleRecord } from './types';
 
 export function ReplacementForm({ sale, submissionId }: { sale: SaleRecord; submissionId: string }) {
-    const { form, bind, submit } = useValibotForm(
+    const { form, bind, bindValue, submit } = useValibotForm(
         CustomerReplacementSchema,
         {
             submission_id: submissionId,
@@ -126,12 +127,11 @@ export function ReplacementForm({ sale, submissionId }: { sale: SaleRecord; subm
                         error={errors.replacement_date}
                         disabled={form.processing}
                     />
-                    <FormField
+                    <QuantityField
                         label="Jumlah penggantian"
-                        {...bind('quantity')}
+                        {...bindValue('quantity')}
                         id="replacement-quantity"
                         name="quantity"
-                        inputMode="numeric"
                         error={errors.quantity}
                         disabled={form.processing}
                     />
@@ -163,7 +163,7 @@ export function ReplacementApproval({
     sale: SaleRecord;
     replacement: SaleRecord['replacements'][number];
 }) {
-    const { form, bind, submit } = useValibotForm(
+    const { form, bindValue, submit } = useValibotForm(
         ApproveReplacementSchema,
         { damaged_received: '' },
         {
@@ -195,12 +195,11 @@ export function ReplacementApproval({
                 setConfirm(true);
             }}
         >
-            <FormField
+            <QuantityField
                 label={`Tabung Bocor ukuran sama diterima (wajib ${replacement.quantity})`}
-                {...bind('damaged_received')}
+                {...bindValue('damaged_received')}
                 id={`damaged_received-${replacement.id}`}
                 name="damaged_received"
-                inputMode="numeric"
                 error={errors.damaged_received}
                 disabled={form.processing}
             />

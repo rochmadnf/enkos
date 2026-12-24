@@ -1,3 +1,5 @@
+import { filterDecimal } from '@/lib/input-filters';
+import { CurrencyField } from '@/components/currency-field';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
 import { ConfirmAction } from '@/components/confirm-action';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -130,7 +132,7 @@ function DataPanel({ children }: { children: ReactNode }) {
 function PriceDialog({ product, onClose }: { product: Product; onClose: () => void }) {
     const {
         form,
-        bind,
+        bindValue,
         submit: send,
     } = useValibotForm(
         PriceSchema,
@@ -173,18 +175,18 @@ function PriceDialog({ product, onClose }: { product: Product; onClose: () => vo
                     <fieldset className="flex flex-col gap-4">
                         <legend className="mb-4 type-title-md">Refill</legend>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <FormField
-                                label="Harga pangkalan (Rp)"
-                                {...bind('refill_base')}
+                            <CurrencyField
+                                label="Harga pangkalan"
+                                {...bindValue('refill_base')}
                                 error={form.errors.refill_base}
-                                inputMode="numeric"
+                                disabled={form.processing}
                                 required
                             />
-                            <FormField
-                                label="Harga ecer (Rp)"
-                                {...bind('refill_retail')}
+                            <CurrencyField
+                                label="Harga ecer"
+                                {...bindValue('refill_retail')}
                                 error={form.errors.refill_retail}
-                                inputMode="numeric"
+                                disabled={form.processing}
                                 required
                             />
                         </div>
@@ -192,18 +194,18 @@ function PriceDialog({ product, onClose }: { product: Product; onClose: () => vo
                     <fieldset className="flex flex-col gap-4 border-t border-border pt-4">
                         <legend className="type-title-md">Tabung + Gas</legend>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <FormField
-                                label="Harga pangkalan (Rp)"
-                                {...bind('full_base')}
+                            <CurrencyField
+                                label="Harga pangkalan"
+                                {...bindValue('full_base')}
                                 error={form.errors.full_base}
-                                inputMode="numeric"
+                                disabled={form.processing}
                                 required
                             />
-                            <FormField
-                                label="Harga ecer (Rp)"
-                                {...bind('full_retail')}
+                            <CurrencyField
+                                label="Harga ecer"
+                                {...bindValue('full_retail')}
                                 error={form.errors.full_retail}
-                                inputMode="numeric"
+                                disabled={form.processing}
                                 required
                             />
                         </div>
@@ -271,6 +273,7 @@ function ProductDialog({ product, onClose }: { product: Product | null; onClose:
                         description="Dalam kilogram (kg)."
                         placeholder="Contoh: 5,5"
                         inputMode="decimal"
+                        filterValue={filterDecimal}
                         maxLength={10}
                         error={form.errors.size}
                         disabled={product?.size_locked || form.processing}

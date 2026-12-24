@@ -1,3 +1,4 @@
+import { filterDate } from '@/lib/input-filters';
 import { Calendar } from '@/components/ui/calendar';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
@@ -53,6 +54,7 @@ export function DatePickerInput({
                     name={name}
                     type="text"
                     inputMode="numeric"
+                    filterValue={filterDate}
                     autoComplete={autoComplete}
                     placeholder={placeholder}
                     value={input.text}

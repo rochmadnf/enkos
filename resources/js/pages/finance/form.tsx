@@ -1,3 +1,4 @@
+import { CurrencyField } from '@/components/currency-field';
 import { VoidForm } from './void-form';
 import { useState } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
@@ -248,7 +249,7 @@ function Editor({
             : auth.can['finance.private.create']
               ? 'private'
               : 'settlement';
-    const { form, submit, bind } = useValibotForm(FinanceSchema, {
+    const { form, submit, bind, bindValue } = useValibotForm(FinanceSchema, {
         operation: operation as 'transaction',
         submission_id: submissionId,
         record_id: record?.id ?? '',
@@ -456,20 +457,19 @@ function Editor({
                     </>
                 )}
                 {!['category', 'party'].includes(operation) && (
-                    <FormField
-                        {...bind('amount')}
-                        label={
-                            operation === 'opening' ? 'Saldo awal (Rp; boleh negatif)' : 'Nominal aktual / pokok (Rp)'
-                        }
-                        inputMode={operation === 'opening' ? 'text' : 'numeric'}
+                    <CurrencyField
+                        {...bindValue('amount')}
+                        label={operation === 'opening' ? 'Saldo awal (boleh negatif)' : 'Nominal aktual / pokok'}
+                        allowNegativeValue={operation === 'opening'}
+                        disabled={form.processing}
                         error={errors.amount}
                     />
                 )}
                 {transaction && form.data.kind === 'transfer' && (
-                    <FormField
-                        {...bind('fee')}
-                        label="Biaya transfer dari sumber (Rp)"
-                        inputMode="numeric"
+                    <CurrencyField
+                        {...bindValue('fee')}
+                        label="Biaya transfer dari sumber"
+                        disabled={form.processing}
                         error={errors.fee}
                     />
                 )}

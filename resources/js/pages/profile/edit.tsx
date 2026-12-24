@@ -1,3 +1,4 @@
+import { filterPhone } from '@/lib/input-filters';
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -293,6 +294,7 @@ function ProfileForm({ record, options }: { record: ProfileRecord; options: Prof
                         <div className="mt-4 flex min-w-0 flex-col gap-4 border-t border-border pt-4">
                             {field('phone', 'Nomor HP/WA', {
                                 type: 'tel',
+                                filterValue: filterPhone,
                                 autoComplete: 'tel',
                                 description: 'Nomor seluler Indonesia, 10–13 digit dalam bentuk lokal.',
                             })}
@@ -334,6 +336,7 @@ function ProfileForm({ record, options }: { record: ProfileRecord; options: Prof
                         <div className="min-w-0 md:col-span-2">
                             {field('emergency_phone', 'Nomor HP/WA kontak darurat', {
                                 type: 'tel',
+                                filterValue: filterPhone,
                                 autoComplete: 'section-emergency tel',
                             })}
                         </div>
