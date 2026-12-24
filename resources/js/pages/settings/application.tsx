@@ -1,4 +1,4 @@
-import { filterDigits, filterPositiveDecimal, filterSignedDecimal } from '@/lib/input-filters';
+import { filterDigits, filterPositiveDecimal } from '@/lib/input-filters';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import {
     Tick02Icon,
@@ -10,12 +10,12 @@ import {
     ViewOffIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppLayoutProps } from '@/types/ui';
 import { AppLogo } from '@/components/app-logo';
 import { PHOTO_PRESETS } from '@/lib/photos/editor';
 import { AppHead } from '@/components/app-head';
-import { LocationMap } from '@/components/map/location-map';
+import { LocationMap, type LocationMapHandle } from '@/components/map/location-map';
 import type { MapSettings } from '@/lib/maps/initial-viewport';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -76,6 +76,7 @@ function SettingsSection({
 export default function ApplicationSettings({ settings }: { settings: Settings }) {
     const { auth } = usePage().props;
     const canUpdate = auth.can['settings.update'];
+    const mapInput = useRef<LocationMapHandle>(null);
     const [activeTab, setActiveTab] = useState<SettingsTab>('identity');
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [mapPreview, setMapPreview] = useState(settings.map);
@@ -130,13 +131,18 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
         const next = { ...form.data, ...changes };
         form.setData(next);
         form.clearErrors(...(Object.keys(changes) as (keyof typeof changes)[]));
-        const result = validate(ApplicationMapSettingsSchema, next);
-        if (result.success) {
-            setMapPreview({
-                center: { latitude: result.data.map_latitude, longitude: result.data.map_longitude },
-                zoom: result.data.map_zoom,
-            });
-        }
+        const center = validate(ApplicationMapSettingsSchema, { ...next, map_zoom: mapPreview.zoom });
+        const zoom = validate(ApplicationMapSettingsSchema, {
+            ...next,
+            map_latitude: mapPreview.center.latitude,
+            map_longitude: mapPreview.center.longitude,
+        });
+        setMapPreview((previous) => ({
+            center: center.success
+                ? { latitude: center.data.map_latitude, longitude: center.data.map_longitude }
+                : previous.center,
+            zoom: zoom.success ? zoom.data.map_zoom : previous.zoom,
+        }));
     };
     setLayoutProps<AppLayoutProps>({
         breadcrumbs: [
@@ -155,6 +161,10 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (!canUpdate) return;
+                    if (mapInput.current?.validate() === false) {
+                        setActiveTab('map');
+                        return;
+                    }
                     submit('post', update.url(), {
                         forceFormData: true,
                         onSuccess: (page) => {
@@ -375,55 +385,59 @@ export default function ApplicationSettings({ settings }: { settings: Settings }
                             title="Peta"
                             description="Atur pusat dan zoom awal untuk peta lokasi pada aplikasi."
                         >
-                            {activeTab === 'map' && (
-                                <LocationMap
-                                    id="map_settings"
-                                    value={mapPreview.center}
-                                    initialZoom={mapPreview.zoom}
-                                    zoom={mapPreview.zoom}
-                                    centerOnChange
-                                    {...(disabled
-                                        ? { mode: 'readonly' as const }
-                                        : {
-                                              mode: 'edit' as const,
-                                              onChange: (point) => {
-                                                  if (!point) return;
-                                                  changeMapSettings({
-                                                      map_latitude: point.latitude,
-                                                      map_longitude: point.longitude,
-                                                  });
-                                              },
-                                              onZoomChange: (zoom) => {
-                                                  changeMapSettings({ map_zoom: zoom });
-                                              },
-                                          })}
-                                />
-                            )}
-                            <div className="grid min-w-0 gap-4 md:grid-cols-3">
-                                {(
-                                    [
-                                        ['map_latitude', 'Lintang', -90, 90],
-                                        ['map_longitude', 'Bujur', -180, 180],
-                                        ['map_zoom', 'Zoom awal', 0, 19],
-                                    ] as const
-                                ).map(([field, label, min, max]) => (
-                                    <FormField
-                                        key={field}
-                                        {...bind(field)}
-                                        label={label}
-                                        type="text"
-                                        inputMode="decimal"
-                                        filterValue={field === 'map_zoom' ? filterPositiveDecimal : filterSignedDecimal}
-                                        step="any"
-                                        min={min}
-                                        max={max}
-                                        required
-                                        disabled={disabled}
-                                        error={form.errors[field]}
-                                        onChange={(event) => changeMapSettings({ [field]: event.target.value })}
-                                    />
-                                ))}
-                            </div>
+                            <LocationMap
+                                id="map_settings"
+                                active={activeTab === 'map'}
+                                ref={mapInput}
+                                required
+                                clearable={false}
+                                disabled={disabled}
+                                fieldNames={{ latitude: 'map_latitude', longitude: 'map_longitude' }}
+                                errors={{
+                                    latitude: form.errors.map_latitude,
+                                    longitude: form.errors.map_longitude,
+                                }}
+                                value={mapPreview.center}
+                                initialZoom={mapPreview.zoom}
+                                zoom={mapPreview.zoom}
+                                centerOnChange
+                                {...(disabled
+                                    ? { mode: 'readonly' as const }
+                                    : {
+                                          mode: 'edit' as const,
+                                          onChange: (point) => {
+                                              if (!point) return;
+                                              changeMapSettings({
+                                                  map_latitude: point.latitude,
+                                                  map_longitude: point.longitude,
+                                              });
+                                          },
+                                          onReset: ({ center, zoom }) => {
+                                              changeMapSettings({
+                                                  map_latitude: center.latitude,
+                                                  map_longitude: center.longitude,
+                                                  map_zoom: zoom,
+                                              });
+                                          },
+                                          onZoomChange: (zoom) => {
+                                              changeMapSettings({ map_zoom: zoom });
+                                          },
+                                      })}
+                            />
+                            <FormField
+                                {...bind('map_zoom')}
+                                label="Zoom awal"
+                                type="text"
+                                inputMode="decimal"
+                                filterValue={filterPositiveDecimal}
+                                step="any"
+                                min={0}
+                                max={19}
+                                required
+                                disabled={disabled}
+                                error={form.errors.map_zoom}
+                                onChange={(event) => changeMapSettings({ map_zoom: event.target.value })}
+                            />
                         </SettingsSection>
                     </TabsContent>
                     <TabsContent value="photos" keepMounted>

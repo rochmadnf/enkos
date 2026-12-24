@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
     cursor: 0,
     zoom: 17,
     jumpTo: vi.fn(),
+    center: [] as number[],
 }));
 vi.mock('react', async (original) => ({
     ...(await original<typeof import('react')>()),
@@ -21,13 +22,22 @@ vi.mock('react', async (original) => ({
     },
 }));
 vi.mock('@/components/ui/map', () => ({
-    Map: ({ children }: { children: ReactNode }) => children,
+    Map: ({ children, viewport }: { children: ReactNode; viewport: { center: number[] } }) => {
+        state.center = viewport.center;
+        return children;
+    },
     MapControls: () => null,
     MapMarker: () => null,
     MarkerContent: () => null,
     useMap: () => ({
         isLoaded: true,
         map: {
+            dragPan: { enable() {}, disable() {} },
+            boxZoom: { enable() {}, disable() {} },
+            doubleClickZoom: { enable() {}, disable() {} },
+            keyboard: { enable() {}, disable() {}, disableRotation() {} },
+            touchZoomRotate: { enable() {}, disable() {}, disableRotation() {} },
+            scrollZoom: { enable() {}, disable() {} },
             getCanvas: () => ({ setAttribute: () => {}, addEventListener: () => {}, removeEventListener: () => {} }),
             getZoom: () => state.zoom,
             getBounds: () => ({ contains: () => true }),
@@ -66,7 +76,7 @@ describe('manual map settings', () => {
     it('recenters manual coordinates even when the point is already inside the map bounds', () => {
         renderMap(-0.9083555, 17);
         renderMap(0, 17);
-        expect(state.jumpTo).toHaveBeenCalledWith({ center: [119.8862063, 0] });
+        expect(state.center).toEqual([119.8862063, 0]);
     });
 
     it('applies manual fractional zoom without remounting the map and ignores invalid zoom', () => {

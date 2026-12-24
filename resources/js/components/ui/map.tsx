@@ -28,6 +28,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip
 import { Skeleton } from '@/components/ui/skeleton';
 import { OSM_STYLE } from '@/lib/maps/config';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { useEventCallback, useIsomorphicLayoutEffect, useResizeObserver } from 'usehooks-ts';
 
 type MapLibreModule = typeof MapLibreGL;
 
@@ -98,6 +99,8 @@ type MapViewport = {
     pitch: number;
 };
 
+type MapViewportChangeDetails = { source: 'map' | 'zoom-control' | 'scroll-zoom' | 'internal' };
+
 type MapStyleOption = string | MapLibreGL.StyleSpecification;
 
 type MapRef = MapLibreGL.Map;
@@ -122,7 +125,10 @@ type MapProps = {
      * Can be used standalone to observe changes, or with `viewport` prop
      * to enable controlled mode where the map viewport is driven by your state.
      */
-    onViewportChange?: (viewport: MapViewport) => void;
+    onViewportChange?: (viewport: MapViewport, details: MapViewportChangeDetails) => void;
+    preserveCenterOnResize?: boolean;
+    minimumZoomForCenter?: (map: MapRef, center: MapViewport['center']) => number;
+    onError?: (error: unknown) => void;
     /** Show a loading indicator on the map */
     loading?: boolean;
 } & Omit<MapLibreGL.MapOptions, 'container' | 'style'>;
@@ -146,6 +152,14 @@ function getViewport(map: MapLibreGL.Map): MapViewport {
     };
 }
 
+function syncMinimumZoom(map: MapRef, center: MapViewport['center'], resolve: MapProps['minimumZoomForCenter']) {
+    if (!resolve) return;
+    const minimum = resolve(map, center);
+    if (!Number.isFinite(minimum) || minimum > map.getMaxZoom())
+        throw new Error('Pusat peta berada di luar batas tampilan.');
+    if (Math.abs(minimum - map.getMinZoom()) > 1e-9) map.setMinZoom(minimum);
+}
+
 const Map = forwardRef<MapRef, MapProps>(function Map(
     {
         children,
@@ -155,11 +169,15 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         viewport,
         onViewportChange,
         loading = false,
+        preserveCenterOnResize = false,
+        minimumZoomForCenter,
+        onError,
         ...props
     },
     ref,
 ) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const inactiveResizeRef = useRef<HTMLDivElement>(null!);
     const [mapLib, setMapLib] = useState<MapLibreModule | null>(null);
     const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
@@ -174,12 +192,45 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     const onViewportChangeRef = useRef(onViewportChange);
     onViewportChangeRef.current = onViewportChange;
 
+    const onErrorRef = useRef(onError);
+    onErrorRef.current = onError;
+    const resizePreservingCenter = useEventCallback(() => {
+        if (
+            !preserveCenterOnResize ||
+            !mapInstance ||
+            !containerRef.current?.clientWidth ||
+            !containerRef.current.clientHeight
+        )
+            return;
+        const center = viewport?.center ?? getViewport(mapInstance).center;
+        const previous = internalUpdateRef.current;
+        internalUpdateRef.current = true;
+        try {
+            syncMinimumZoom(mapInstance, center, minimumZoomForCenter);
+            mapInstance.resize();
+            const current = mapInstance.getCenter();
+            if (Math.abs(current.lng - center[0]) >= 1e-9 || Math.abs(current.lat - center[1]) >= 1e-9)
+                mapInstance.jumpTo({ center });
+        } catch (error) {
+            onErrorRef.current?.(error);
+        } finally {
+            internalUpdateRef.current = previous;
+        }
+    });
+    useResizeObserver({
+        ref: preserveCenterOnResize ? (containerRef as React.RefObject<HTMLDivElement>) : inactiveResizeRef,
+        onResize: resizePreservingCenter,
+    });
+    useIsomorphicLayoutEffect(() => {
+        resizePreservingCenter();
+    }, [mapInstance, preserveCenterOnResize, resizePreservingCenter]);
+
     const stableStyles = useStableValue(styles);
 
     const mapStyles = useMemo(() => ({ light: stableStyles?.light ?? defaultStyles.light }), [stableStyles]);
 
-    const initOptionsRef = useRef({ props, viewport, resolvedTheme, mapStyles });
-    initOptionsRef.current = { props, viewport, resolvedTheme, mapStyles };
+    const initOptionsRef = useRef({ props, viewport, resolvedTheme, mapStyles, minimumZoomForCenter });
+    initOptionsRef.current = { props, viewport, resolvedTheme, mapStyles, minimumZoomForCenter };
 
     // Expose the map instance to the parent component
     useImperativeHandle(ref, () => mapInstance as MapLibreGL.Map, [mapInstance]);
@@ -194,7 +245,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
                 if (cancelled || !containerRef.current) return;
 
                 // Latest props, not the first render's
-                const { props, viewport, mapStyles } = initOptionsRef.current;
+                const { props, viewport, mapStyles, minimumZoomForCenter } = initOptionsRef.current;
                 const initialStyle = mapStyles.light;
                 currentStyleRef.current = initialStyle;
 
@@ -208,9 +259,12 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
                     },
                     ...props,
                     ...viewport,
+                    ...(preserveCenterOnResize ? { trackResize: false } : {}),
                 });
-                if (!instance.painter) throw new lib.GPUInitializationError({}, null);
                 map = instance;
+                if (!instance.painter) throw new lib.GPUInitializationError({}, null);
+                syncMinimumZoom(instance, viewport?.center ?? getViewport(instance).center, minimumZoomForCenter);
+                instance.on('error', (event) => onErrorRef.current?.(event.error));
 
                 // Track load state
                 instance.on('load', () => setIsLoaded(true));
@@ -218,22 +272,43 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
                     styleSwapInFlightRef.current = false;
                     setIsStyleLoaded(true);
                 });
+                let panning = false;
+                instance.on('dragstart', () => {
+                    panning = true;
+                });
+                instance.on('boxzoomstart', () => {
+                    panning = true;
+                });
+                instance.on('moveend', () => {
+                    panning = false;
+                });
                 // Skip viewport changes triggered by internal updates
-                instance.on('move', () => {
+                instance.on('move', (event) => {
                     if (internalUpdateRef.current) return;
-                    onViewportChangeRef.current?.(getViewport(instance));
+                    let source: MapViewportChangeDetails['source'] = 'internal';
+                    if (event && 'viewportChangeSource' in event && event.viewportChangeSource === 'zoom-control')
+                        source = 'zoom-control';
+                    else if (
+                        panning ||
+                        instance.dragPan.isActive() ||
+                        (event.originalEvent?.type === 'keydown' &&
+                            'key' in event.originalEvent &&
+                            typeof event.originalEvent.key === 'string' &&
+                            ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.originalEvent.key))
+                    )
+                        source = 'map';
+                    else if (instance.scrollZoom.isActive() || event.originalEvent?.type === 'wheel')
+                        source = 'scroll-zoom';
+                    onViewportChangeRef.current?.(getViewport(instance), { source });
                 });
 
                 // set values for context
                 setMapLib(lib);
                 setMapInstance(instance);
             })
-            // Rethrow during render so an error boundary catches it
             .catch((error) => {
                 if (cancelled) return;
-                setMapInstance(() => {
-                    throw error;
-                });
+                onErrorRef.current?.(error);
             });
 
         return () => {
@@ -244,35 +319,38 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
             setIsStyleLoaded(false);
             setMapInstance(null);
         };
-    }, []);
+    }, [preserveCenterOnResize]);
 
-    // Sync controlled viewport to map
-    useEffect(() => {
+    // Apply external values without publishing them as user selections.
+    useIsomorphicLayoutEffect(() => {
         if (!mapInstance || !isControlled || !viewport) return;
-        if (mapInstance.isMoving()) return;
-
-        const current = getViewport(mapInstance);
-        const next = {
-            center: viewport.center ?? current.center,
-            zoom: viewport.zoom ?? current.zoom,
-            bearing: viewport.bearing ?? current.bearing,
-            pitch: viewport.pitch ?? current.pitch,
-        };
-
-        if (
-            next.center[0] === current.center[0] &&
-            next.center[1] === current.center[1] &&
-            next.zoom === current.zoom &&
-            next.bearing === current.bearing &&
-            next.pitch === current.pitch
-        ) {
-            return;
-        }
-
+        const previous = internalUpdateRef.current;
         internalUpdateRef.current = true;
-        mapInstance.jumpTo(next);
-        internalUpdateRef.current = false;
-    }, [mapInstance, isControlled, viewport]);
+        try {
+            syncMinimumZoom(mapInstance, viewport.center ?? getViewport(mapInstance).center, minimumZoomForCenter);
+            const current = getViewport(mapInstance);
+            const next = {
+                center: viewport.center ?? current.center,
+                zoom: viewport.zoom ?? current.zoom,
+                bearing: viewport.bearing ?? current.bearing,
+                pitch: viewport.pitch ?? current.pitch,
+            };
+            if (
+                Math.abs(next.center[0] - current.center[0]) < 1e-9 &&
+                Math.abs(next.center[1] - current.center[1]) < 1e-9 &&
+                Math.abs(next.zoom - current.zoom) < 1e-9 &&
+                next.bearing === current.bearing &&
+                next.pitch === current.pitch
+            )
+                return;
+            mapInstance.stop();
+            mapInstance.jumpTo(next);
+        } catch (error) {
+            onErrorRef.current?.(error);
+        } finally {
+            internalUpdateRef.current = previous;
+        }
+    }, [mapInstance, isControlled, viewport, minimumZoomForCenter]);
 
     // Handle style change: close the gate (so layer children tear down and
     // re-add on the incoming style) - the swap itself is staged to the effect below.
@@ -705,4 +783,4 @@ function CompassButton({ onClick }: { onClick: () => void }) {
 }
 
 export { Map, MapControls, MapMarker, MarkerContent, useMap };
-export type { MapRef, MapProps, MapMarkerProps, MapViewport };
+export type { MapRef, MapProps, MapMarkerProps, MapViewport, MapViewportChangeDetails };

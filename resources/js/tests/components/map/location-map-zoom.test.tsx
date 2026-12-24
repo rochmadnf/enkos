@@ -22,6 +22,12 @@ vi.mock('@/components/ui/map', () => ({
     useMap: () => ({
         isLoaded: true,
         map: {
+            dragPan: { enable() {}, disable() {} },
+            boxZoom: { enable() {}, disable() {} },
+            doubleClickZoom: { enable() {}, disable() {} },
+            keyboard: { enable() {}, disable() {}, disableRotation() {} },
+            touchZoomRotate: { enable() {}, disable() {}, disableRotation() {} },
+            scrollZoom: { enable() {}, disable() {} },
             getCanvas: () => state.canvas,
             getZoom: () => state.zoom,
             on: (event: string, callback: () => void) => state.handlers.set(event, callback),

@@ -1,13 +1,13 @@
 import { filterPhone } from '@/lib/input-filters';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Cancel01Icon, SaveIcon, Delete02Icon, ReloadIcon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon, SaveIcon, ReloadIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { BackButton } from '@/components/back-button';
 import { FormField } from '@/components/form-field';
 import { RequiredMark } from '@/components/required-mark';
-import { LocationMap, type MapPoint } from '@/components/map/location-map';
+import { LocationMap, type LocationMapHandle, type MapPoint } from '@/components/map/location-map';
 import { PhotoGallery } from '@/components/photos/photo-gallery';
 import { PHOTO_PRESETS } from '@/lib/photos/editor';
 import { galleryChanges, type GalleryValue, type PhotoLimits } from '@/lib/photos/gallery';
@@ -52,6 +52,7 @@ export default function PartnerForm({
         photos,
         _method: record ? 'put' : 'post',
     });
+    const mapInput = useRef<LocationMapHandle>(null);
     const [geoStatus, setGeoStatus] = useState<AddressLookupStatus>('idle');
     const lookup = useMemo(
         () =>
@@ -85,7 +86,7 @@ export default function PartnerForm({
         lookup.select(value);
     }
     function save() {
-        if (form.processing) return;
+        if (form.processing || mapInput.current?.validate() === false) return;
         const parsed = validate(schema, form.data);
         if (!parsed.success) {
             form.clearErrors();
@@ -257,22 +258,16 @@ export default function PartnerForm({
                         </h2>
                         <div inert={form.processing}>
                             <LocationMap
-                                id="latitude"
+                                id="location_coordinates"
+                                ref={mapInput}
+                                fieldNames={{ latitude: 'latitude', longitude: 'longitude' }}
+                                errors={{ latitude: form.errors.latitude, longitude: form.errors.longitude }}
+                                disabled={form.processing}
                                 value={point}
                                 mode="edit"
                                 onChange={changePoint}
-                                error={form.errors.latitude || form.errors.longitude}
                             />
                         </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={!point || form.processing}
-                            onClick={() => changePoint(null)}
-                        >
-                            <HugeiconsIcon icon={Delete02Icon} />
-                            Hapus titik
-                        </Button>
                         {geoStatus === 'loading' && (
                             <p role="status" className="type-body-sm text-muted-foreground">
                                 Mencari alamat…
