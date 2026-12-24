@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { RequiredMark } from '@/components/required-mark';
 import { Input } from '@/components/ui/input';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
@@ -7,12 +7,14 @@ export function FormField({
     error,
     description,
     layout = 'stacked',
+    renderInput = (inputProps) => <Input {...inputProps} />,
     ...props
 }: ComponentProps<typeof Input> & {
     label: string;
     error?: string;
     description?: string;
     layout?: 'stacked' | 'horizontal';
+    renderInput?: (props: ComponentProps<typeof Input>) => ReactNode;
 }) {
     return (
         <Field
@@ -28,14 +30,14 @@ export function FormField({
                 {description && <FieldDescription id={`${props.id}-help`}>{description}</FieldDescription>}
             </FieldContent>
             <FieldContent className="min-w-0 gap-2">
-                <Input
-                    {...props}
-                    aria-invalid={!!error}
-                    aria-describedby={
-                        [description && `${props.id}-help`, error && `${props.id}-error`].filter(Boolean).join(' ') ||
-                        undefined
-                    }
-                />
+                {renderInput({
+                    ...props,
+                    'aria-invalid': !!error,
+                    'aria-describedby':
+                        [props['aria-describedby'], description && `${props.id}-help`, error && `${props.id}-error`]
+                            .filter(Boolean)
+                            .join(' ') || undefined,
+                })}
                 {error && <FieldError id={`${props.id}-error`}>{error}</FieldError>}
             </FieldContent>
         </Field>

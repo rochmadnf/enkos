@@ -74,5 +74,19 @@ export function useValibotForm<TSchema extends FormSchema>(
         },
     });
 
-    return { form, submit, bind };
+    const bindValue = <K extends keyof Data & string>(name: K) => ({
+        id: name,
+        name,
+        value: toInputValue(loose.data[name]),
+        'aria-invalid': !!loose.errors[name],
+        onValueChange: (value: string) => {
+            loose.setData(name, value);
+
+            if (loose.errors[name]) {
+                loose.clearErrors(name);
+            }
+        },
+    });
+
+    return { form, submit, bind, bindValue };
 }

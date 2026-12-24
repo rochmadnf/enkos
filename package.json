@@ -29,6 +29,7 @@
         "embla-carousel-react": "^8.6.0",
         "maplibre-gl": "^6.21.0",
         "react": "^19.3.1",
+        "react-currency-input-field": "^4.0.14",
         "react-day-picker": "^10.0.2",
         "react-dom": "^19.3.1",
         "shadcn": "^4.24.1",
