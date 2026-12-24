@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
+use App\Models\MasterData\ProductPrice;
 use App\Models\MasterData\Sale;
 use App\Models\MasterData\User;
 use Carbon\CarbonImmutable;
@@ -36,17 +37,19 @@ class SaveCounterSale
             if ($data['sale_date'] > today()->format('Y-m-d')) {
                 $this->stock->invalid('sale_date', 'Tanggal penjualan tidak boleh melewati hari ini.');
             }
-            $products = Product::with('activePrice')->whereIn('uuid', array_column($data['lines'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('uuid');
+            $products = Product::whereIn('uuid', array_column($data['lines'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('uuid');
+            $prices = ProductPrice::latestPerProduct()->whereIn('product_prices.product_id', $products->pluck('id'))->orderBy('product_prices.product_id')->lockForUpdate()->get()->keyBy('product_id');
             $total = 0;
             foreach ($data['lines'] as $i => $row) {
                 $product = $products->get($row['product_id']);
-                if (! $product?->activePrice) {
+                $price = $product ? $prices->get($product->id) : null;
+                if (! $price) {
                     $this->stock->invalid('lines.'.$i.'.product_id', 'Produk harus memiliki harga jual aktif.');
                 }
                 if (($row['kind'] === 'refill' && (int) $row['returned_empty'] !== (int) $row['quantity']) || ($row['kind'] === 'new' && (int) $row['returned_empty'] !== 0)) {
                     $this->stock->invalid('lines.'.$i.'.returned_empty', 'Refill wajib menerima tabung kosong ukuran sama sebanyak barang dijual; tabung + gas tidak menukar tabung.');
                 }
-                $total += $row['quantity'] * $product->activePrice->{($row['kind'] === 'refill' ? 'refill_' : 'full_').$data['price_tier']};
+                $total += $row['quantity'] * $price->{($row['kind'] === 'refill' ? 'refill_' : 'full_').$data['price_tier']};
             }
             if ($total < 1 || $total > 999999999999) {
                 $this->stock->invalid('lines', 'Total tagihan di luar batas nominal yang didukung.');
@@ -64,7 +67,7 @@ class SaveCounterSale
             $sale = Sale::create(['channel' => 'counter', 'submission_id' => $data['submission_id'], 'partner_id' => $partner?->id, 'location_id' => $location->id, 'delivered_at' => CarbonImmutable::parse($data['sale_date'])->startOfDay(), 'due_date' => $paid < $total ? $data['due_date'] : null, 'price_tier' => $data['price_tier'], 'note' => $data['note'] ?? '', 'total' => $total, 'created_by' => $actor->id, 'request_payload' => $data]);
             foreach ($data['lines'] as $row) {
                 $product = $products[$row['product_id']];
-                $price = $product->activePrice;
+                $price = $prices[$product->id];
                 $line = $sale->lines()->create(['product_id' => $product->id, 'product_name' => $product->name, 'size' => $product->size, 'kind' => $row['kind'], 'quantity' => $row['quantity'], 'unit_price' => $price->{($row['kind'] === 'refill' ? 'refill_' : 'full_').$data['price_tier']}, 'product_price_id' => $price->id]);
                 $allocations = $this->stock->take($actor, $product->id, $location->id, 'filled', $row['quantity'], $data['sale_date'], ['sale_id' => $sale->id], 'sale:'.$sale->id.':line:'.$line->id);
                 foreach ($allocations as $allocation) {

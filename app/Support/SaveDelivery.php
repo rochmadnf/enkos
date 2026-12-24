@@ -9,6 +9,7 @@ use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
 use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
+use App\Models\MasterData\ProductPrice;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\StockMovement;
@@ -122,14 +123,15 @@ class SaveDelivery
                 }
             }
             $lines = DeliveryLine::whereHas('stop', fn ($q) => $q->where('delivery_id', $delivery->id))->orderBy('id')->get();
-            Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
+            $products = Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
+            $prices = ProductPrice::latestPerProduct()->whereIn('product_prices.product_id', $products->pluck('id'))->orderBy('product_prices.product_id')->lockForUpdate()->get()->keyBy('product_id');
             if ($lines->isEmpty()) {
                 $this->invalid('stops', 'Isi minimal satu tujuan dan produk.');
             }
             $invoiceTotals = [];
             foreach ($lines as $line) {
                 if ($line->kind !== 'storage') {
-                    $price = $line->product->activePrice;
+                    $price = $prices->get($line->product_id);
                     if (! $price) {
                         $this->invalid('stops', 'Tetapkan harga aktif produk sebelum berangkat.');
                     }

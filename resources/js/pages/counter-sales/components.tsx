@@ -64,6 +64,7 @@ export function Payments({
     prefix,
     disabled = false,
     refund = false,
+    sourceRoute,
 }: {
     value: PaymentInput[];
     onChange: (value: PaymentInput[]) => void;
@@ -71,6 +72,7 @@ export function Payments({
     prefix: string;
     disabled?: boolean;
     refund?: boolean;
+    sourceRoute?: OptionRoute;
 }) {
     const change = (i: number, patch: Partial<PaymentInput>) =>
         onChange(value.map((row, n) => (n === i ? { ...row, ...patch } : row)));
@@ -90,7 +92,7 @@ export function Payments({
                             id={`${prefix}.${i}.account_id`}
                             label="Kas/rekening"
                             value={row.account_id ? { id: row.account_id, label: row.account_label } : null}
-                            route={refund ? refundRoute : paymentRoute}
+                            route={sourceRoute ?? (refund ? refundRoute : paymentRoute)}
                             getLabel={(item) => item.label}
                             onChange={(item) =>
                                 change(i, { account_id: item?.id ?? '', account_label: item?.label ?? '' })

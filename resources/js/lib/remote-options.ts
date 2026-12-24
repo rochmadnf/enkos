@@ -13,7 +13,14 @@ export async function loadRemoteOptions<T>(
 ): Promise<OptionPage<T>> {
     const parsed = validate(ListingSchema, query);
     if (!parsed.success) throw new Error(Object.values(parsed.errors)[0]);
-    const response = await fetch(route(parsed.data), { signal, headers: { Accept: 'application/json' } });
+    const url = route(parsed.data);
+    let response: Response;
+    try {
+        response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new Error('Koneksi gagal. Daftar pilihan belum dapat dimuat. Silakan coba lagi.');
+    }
     if (!response.ok) throw new Error('Daftar pilihan gagal dimuat. Silakan coba lagi.');
     const result: { data: T[]; meta: { current_page: number; last_page: number } } = await response.json();
     return { data: result.data, current_page: result.meta.current_page, last_page: result.meta.last_page };

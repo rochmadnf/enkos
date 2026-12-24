@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['submission_id', 'sale_id', 'paid_date', 'request_payload', 'created_by'])]
+#[Fillable(['submission_id', 'sale_id', 'partner_id', 'paid_date', 'request_payload', 'created_by'])]
 class SalePayment extends Model
 {
     use HasUuids;

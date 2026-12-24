@@ -31,10 +31,10 @@ it('grants the initial permission matrix through Gate', function (string $role, 
     $user = manager($role);
     expect($user->can('dashboard.view'))->toBeTrue();
     expect($user->can('users.activate-inactive-employee'))->toBe($role === 'Super Admin');
-    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update', 'users.activate-inactive-employee', ...Access::PRODUCT_PERMISSIONS, ...Access::PURCHASE_PERMISSIONS, ...Access::DELIVERY_PERMISSIONS, ...Access::CASH_ACCOUNT_PERMISSIONS, ...Access::COUNTER_SALE_PERMISSIONS]) as $permission) {
+    foreach (array_diff(Access::PERMISSIONS, ['dashboard.view', 'settings.view', 'settings.update', 'users.activate-inactive-employee', ...Access::PRODUCT_PERMISSIONS, ...Access::PURCHASE_PERMISSIONS, ...Access::DELIVERY_PERMISSIONS, ...Access::CASH_ACCOUNT_PERMISSIONS, ...Access::COUNTER_SALE_PERMISSIONS, ...Access::FINANCE_PERMISSIONS]) as $permission) {
         expect($user->can($permission))->toBe($manage);
     }
-    foreach ([...Access::CASH_ACCOUNT_PERMISSIONS, ...Access::COUNTER_SALE_PERMISSIONS] as $permission) {
+    foreach ([...Access::CASH_ACCOUNT_PERMISSIONS, ...Access::COUNTER_SALE_PERMISSIONS, ...Access::FINANCE_PERMISSIONS] as $permission) {
         expect($user->can($permission))->toBe(in_array($role, ['Super Admin', 'Owner'], true) || ($role === 'Kasir' && in_array($permission, ['sales.create', 'sales.payments.create', 'sales.replacements.create'], true)));
     }
     foreach (Access::DELIVERY_PERMISSIONS as $permission) {

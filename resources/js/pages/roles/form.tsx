@@ -22,12 +22,21 @@ const groups: Record<string, string> = {
     sales: 'Penjualan dan tagihan',
     'cash-accounts': 'Kas & rekening',
     stock: 'Koreksi stok',
+    finance: 'Keuangan',
     roles: 'Peran dan Hak Akses',
     'job-positions': 'Jabatan',
     settings: 'Pengaturan aplikasi',
 };
 const actions: Record<string, string> = {
     manage: 'Kelola sumber uang dan akses kasir',
+    'openings.manage': 'Sahkan saldo awal kas/rekening',
+    'master.manage': 'Kelola kategori biaya dan perusahaan',
+    'expenses.create': 'Catat biaya operasional',
+    'private.create': 'Catat prive',
+    'transfers.create': 'Catat transfer internal',
+    'obligations.manage': 'Catat piutang awal dan pinjaman',
+    'suppliers.pay': 'Kelola tagihan dan pembayaran supplier (owner)',
+    'money-correct': 'Sahkan koreksi pencatatan uang',
     'payments.create': 'Catat pembayaran penjualan',
     'replacements.create': 'Ajukan penggantian Bocor pelanggan',
     'replacements.approve': 'Sahkan penggantian Bocor pelanggan',
@@ -146,9 +155,11 @@ export default function RoleForm({
                                                         );
                                                     }}
                                                 />
-                                                {permission === 'stock.correct'
-                                                    ? 'Sahkan koreksi stok aktual'
-                                                    : actions[permission.split('.').slice(1).join('.')]}
+                                                {permission === 'finance.correct'
+                                                    ? 'Sahkan koreksi pencatatan uang'
+                                                    : permission === 'stock.correct'
+                                                      ? 'Sahkan koreksi stok aktual'
+                                                      : actions[permission.split('.').slice(1).join('.')]}
                                             </FieldLabel>
                                         </Field>
                                     ))}

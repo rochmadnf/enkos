@@ -1,3 +1,5 @@
+import { index as financeIndex } from '@/routes/finance';
+import { create as partnerPaymentCreate } from '@/routes/partner-payments';
 import { index as deliveryIndex } from '@/routes/deliveries';
 import { index as driverIndex } from '@/routes/driver';
 import { index as counterSalesIndex } from '@/routes/counter-sales';
@@ -150,6 +152,24 @@ export const navigationItems = [
         icon: PackageIcon,
         permission: 'products.view',
         section: 'Data Master',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Pembayaran Mitra',
+        href: partnerPaymentCreate(),
+        icon: Wallet01Icon,
+        permission: 'sales.payments.create',
+        section: 'Keuangan',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Keuangan & Cash Flow',
+        href: financeIndex(),
+        icon: Wallet01Icon,
+        permission: 'finance.view',
+        section: 'Keuangan',
         group: true,
         placement: 'main',
     },

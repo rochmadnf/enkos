@@ -7,11 +7,14 @@ use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
 use App\Models\MasterData\Role;
 use App\Models\MasterData\Sale;
+use App\Models\MasterData\SalePayment;
 use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\StockBatch;
 use App\Models\MasterData\User;
+use App\Support\SaveCounterSale;
 use App\Support\SaveOpeningStock;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 
@@ -277,4 +280,27 @@ it('protects cashier identity referenced by financial history from deletion', fu
 
     $this->assertModelExists($s['cashier']);
     expect(Sale::firstOrFail()->created_by)->toBe($s['cashier']->id);
+});
+
+it('refunds only the returned invoice allocation from a receipt shared by two invoices', function () {
+    $s = counterSetup();
+    $data = [...$s['payload'], 'partner_id' => $s['partner']->uuid, 'price_tier' => 'base', 'expected_total' => 450000, 'due_date' => '2026-12-30', 'payments' => []];
+    $first = app(SaveCounterSale::class)->save($s['cashier'], $data);
+    $second = app(SaveCounterSale::class)->save($s['cashier'], [...$data, 'submission_id' => (string) Str::uuid()]);
+    $payment = ['submission_id' => (string) Str::uuid(), 'partner_id' => $s['partner']->uuid, 'paid_date' => '2026-12-22', 'entries' => [['account_id' => $s['cash']->uuid, 'method' => 'cash', 'amount' => 900000]], 'allocations' => [['sale_id' => $first->uuid, 'amount' => 450000], ['sale_id' => $second->uuid, 'amount' => 450000]]];
+    $this->actingAs($s['cashier'])->post(route('partner-payments.store'), $payment)->assertSessionHasNoErrors();
+    $this->flushSession();
+    $this->actingAs($s['owner'])->post(route('counter-sales.returns', $first), ['submission_id' => (string) Str::uuid(), 'location_id' => $s['location']->uuid, 'return_date' => '2026-12-22', 'reason' => 'Retur satu barang', 'lines' => [['line_id' => $first->lines()->first()->uuid, 'filled' => 1, 'damaged' => 0, 'empty_returned' => 1]], 'refunds' => [['account_id' => $s['bank']->uuid, 'method' => 'transfer', 'amount' => 150000]]])->assertSessionHasNoErrors();
+    expect($first->fresh()->received())->toBe(300000);
+    expect($second->fresh()->received())->toBe(450000);
+    expect((int) DB::table('cash_movements')->sum('amount'))->toBe(750000);
+});
+
+it('does not void a retail receipt into unpaid retail debt', function () {
+    $s = counterSetup();
+    $sale = app(SaveCounterSale::class)->save($s['cashier'], $s['payload']);
+    $payment = SalePayment::where('sale_id', $sale->id)->firstOrFail();
+    $this->actingAs($s['owner'])->post(route('finance.void'), ['submission_id' => (string) Str::uuid(), 'type' => 'payment', 'record_id' => $payment->uuid, 'revision' => 1, 'reason' => 'Salah pencatatan'])->assertSessionHasErrors('reason');
+    expect($sale->fresh()->received())->toBe(480000);
+    expect($payment->fresh()->voided_at)->toBeNull();
 });

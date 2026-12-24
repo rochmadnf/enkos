@@ -61,35 +61,48 @@ class Sale extends Model
         return $this->belongsTo(Location::class);
     }
 
-    public function netTotal(): int
+    public function netTotal(bool $lockForUpdate = false): int
     {
-        return (int) $this->total - (int) ($this->attributes['returned_total'] ?? $this->returns()->sum('total'));
+        if (! $lockForUpdate && isset($this->attributes['returned_total'])) {
+            return (int) $this->total - (int) $this->attributes['returned_total'];
+        }
+        $query = $this->returns();
+        $returned = $lockForUpdate ? $query->orderBy('id')->lockForUpdate()->get(['total'])->sum('total') : $query->sum('total');
+
+        return (int) $this->total - (int) $returned;
     }
 
-    public function received(): int
+    public function received(bool $lockForUpdate = false): int
     {
-        return (int) ($this->attributes['received_total'] ?? DB::table('cash_movements')->where('sale_id', $this->id)->sum('amount'));
+        if (! $lockForUpdate && isset($this->attributes['received_total'])) {
+            return (int) $this->attributes['received_total'];
+        }
+        $query = DB::table('cash_movements')->whereNull('superseded_at')->where('sale_id', $this->id);
+
+        return (int) ($lockForUpdate ? $query->orderBy('id')->lockForUpdate()->get(['amount'])->sum('amount') : $query->sum('amount'));
     }
 
     #[Scope]
     protected function withFinancialTotals(Builder $query): void
     {
         $query->select('sales.*')->selectSub(SaleReturn::query()->selectRaw('COALESCE(SUM(total), 0)')->whereColumn('sale_id', 'sales.id'), 'returned_total')
-            ->selectSub(DB::table('cash_movements')->selectRaw('COALESCE(SUM(amount), 0)')->whereColumn('sale_id', 'sales.id'), 'received_total');
+            ->selectSub(DB::table('cash_movements')->whereNull('superseded_at')->selectRaw('COALESCE(SUM(amount), 0)')->whereColumn('sale_id', 'sales.id'), 'received_total');
     }
 
-    public function paymentStatus(): string
+    public function paymentStatus(bool $lockForUpdate = false): string
     {
-        return $this->received() >= $this->netTotal() ? 'paid' : ($this->received() > 0 ? 'partial' : 'unpaid');
+        $received = $this->received($lockForUpdate);
+
+        return $received >= $this->netTotal($lockForUpdate) ? 'paid' : ($received > 0 ? 'partial' : 'unpaid');
     }
 
     public function syncPaymentStatus(): void
     {
-        $this->forceFill(['payment_status' => $this->paymentStatus()])->save();
+        $this->forceFill(['payment_status' => $this->paymentStatus(lockForUpdate: true)])->save();
     }
 
-    public function auditState(): array
+    public function auditState(bool $lockForUpdate = false): array
     {
-        return ['total' => $this->netTotal(), 'received' => $this->received(), 'status' => $this->paymentStatus(), 'lines' => $this->lines()->orderBy('id')->get(['uuid', 'quantity', 'returned', 'replaced'])->toArray()];
+        return ['total' => $this->netTotal($lockForUpdate), 'received' => $this->received($lockForUpdate), 'status' => $this->paymentStatus($lockForUpdate), 'lines' => $this->lines()->orderBy('id')->when($lockForUpdate, fn ($query) => $query->lockForUpdate())->get(['uuid', 'quantity', 'returned', 'replaced'])->toArray()];
     }
 }

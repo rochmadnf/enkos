@@ -44,6 +44,11 @@ class DeleteMasterData
             if ($employee->managedLocation()->exists()) {
                 throw ValidationException::withMessages(['employee' => 'Pegawai masih menjadi penanggung jawab Lokasi. Ganti penanggung jawab melalui menu Lokasi terlebih dahulu.']);
             }
+            foreach (['finance_transactions', 'finance_obligations', 'finance_corrections', 'cash_openings'] as $table) {
+                if (DB::table($table)->where('created_by', $user->id)->exists()) {
+                    throw ValidationException::withMessages(['employee' => 'Akun pegawai memiliki histori keuangan. Nonaktifkan pegawai untuk menghentikan akses.']);
+                }
+            }
             $path = $employee->photo_path;
             $user->update(['is_active' => false]);
             Access::revokeSessions($user);
@@ -97,7 +102,7 @@ class DeleteMasterData
             if ($partner->is_active) {
                 throw ValidationException::withMessages(['partner' => 'Nonaktifkan Mitra terlebih dahulu sebelum menghapusnya.']);
             }
-            if (DeliveryStop::where('partner_id', $partner->id)->exists() || Sale::where('partner_id', $partner->id)->exists()) {
+            if (DB::table('finance_obligations')->where('partner_id', $partner->id)->exists() || DeliveryStop::where('partner_id', $partner->id)->exists() || Sale::where('partner_id', $partner->id)->exists()) {
                 throw ValidationException::withMessages(['partner' => 'Mitra sudah digunakan pada dokumen pengiriman atau tagihan.']);
             }
             $this->deleteGalleryRecord($partner);

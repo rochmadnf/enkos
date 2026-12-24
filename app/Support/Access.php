@@ -37,7 +37,10 @@ class Access
 
     public const COUNTER_SALE_PERMISSIONS = ['sales.create', 'sales.prices.view', 'sales.replacements.create', 'sales.replacements.approve', 'sales.returns.approve', 'stock.correct'];
 
+    public const FINANCE_PERMISSIONS = ['finance.view', 'finance.openings.manage', 'finance.master.manage', 'finance.expenses.create', 'finance.private.create', 'finance.transfers.create', 'finance.obligations.manage', 'finance.suppliers.pay', 'finance.correct'];
+
     public const PERMISSIONS = [
+        ...self::FINANCE_PERMISSIONS,
         ...self::CASH_ACCOUNT_PERMISSIONS,
         ...self::COUNTER_SALE_PERMISSIONS,
         ...self::DELIVERY_PERMISSIONS,
@@ -78,6 +81,7 @@ class Access
                 'settings.view' => 'settings.application.edit',
                 'cash-accounts.manage' => 'cash-accounts.index',
                 'stock.correct' => 'stock-adjustments.index',
+                'finance.view' => 'finance.index',
             ] as $permission => $route
         ) {
             if ($user->can($permission)) {

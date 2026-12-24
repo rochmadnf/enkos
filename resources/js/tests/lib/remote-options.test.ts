@@ -3,6 +3,16 @@ import { loadRemoteOptions } from '@/lib/remote-options';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('reports connection failures in Indonesian without hiding cancelled searches', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(loadRemoteOptions(() => '/choices', { keyword: '', page: 1 })).rejects.toThrow('Koneksi gagal.');
+    const controller = new AbortController();
+    controller.abort();
+    const abort = new DOMException('Aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort));
+    await expect(loadRemoteOptions(() => '/choices', { keyword: '', page: 1 }, controller.signal)).rejects.toBe(abort);
+});
+
 it('validates searches before making a request', async () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);

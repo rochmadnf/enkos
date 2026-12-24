@@ -90,6 +90,7 @@ export function DateField({
     onChange,
     error,
     disabled = false,
+    required = true,
 }: {
     id: string;
     title: string;
@@ -97,6 +98,7 @@ export function DateField({
     onChange: (s: string) => void;
     error?: string;
     disabled?: boolean;
+    required?: boolean;
 }) {
     return (
         <Field className="gap-2">
@@ -106,7 +108,7 @@ export function DateField({
                 name={id}
                 value={value}
                 onValueChange={onChange}
-                required
+                required={required}
                 disabled={disabled}
                 aria-invalid={!!error}
                 aria-describedby={error ? `${id}-error` : undefined}

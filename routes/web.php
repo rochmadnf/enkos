@@ -6,10 +6,12 @@ use App\Http\Controllers\CashAccountController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOfflineController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\OpeningStockController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\PartnerPaymentController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -33,6 +35,23 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/driver/tasks', [DeliveryController::class, 'driver'])->name('driver.index')->can('deliveries.tasks');
     Route::get('/driver/tasks/data', [DeliveryController::class, 'tasks'])->name('driver.data')->can('deliveries.tasks');
     Route::post('/driver/tasks/{delivery}/reports', [DeliveryController::class, 'report'])->name('driver.reports')->can('deliveries.tasks');
+    Route::middleware(['can:sales.view', 'can:sales.payments.create'])->group(function (): void {
+        Route::get('/partner-payments/create', [PartnerPaymentController::class, 'create'])->name('partner-payments.create');
+        Route::get('/partner-payments/partners', [PartnerPaymentController::class, 'partners'])->name('partner-payments.partners');
+        Route::get('/partner-payments/options', [PartnerPaymentController::class, 'options'])->name('partner-payments.options');
+        Route::post('/partner-payments', [PartnerPaymentController::class, 'store'])->name('partner-payments.store');
+    });
+    Route::get('/payment-corrections/{payment:uuid}', [PartnerPaymentController::class, 'edit'])->name('partner-payments.edit')->middleware(['can:finance.view', 'can:finance.correct']);
+    Route::post('/payment-corrections/{payment:uuid}', [PartnerPaymentController::class, 'correct'])->name('partner-payments.correct')->middleware(['can:finance.view', 'can:finance.correct']);
+    Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index')->can('finance.view');
+    Route::get('/finance/documents', [FinanceController::class, 'documents'])->name('finance.documents')->can('finance.view');
+    Route::post('/finance/void', [FinanceController::class, 'void'])->name('finance.void')->middleware(['can:finance.view', 'can:finance.correct']);
+    Route::get('/finance/create', [FinanceController::class, 'create'])->name('finance.create')->can('finance.view');
+    Route::get('/finance/options', [FinanceController::class, 'options'])->name('finance.options')->can('finance.view');
+    Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store')->can('finance.view');
+    Route::get('/finance/transactions/{transaction}', [FinanceController::class, 'show'])->name('finance.show')->can('finance.view');
+    Route::get('/finance/obligations/{obligation}', [FinanceController::class, 'obligation'])->name('finance.obligation')->can('finance.view');
+    Route::get('/finance/evidence/{kind}/{uuid}', [FinanceController::class, 'evidence'])->name('finance.evidence')->can('finance.view');
     Route::get('/sales', [DeliveryController::class, 'sales'])->name('sales.index')->can('sales.view');
     Route::middleware('can:stock.correct')->group(function (): void {
         Route::get('/stock-adjustments/balance', [StockAdjustmentController::class, 'balance'])->name('stock-adjustments.balance');

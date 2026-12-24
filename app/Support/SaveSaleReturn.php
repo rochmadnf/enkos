@@ -27,7 +27,7 @@ class SaveSaleReturn
 
                 return $existing;
             }
-            $latestReceipt = DB::table('cash_movements')->where('sale_id', $sale->id)->max('occurred_date') ?? $sale->delivered_at->format('Y-m-d');
+            $latestReceipt = DB::table('cash_movements')->whereNull('superseded_at')->where('sale_id', $sale->id)->orderBy('id')->lockForUpdate()->get(['occurred_date'])->max('occurred_date') ?? $sale->delivered_at->format('Y-m-d');
             if ($data['return_date'] < max($latestReceipt, $sale->delivered_at->format('Y-m-d')) || $data['return_date'] > today()->format('Y-m-d')) {
                 $this->stock->invalid('return_date', 'Tanggal retur harus sejak penyerahan sampai hari ini.');
             }
@@ -45,7 +45,7 @@ class SaveSaleReturn
                 }
                 $total += $count * $line->unit_price;
             }
-            $refund = max(0, $sale->received() - ($sale->netTotal() - $total));
+            $refund = max(0, $sale->received(lockForUpdate: true) - ($sale->netTotal(lockForUpdate: true) - $total));
             if (array_sum(array_column($data['refunds'], 'amount')) !== $refund) {
                 $this->stock->invalid('refunds', 'Total pengembalian uang harus tepat Rp'.number_format($refund, 0, ',', '.').'.');
             }
@@ -55,7 +55,7 @@ class SaveSaleReturn
                     $this->stock->invalid('refunds.'.$i.'.account_id', 'Pilih kas/rekening pengembalian yang aktif.');
                 }
             }
-            $before = $sale->auditState();
+            $before = $sale->auditState(lockForUpdate: true);
             $return = SaleReturn::create(['submission_id' => $data['submission_id'], 'sale_id' => $sale->id, 'location_id' => $location->id, 'return_date' => $data['return_date'], 'reason' => $data['reason'], 'request_payload' => $data, 'before_payload' => $before, 'after_payload' => [], 'total' => $total, 'refund' => $refund, 'created_by' => $actor->id]);
             $source = ['sale_id' => $sale->id, 'sale_return_id' => $return->id];
             $emptyAllocations = [];
@@ -88,11 +88,11 @@ class SaveSaleReturn
                 $line->update(['returned' => $line->returned + $count]);
                 DB::table('sale_return_lines')->insert(['sale_return_id' => $return->id, 'sale_line_id' => $line->id, 'filled' => $row['filled'], 'damaged' => $row['damaged'], 'created_at' => now(), 'updated_at' => now()]);
             }
-            $credits = DB::table('sale_payment_entries')->join('sale_payments', 'sale_payments.id', '=', 'sale_payment_entries.sale_payment_id')->where('sale_payments.sale_id', $sale->id)->orderBy('sale_payment_entries.id')->select('sale_payment_entries.id')->get();
+            $credits = DB::table('cash_movements')->whereNull('superseded_at')->where('sale_id', $sale->id)->where('amount', '>', 0)->whereNotNull('sale_payment_entry_id')->orderBy('sale_payment_entry_id')->select('sale_payment_entry_id as id')->lockForUpdate()->get()->unique('id');
             foreach ($data['refunds'] as $i => $entry) {
                 $remaining = $entry['amount'];
                 foreach ($credits as $credit) {
-                    $available = (int) DB::table('cash_movements')->where('sale_payment_entry_id', $credit->id)->sum('amount');
+                    $available = (int) DB::table('cash_movements')->whereNull('superseded_at')->where('sale_payment_entry_id', $credit->id)->where('sale_id', $sale->id)->orderBy('id')->lockForUpdate()->get(['amount'])->sum('amount');
                     $take = min($remaining, $available);
                     if ($take > 0) {
                         DB::table('cash_movements')->insert(['event_key' => 'refund:'.$return->id.':'.$i.':'.$credit->id, 'sale_id' => $sale->id, 'sale_return_id' => $return->id, 'sale_payment_entry_id' => $credit->id, 'cash_account_id' => $accounts[$entry['account_id']]->id, 'method' => $entry['method'], 'amount' => -$take, 'occurred_date' => $data['return_date'], 'created_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
@@ -107,7 +107,7 @@ class SaveSaleReturn
                 }
             }
             $sale->syncPaymentStatus();
-            $return->update(['after_payload' => [...$sale->auditState(), 'empty_allocations' => $emptyAllocations]]);
+            $return->update(['after_payload' => [...$sale->auditState(lockForUpdate: true), 'empty_allocations' => $emptyAllocations]]);
 
             return $return;
         }, attempts: 3);

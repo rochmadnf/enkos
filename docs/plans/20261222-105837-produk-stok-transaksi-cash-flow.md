@@ -3,7 +3,7 @@
 ## Checkpoint
 
 - Tanggal: 22 Desember 2026, WITA.
-- Checkpoint terkini: tahap 3 sudah terintegrasi dan telah diperintahkan untuk di-commit beserta artefak, pengujian, catatan rilis dan checkpoint. Audit pengguna tetap di akhir. Setelah commit, buat MVS untuk tahap 4 (Kasir, penggantian bocor, koreksi): langsung kode produksi, tanpa FigCraft maupun wireframe; keputusan bisnis penting yang belum jelas tetap ditanyakan. Rincian hasil dan batas verifikasi ada pada bagian terakhir.
+- Checkpoint terkini: tahap 4 tersimpan pada `4189f03`. Implementasi produksi tahap 5 Keuangan/Cash Flow aktual selesai pada working tree, tanpa commit/push. Keputusan bisnis dan hasil pemeriksaan sesi tahap 5 ada pada bagian terakhir. HPP/laba ditunda atas keputusan pengguna; NULL tetap belum dinilai. Audit lintas tahap mulai diperiksa sesudah implementasi tahap 5, sedangkan audit pengguna/perangkat nyata/konkurensi MySQL belum dinyatakan selesai.
 - Riwayat: pengguna menerima mockup tahap 2, meminta implementasi kode, lalu menyetujui spesifikasi final dengan “Setuju, implementasikan”. Keputusan modal per kondisi sudah diterapkan; tidak perlu mengulang pertanyaan tahap 2.
 - Kelanjutan terakhir: 22 Desember 2026 sekitar 11.10 WITA; pengguna meminta melanjutkan sesi yang terhenti tanpa mengulang. Pemeriksaan akhir dilanjutkan dari artefak yang sudah tersimpan.
 - Status: fitur Produk, harga, fondasi stok/batch, dan saldo awal dinyatakan selesai untuk saat ini oleh pengguna pada 22 Desember 2026, setelah koreksi toolbar dan empty state Batch.
@@ -748,3 +748,96 @@
 - Pernyataan sebelumnya tentang menghentikan perluasan pekerjaan karena limit pengguna telah dikoreksi: tidak ada daftar implementasi tahap 4 konkret yang sengaja dibatalkan karena limit. Verifikasi final yang berjalan tetap ditunggu hingga lulus, kemudian dicatat. Jangan menciptakan backlog tersembunyi dari kalimat yang sudah dikoreksi tersebut.
 - `app.version` dibaca ulang melalui Artisan: **0.1.0**. Catatan rilis versi tersebut dibaca dan diperbarui dalam Bahasa Indonesia. Tidak mengubah versi atau menjalankan ulang suite yang sudah lulus untuk perubahan dokumentasi/catatan rilis ini; staged diff/whitespace diperiksa sebelum commit.
 - Commit yang menambahkan MVS tersebut adalah commit tahap 4; hash tepat dicantumkan pada pesan penutupan dan dapat ditemukan melalui Git. Jangan commit/push tahap 5 otomatis.
+
+
+## Tahap 5 — keputusan bisnis dan implementasi Keuangan/Cash Flow aktual
+
+### Otorisasi dan batas
+
+- Kelanjutan dari `docs/plans/20261222-mvs-tahap-5-keuangan.md` dan HEAD `4189f034c1d94db1d324e36c2b04b3b6e51e03c3`; working tree awal bersih. Aturan utama/skill terkait, versi paket, schema dan sumber kode ditelusuri. `.ai/rules` tidak tersedia. Tidak membuat FigCraft, wireframe, mockup, dependensi atau token baru, tidak mengulang implementasi tahap 1–4.
+- Pengguna mengotorisasi implementasi langsung; gerbang visual/spesifikasi ulang tidak diterapkan. Semua keputusan finansial berikut diperoleh dari jawaban pengguna sesi ini. Tidak ada izin commit/push.
+- **HPP/laba ditunda secara eksplisit oleh pengguna.** Prioritas tahap ini Cash Flow aktual; modal tabung/gas serta sumber NULL tetap dipertahankan. Laporan tidak mengklaim laba bersih atau penilaian stok final.
+
+### Keputusan pengguna sesi tahap 5
+
+- Owner memasukkan/mengesahkan hasil rekonsiliasi saldo nyata per kas/rekening pada **awal tanggal cutoff yang dipilih saat mulai penggunaan**. Mutasi sebelum cutoff tetap histori, tetapi tidak ditambahkan lagi ke saldo hasil rekonsiliasi tersebut. Koreksi saldo awal wajib alasan dan histori. **Saldo negatif diizinkan dengan peringatan**.
+- Tagihan Pertamina **manual oleh owner**, terpisah dari modal batch dan tanpa integrasi langsung ke Pertamina. Nomor/tanggal/jatuh tempo, nominal aktual, pembelian terkait dan bukti opsional dicatat manual. Tidak menghitung utang dengan menjumlahkan modal penggantian gratis. Selisih penerimaan tidak diam-diam mengubah nominal tagihan.
+- Izin baru default **Owner/Super Admin saja**. Finance tidak otomatis mendapat akses; owner dapat memberi izin terpisah melalui peran. Pembayaran supplier tetap memakai izin owner khusus; akses sumber penerimaan kasir dari tahap 4 dipertahankan.
+- Kategori awal: Operasional, Perjalanan, Bonus supir, Biaya transfer; owner dapat menambah kategori biaya. Prive terpisah dari biaya. Transfer internal tidak termasuk arus uang eksternal gabungan, biaya transfer tetap keluar. Pinjaman tanpa bunga dipisah pokok diberikan/diterima dan pengembaliannya.
+- Laporan minimum disepakati: saldo per sumber/gabungan, buku kas masuk-keluar, piutang Mitra, utang supplier, pinjaman dan Cash Flow aktual; rentang tanggal dan pilihan bulan.
+- Saldo awal utang/piutang/pinjaman diisi manual owner dengan pihak, tanggal cutoff, nominal, jatuh tempo bila ada, catatan/bukti rekonsiliasi opsional. Tidak mengimpor angka rekap historis sebagai saldo sah.
+- Koreksi akun/tanggal/metode/alokasi/nominal wajib alasan, pengendalian versi dan audit sebelum/sesudah. Tidak membuat refund fiktif. Pembayaran terkait retur/refund ditahan dari koreksi umum. Koreksi/pembatalan tidak boleh merusak pengembalian pinjaman yang sudah bergantung pada pokok atau kewajiban ecer tetap lunas.
+- Klarifikasi tambahan disetujui: owner boleh **membatalkan pencatatan uang yang ternyata tidak pernah bergerak**, dengan alasan/audit dan syarat ketergantungan di atas. Pembatalan pencatatan berbeda dari refund aktual; dokumen tetap dapat ditemukan sebagai Dibatalkan.
+
+### Hasil kode produksi
+
+- `SaveSalePayment` diperluas untuk satu penerimaan/split beberapa sumber ke beberapa Sale Mitra yang sama. Total alokasi wajib tepat sama dengan uang diterima, tiap tagihan unik dan tidak berlebih; tanggal sejak penyerahan dan akses sumber kasir diperiksa. Header penerimaan tetap satu, pecahan ledger adalah alokasi, bukan uang tambahan.
+- `Sale::received`, agregat daftar, detail dan refund menggunakan mutasi aktif saja. Refund mengambil penerimaan asal per **rincian pembayaran dan Sale**, sehingga pengembalian satu tagihan tidak mengambil hak penerimaan tagihan lain dalam pembayaran bersama. Histori/sumber stok/FIFO/harga/offline supir tidak ditulis ulang.
+- `FinanceObligation`, `FinanceTransaction`, `SaveFinance`, `CorrectSalePayment`, `VoidFinance` dan `FinanceReport` menangani tagihan manual, saldo awal utang/piutang/pinjaman, pembayaran/pencairan/pengembalian, biaya/prive/transfer, koreksi dan laporan. Tagihan atau perjanjian sendiri tidak memengaruhi uang; pinjaman baru memengaruhi uang saat pokok aktual dicatat. Pembayaran/pengembalian dibatasi sisa dan tanggal; kronologi pinjaman tidak boleh menghasilkan pokok tersedia negatif.
+- Rekonsiliasi kas berada di `cash_openings` dengan revisi immutable dan pemeriksaan versi terbaru. Sumber yang belum direkonsiliasi menampilkan Belum direkonsiliasi; saldo gabungan tidak diklaim lengkap sebelum seluruh sumber memiliki dasar saldo pada akhir periode. Saldo negatif diberi badge.
+- Identitas ledger umum memakai FK transaksi keuangan sendiri dengan `sale_id` nullable, bukan Sale palsu. Transfer membuat dua sisi seimbang dan biaya tersendiri. Koreksi/pembatalan menandai mutasi lama `superseded_at`, menyimpan dokumen/audit dan menghitung hanya versi aktif; tidak menambahkan refund semu.
+- Bukti PDF/JPG/PNG maksimal 10 MB disimpan privat, diakses dengan izin Keuangan, dan identitas isi bukti ikut pemeriksaan idempotensi. Pengguna/master yang mempunyai histori keuangan dilindungi dari penghapusan.
+- Halaman produksi: **Pembayaran Mitra**, **Keuangan & Cash Flow**, pencatatan/detail/koreksi serta **Dokumen aktif dan dibatalkan**. Input memakai Valibot/useValibotForm dan FormRequest Fluent Validation, combobox remote berpaginasi/retry, Wayfinder, token dan komponen aplikasi. Periode laporan tetap dipertahankan saat buku kas dicari/dipaginasi. Pesan kegagalan koneksi combobox dinormalisasi ke Bahasa Indonesia.
+- Sembilan izin: `finance.view`, `finance.openings.manage`, `finance.master.manage`, `finance.expenses.create`, `finance.private.create`, `finance.transfers.create`, `finance.obligations.manage`, `finance.suppliers.pay`, `finance.correct`. Seeder memperluas hanya izin baru/default yang sesuai dan menjaga pencabutan lama.
+
+### Migrasi dan data usaha
+
+Tiga migrasi baru sudah diterapkan ke MySQL lokal; migrasi tahap 1–4 tidak diedit:
+
+1. `2026_12_22_195536_extend_sale_payments_for_partner_allocations.php`
+2. `2026_12_22_195754_create_finance_records_tables.php`
+3. `2026_12_22_202918_add_voided_at_to_financial_documents.php`
+
+- RolesAndPermissionsSeeder sudah dijalankan. Boost memverifikasi Owner/Super Admin masing-masing memiliki sembilan izin keuangan; Admin/Finance/Kasir/Supir masing-masing nol izin baru secara default.
+- Query read-only setelah penerapan: sales=0, cash_accounts=0, cash_movements=0, finance_transactions=0, finance_obligations=0, cash_openings=0. Tidak memasukkan transaksi contoh ke database usaha dan tidak menjalankan reset/fresh database usaha.
+- Semua contoh browser berada di SQLite `/tmp/enkos-finance-browser-stage5.sqlite`, fixture `tests/Fixtures/finance-browser.php` dengan guard koneksi/path. Server audit port 8099; proses sementara dapat berhenti. Fixture ini tidak boleh digunakan pada koneksi usaha.
+
+### Verifikasi aktual sesi ini
+
+- Suite backend penuh final: **497 tes / 3.841 assertions lulus**. Tes terarah setelah penambahan tampilan rincian audit: **13 tes / 125 assertions lulus**. Pengujian mencakup upgrade schema tahap 4 tanpa mengganti identitas/nominal penerimaan, alokasi lintas tagihan, akses, deduplikasi, rollback, refund per tagihan, cutoff/revisi/saldo negatif, utang terpisah dari uang, pokok/pengembalian pinjaman, bukti privat, koreksi dan pembatalan tanpa refund fiktif serta penolakan ketergantungan.
+- Suite frontend penuh: **416 tes / 58 berkas lulus**, laporan `/tmp/enkos-stage5-frontend-final.json`. Tidak melemahkan atau menghapus tes lama. Matriks izin lama diperbarui untuk default baru yang disepakati.
+- Typecheck, lint, format scoped, Pint, pemeriksaan token/ikon/fokus scoped dan whitespace lulus. Build produksi lulus dengan peringatan lama ukuran chunk/impor layout statis-dinamis dan deprecation konfigurasi pnpm; tidak melakukan perapian di luar lingkup untuk peringatan tersebut.
+- Browser Chromium produksi: saldo awal Rp1.000.000 tunai + Rp500.000 bank; transfer Rp200.000 + biaya Rp2.500 menghasilkan saldo gabungan Rp1.497.500 dan Cash Flow hanya biaya Rp2.500. Tagihan supplier Rp400.000 tidak mengubah uang; pembayaran Rp100.000 menyisakan utang Rp300.000 dan mengurangi uang Rp100.000.
+- Browser menerima Rp250.000 ke dua tagihan Mitra (Rp100.000 + Rp150.000), kemudian mengoreksi menjadi Rp240.000 ke rekening berbeda (Rp100.000 + Rp140.000) dengan audit sebelum/sesudah, tanpa refund baru. Pembatalan pencatatan penerimaan memulihkan piutang, tidak membuat refund, dan dokumen tetap tampil Dibatalkan.
+- Kasir: halaman pembayaran Mitra 200, halaman keuangan 403. Finance tanpa izin tambahan: halaman keuangan 403. Pemilihan sumber menggunakan izin penerimaan yang sudah ada.
+- Fokus invalid saldo awal berada pada `account_id`; pengujian putus koneksi combobox menampilkan kegagalan/retry dan pilihan dapat dimuat kembali. Tampilan desktop 1440 px dan mobile 390 px diperiksa; laporan/form keuangan/pembayaran Mitra tidak menghasilkan overflow dokumen. Screenshot di `.playwright-mcp/finance-stage5-*` (diabaikan Git).
+- Kegagalan halaman buku kas berisi data yang ditemukan saat browser diperbaiki melalui normalisasi Resource dan ditambahkan tes regresi. Percobaan validasi gagal/simulasi jaringan bukan bukti kegagalan yang masih terbuka pada alur final.
+
+### Awal audit lintas tahap dan batas yang tetap terbuka
+
+- Implementasi tahap 5 sesuai cakupan Cash Flow aktual selesai; audit lintas tahap mulai diperiksa **sesudah** implementasi. Pemeriksaan awal memastikan Sale/tagihan tetap tunggal, uang umum tidak menyamar sebagai penjualan, versi lama tidak dihitung ulang, refund tetap terkait alokasi asal, transfer tidak menjadi pendapatan, dan default izin Finance tidak bertambah diam-diam. Suite penuh menguji regresi integrasi; tidak mengulang seluruh demo/offline tahap 1–4 yang tidak berubah.
+- **Audit pengguna belum dilakukan/dinyatakan diterima.** Dua panduan demo yang muncul sebagai file untracked di `docs/scenario/` dipertahankan sebagai pekerjaan lain, tidak diubah atau diklaim sudah dipraktikkan.
+- Android Chrome/iPhone Safari pada perangkat nyata dan simulasi dua proses MySQL nyata untuk stok/uang masih terbuka. Viewport Chromium/tes SQLite bukan pengganti kedua pemeriksaan tersebut.
+- Saldo awal usaha nyata, utang/piutang/pinjaman hasil rekonsiliasi dan bukti dari owner belum diisi pada database usaha. Nol transaksi bukan bukti saldo fisik/bank nol. HPP/laba final tetap menunggu kebijakan penilaian yang disepakati, bukan dihitung nol.
+- Tidak mengubah dependensi, token desain, `app.version`, atau catatan rilis untuk commit yang belum diotorisasi. **Tidak commit atau push.** Checkpoint ini menjadi dasar audit/kelanjutan; hasil di atas adalah eksekusi sesi tahap 5, terpisah dari hasil tahap 4 di histori sebelumnya.
+
+
+## Jeda atas instruksi pengguna — lanjut hanya setelah “LTS”
+
+- Pengguna meminta seluruh pekerjaan dihentikan karena laptop akan dimatikan. **Jangan melanjutkan pekerjaan sampai pengguna memberikan prompt `LTS`.**
+- Implementasi tahap 5 Cash Flow aktual dan verifikasi yang dicatat di atas sudah selesai; tidak ada commit/push. Build produksi terakhir lulus. Browser versi akhir memverifikasi pesan kegagalan koneksi combobox dalam Bahasa Indonesia, retry berhasil, dan detail keuangan pada 390 px tidak overflow.
+- Pekerjaan berikut saat `LTS`: baca ulang aturan wajib dan checkpoint terakhir, periksa working tree/proses aktual tanpa mengulang implementasi, kemudian lanjutkan audit lintas tahap yang baru dimulai. Audit pengguna, perangkat Android Chrome/iPhone Safari nyata, serta konkurensi dua proses MySQL masih terbuka. HPP/laba tetap ditunda sesuai keputusan pengguna, bukan otomatis menjadi pekerjaan berizin untuk dinilai sendiri.
+- Database contoh `/tmp/enkos-finance-browser-stage5.sqlite` dan screenshot `.playwright-mcp/finance-stage5-*` adalah artefak sementara; periksa keberadaannya sesudah laptop hidup kembali. Jangan menganggap server audit 8099 tetap berjalan atau memasukkan fixture ke database usaha.
+- Pertahankan seluruh perubahan working tree, termasuk file lain di `docs/scenario/`. Tidak ada perintah reset/fresh, commit, push atau pembersihan file.
+
+## Kelanjutan LTS — audit teknis 24 Desember 2026
+
+- Pengguna memberikan `LTS`; jeda di atas berakhir. Aturan wajib, status Git, versi paket dan checkpoint dibaca ulang. Implementasi tahap 5 dipertahankan; kelanjutan ini berfokus pada audit dan perbaikan integritas, bukan mengulang tahap 1–4. Tidak ada perubahan kebijakan bisnis, dependensi, token desain atau kontrak offline.
+- Audit menggunakan **dua proses PHP dengan koneksi MySQL terpisah**, isolasi `REPEATABLE READ` seperti database usaha. Proses pertama menahan transaksi nyata; proses kedua mencapai penguncian terkait sebelum transaksi pertama di-commit. Tes memakai database baru bernama acak `enkos_audit_*`, bukan `enkos_new`. Database audit dipertahankan; tidak menjalankan drop/reset/fresh pada database usaha.
+- Empat cacat berhasil direproduksi dengan tes gagal sebelum perbaikan: pembayaran supplier bersamaan melewati sisa utang; koreksi alokasi memakai saldo penerimaan lama; pembatalan penerimaan menghapus efek refund aktual yang baru selesai; serta rekonsiliasi saldo awal dengan versi lama menimpa saldo awal yang baru disahkan.
+- Penyebabnya pembacaan snapshot sebelum menunggu kunci induk. Keputusan saldo/utang/refund kini membaca baris terbaru dengan penguncian setelah kunci induk diperoleh. Agregat read-only pada daftar tetap tersedia. Pemeriksaan revisi menjaga koreksi yang sudah kehilangan versi asal; dokumen dan mutasi lama tetap tersimpan.
+- Dua cacat harga juga direproduksi: checkout menerima total lama dan keberangkatan Pengiriman membekukan harga lama setelah perubahan harga bersamaan selesai. Membatasi eager load `latestOfMany` dengan kunci saja tidak menyelesaikan masalah snapshot pada subquery agregat MySQL. Pemilihan harga terbaru kini memakai query tanpa agregat turunan, dibaca berkelompok dengan kunci setelah produk dikunci. Harga historis transaksi tetap tidak berubah.
+- Ditemukan pula koreksi pembayaran dengan nominal string angka yang sah dapat membuat potongan nol dan benturan `event_key`. Perbandingan batas alokasi dinormalisasi menjadi integer; tes HTTP regresi ditambahkan.
+- Tes MySQL berada di `tests/FinanceMysqlTest.php`, dijalankan eksplisit melalui `php artisan test --compact tests/FinanceMysqlTest.php`. Berkas ini terpisah dari suite Feature SQLite bawaan agar pemeriksaan biasa tidak mensyaratkan hak membuat database MySQL. Worker `tests/Fixtures/finance-concurrency-worker.php` membatasi nama database pada pola audit. Tes lama tidak dihapus, dilemahkan atau dilewati.
+- Hasil MySQL final: **7 tes / 24 assertions lulus**. Tujuh skenario mencakup empat konflik uang di atas, perebutan tabung terakhir oleh dua Kasir (hanya satu Sale dan satu penerimaan), serta dua konflik harga. Tes harga terarah sebelumnya juga lulus **2 tes / 9 assertions** setelah perbaikan query. Pint dan `git diff --check` lulus.
+- Hasil suite backend penuh sesi 24 Desember: **498 tes / 3.845 assertions lulus** melalui `php artisan test --compact`, sesudah seluruh perbaikan. Tes terarah sebelumnya untuk Keuangan/Pembayaran/Kasir lulus **46 tes / 371 assertions**. Suite MySQL di atas dijalankan terpisah dan tidak termasuk angka 498. Frontend/build/browser tidak dijalankan ulang karena kelanjutan ini hanya mengubah backend, tes dan checkpoint; angka frontend/browser di bagian sebelumnya adalah hasil sesi 22 Desember, bukan eksekusi baru.
+- Query read-only database usaha setelah pengujian: `enkos_new`, sales=0, cash_movements=0, finance_transactions=0, cash_openings=0. Tidak memasukkan contoh transaksi atau saldo fisik perkiraan.
+- **Batas audit tetap eksplisit:** penerimaan pengguna dan Android Chrome/iPhone Safari pada perangkat nyata belum dilakukan. Tes konkurensi ini mencakup tujuh skenario uang/stok/harga yang disebutkan, bukan klaim semua kemungkinan jadwal transaksi MySQL telah diuji. HPP/laba tetap menunggu keputusan penilaian; saldo usaha nyata tetap memerlukan rekonsiliasi owner. File pengguna di `docs/scenario/` tidak diubah. Tidak commit/push.
+
+## Otorisasi commit dan urutan audit pengguna — 24 Desember 2026
+
+- Pengguna kemudian memerintahkan **commit terlebih dahulu**, dilanjutkan daftar langkah audit tahap 1–5, dengan praktik dimulai dari **tahap 1**. Otorisasi ini menggantikan larangan commit otomatis untuk perubahan tahap 5 yang sudah diselesaikan; tidak mengotorisasi push. Dua panduan untracked di `docs/scenario/` tetap di luar commit ini.
+- `app.version` dibaca ulang: **0.1.0**. Catatan rilis versi tersebut dibaca dan diperbarui untuk fitur Keuangan, perbaikan konkurensi dan pengujian yang benar-benar disertakan. Tidak mengubah versi atau mengulang tes yang sudah lulus hanya untuk perubahan catatan rilis/checkpoint.
+- Urutan audit manual: **(1)** Produk/empat harga/saldo awal/batch/akses; **(2)** Pembelian/FIFO/surat jalan/penerimaan/selisih; **(3)** Pengiriman/harga terkunci/penyerahan/tagihan/pengembalian/offline; **(4)** Kasir/split pembayaran/penggantian Bocor/retur/refund/koreksi stok; **(5)** Rekonsiliasi uang/cutoff/utang/piutang/pinjaman/biaya/prive/transfer/koreksi/laporan/akses Finance.
+- Praktik tahap 1 memakai lingkungan audit terpisah dan identitas contoh unik; tidak menghapus atau mereset data usaha. Tanggal mengikuti tanggal aplikasi. Mulai dengan Owner dan pembanding Kasir, satu gudang audit, empat harga, serta stok awal contoh 5 Isi, 20 Kosong dan 1 Bocor; modal total masing-masing Rp2.000.000, Rp6.000.000 dan Rp300.000. Simpan draf sebelum pengesahan untuk membuktikan draf belum mengubah stok; sesudah pengesahan periksa stok/batch/mutasi, penguncian dokumen dan tidak ada penggandaan saat refresh.
+- Periksa validasi, pencarian/filter, tampilan ponsel, kerahasiaan harga/modal Kasir, serta histori harga pada tahap 1. Catat nomor langkah, isian, hasil aktual/harapan dan bukti setiap temuan; tahap 2 menunggu hasil praktik tahap 1. Checklist ini adalah instruksi praktik, **bukan klaim audit pengguna sudah dijalankan atau diterima**.

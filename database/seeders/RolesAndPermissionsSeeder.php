@@ -22,9 +22,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $newDeliveryPermissions = [];
         $newCashAccountPermissions = [];
         $newCounterSalePermissions = [];
+        $newFinancePermissions = [];
         $newExceptionPermission = false;
         foreach (Access::PERMISSIONS as $name) {
             $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated && in_array($name, Access::FINANCE_PERMISSIONS, true)) {
+                $newFinancePermissions[] = $name;
+            }
             if ($permission->wasRecentlyCreated && in_array($name, Access::COUNTER_SALE_PERMISSIONS, true)) {
                 $newCounterSalePermissions[] = $name;
             }
@@ -61,10 +65,14 @@ class RolesAndPermissionsSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
-                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS, Access::CASH_ACCOUNT_PERMISSIONS, Access::COUNTER_SALE_PERMISSIONS));
+                $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS, Access::CASH_ACCOUNT_PERMISSIONS, Access::COUNTER_SALE_PERMISSIONS, Access::FINANCE_PERMISSIONS));
                 $role->syncPermissions(in_array($name, ['Super Admin', 'Owner', 'Admin']) ? $permissions : ($name === 'Supir' ? [] : ['dashboard.view']));
             } elseif ($newJobPositionPermissions !== [] && in_array($name, ['Super Admin', 'Owner', 'Admin'], true)) {
                 $role->givePermissionTo($newJobPositionPermissions);
+            }
+            $financePermissions = $role->wasRecentlyCreated ? Access::FINANCE_PERMISSIONS : $newFinancePermissions;
+            if ($financePermissions !== [] && in_array($name, ['Super Admin', 'Owner'], true)) {
+                $role->givePermissionTo($financePermissions);
             }
             $cashAccountPermissions = $role->wasRecentlyCreated ? Access::CASH_ACCOUNT_PERMISSIONS : $newCashAccountPermissions;
             $counterSalePermissions = $role->wasRecentlyCreated ? Access::COUNTER_SALE_PERMISSIONS : $newCounterSalePermissions;
