@@ -27,11 +27,17 @@ export function ConfirmAction({
     trigger,
     data,
     variant,
+    open: controlledOpen,
+    onOpenChange,
+    finalFocus,
 }: {
     icon?: ComponentProps<typeof TableActionButton>['icon'];
     tone?: ActionTone;
     subject?: string;
-    trigger?: ReactElement;
+    trigger?: ReactElement | null;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    finalFocus?: ComponentProps<typeof AlertDialogContent>['finalFocus'];
     data?: Record<string, boolean>;
     variant?: ComponentProps<typeof Button>['variant'];
     label: string;
@@ -40,7 +46,12 @@ export function ConfirmAction({
     url: string;
     method?: 'delete' | 'post' | 'patch';
 }) {
-    const [open, setOpen] = useState(false);
+    const [internalOpen, setInternalOpen] = useState(false);
+    const open = controlledOpen ?? internalOpen;
+    const setOpen = (next: boolean) => {
+        setInternalOpen(next);
+        onOpenChange?.(next);
+    };
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const pending = useRef(false);
@@ -64,17 +75,19 @@ export function ConfirmAction({
                 }
             }}
         >
-            <AlertDialogTrigger
-                render={
-                    trigger ??
-                    (icon ? (
-                        <TableActionButton icon={icon} label={label} subject={subject} tone={tone} />
-                    ) : (
-                        <Button variant={actionVariant}>{label}</Button>
-                    ))
-                }
-            />
-            <AlertDialogContent initialFocus={cancel} aria-busy={busy}>
+            {trigger !== null && (
+                <AlertDialogTrigger
+                    render={
+                        trigger ??
+                        (icon ? (
+                            <TableActionButton icon={icon} label={label} subject={subject} tone={tone} />
+                        ) : (
+                            <Button variant={actionVariant}>{label}</Button>
+                        ))
+                    }
+                />
+            )}
+            <AlertDialogContent initialFocus={cancel} finalFocus={finalFocus} aria-busy={busy}>
                 <AlertDialogHeader>
                     <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
                     <AlertDialogDescription className="break-words">{description}</AlertDialogDescription>

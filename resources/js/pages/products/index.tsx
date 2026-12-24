@@ -2,7 +2,16 @@ import { filterDecimal } from '@/lib/input-filters';
 import { CurrencyField } from '@/components/currency-field';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
 import { ConfirmAction } from '@/components/confirm-action';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { IconTile } from '@/components/ui/icon-tile';
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { router, usePage, Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -19,6 +28,9 @@ import {
     PencilEdit01Icon,
     Delete02Icon,
     AlertCircleIcon,
+    MoreVerticalIcon,
+    HistoryIcon,
+    Money01Icon,
 } from '@hugeicons/core-free-icons';
 import type { AppLayoutProps } from '@/types/ui';
 import { AppHead } from '@/components/app-head';
@@ -83,6 +95,7 @@ type Props = {
     openingApproved?: boolean;
 };
 const stockIcons = [GasPipeIcon, DropletOffIcon, AlertCircleIcon, DeliveryTruck01Icon];
+const stockTileColors = ['bg-success', 'bg-foreground', 'bg-destructive', 'bg-info'];
 const labels = ['Isi', 'Kosong', 'Bocor', 'Perjalanan'];
 const money = (value: number | string) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
@@ -102,7 +115,9 @@ function StockTiles({ stock }: { stock: Quantities }) {
                     <CardContent className="gap-2">
                         <p className="type-body-sm text-muted-foreground">{label}</p>
                         <div className="flex items-center gap-4">
-                            <HugeiconsIcon icon={stockIcons[index]} className="size-8 shrink-0" aria-hidden="true" />
+                            <IconTile className={stockTileColors[index]} aria-hidden="true">
+                                <HugeiconsIcon icon={stockIcons[index]} />
+                            </IconTile>
                             <div className="min-w-0">
                                 <p className="type-display-lg break-all tabular-nums">{quantity(stock[index])}</p>
                                 <p className="type-body-sm text-muted-foreground">tabung</p>
@@ -315,6 +330,8 @@ export default function Products({
     const [filterOpen, setFilterOpen] = useState(false);
     const [priceOpen, setPriceOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const actionsTrigger = useRef<HTMLButtonElement>(null);
     const [edit, setEdit] = useState<'new' | 'edit' | null>(null);
     const [batch, setBatch] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
@@ -395,7 +412,7 @@ export default function Products({
                         can('products.update') ||
                         can('products.delete') ||
                         can('products.prices.view')) && (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             {product ? (
                                 <>
                                     {can('products.update') && (
@@ -403,6 +420,56 @@ export default function Products({
                                             <HugeiconsIcon icon={PencilEdit01Icon} />
                                             Ubah produk
                                         </Button>
+                                    )}
+                                    {can('products.prices.view') && can('products.prices.update') && (
+                                        <Button onClick={() => setPriceOpen(true)}>
+                                            <HugeiconsIcon icon={Money01Icon} aria-hidden="true" />
+                                            Harga jual
+                                        </Button>
+                                    )}
+                                    {(can('products.prices.view') ||
+                                        (can('products.delete') && product.can_delete)) && (
+                                        <DropdownMenu>
+                                            <Tooltip>
+                                                <DropdownMenuTrigger
+                                                    render={
+                                                        <TooltipTrigger
+                                                            render={
+                                                                <Button
+                                                                    ref={actionsTrigger}
+                                                                    variant="outline"
+                                                                    size="icon-lg"
+                                                                    aria-label="Aksi lainnya"
+                                                                />
+                                                            }
+                                                        />
+                                                    }
+                                                >
+                                                    <HugeiconsIcon icon={MoreVerticalIcon} aria-hidden="true" />
+                                                </DropdownMenuTrigger>
+                                                <TooltipContent>Aksi lainnya</TooltipContent>
+                                            </Tooltip>
+                                            <DropdownMenuContent align="end">
+                                                {can('products.prices.view') && (
+                                                    <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+                                                        <HugeiconsIcon icon={HistoryIcon} aria-hidden="true" />
+                                                        Histori harga
+                                                    </DropdownMenuItem>
+                                                )}
+                                                {can('products.prices.view') &&
+                                                    can('products.delete') &&
+                                                    product.can_delete && <DropdownMenuSeparator />}
+                                                {can('products.delete') && product.can_delete && (
+                                                    <DropdownMenuItem
+                                                        variant="destructive"
+                                                        onClick={() => setDeleteOpen(true)}
+                                                    >
+                                                        <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                                                        Hapus produk
+                                                    </DropdownMenuItem>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     )}
                                     {can('products.delete') && product.can_delete && (
                                         <ConfirmAction
@@ -412,21 +479,11 @@ export default function Products({
                                             url={destroy.url(product.id)}
                                             icon={Delete02Icon}
                                             tone="delete"
-                                            trigger={
-                                                <Button variant="destructive">
-                                                    <HugeiconsIcon icon={Delete02Icon} />
-                                                    Hapus produk
-                                                </Button>
-                                            }
+                                            trigger={null}
+                                            open={deleteOpen}
+                                            onOpenChange={setDeleteOpen}
+                                            finalFocus={actionsTrigger}
                                         />
-                                    )}
-                                    {can('products.prices.view') && (
-                                        <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-                                            Histori harga
-                                        </Button>
-                                    )}
-                                    {can('products.prices.view') && can('products.prices.update') && (
-                                        <Button onClick={() => setPriceOpen(true)}>Harga jual</Button>
                                     )}
                                 </>
                             ) : (
@@ -630,16 +687,11 @@ export default function Products({
                                 </div>
                             </div>
                             <TabsContent value="stock">
-                                {!panelRows.length && (
-                                    <p className="mb-4 type-body-sm text-muted-foreground">
-                                        Belum ada stok tercatat pada lokasi ini.
-                                    </p>
-                                )}
-                                <div className="hidden md:block">
+                                <div className={panelRows.length ? 'hidden md:block' : undefined}>
                                     <DataPanel>
                                         <Table>
                                             <caption className="sr-only">Stok per lokasi</caption>
-                                            <TableHeader>
+                                            <TableHeader className={!panelRows.length ? 'max-md:hidden' : undefined}>
                                                 <TableRow>
                                                     <TableHead>Lokasi</TableHead>
                                                     {labels.map((label) => (
@@ -651,6 +703,25 @@ export default function Products({
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
+                                                {!panelRows.length && (
+                                                    <TableRow className="hover:bg-transparent">
+                                                        <TableCell colSpan={6}>
+                                                            <Empty>
+                                                                <EmptyHeader>
+                                                                    <EmptyMedia variant="icon">
+                                                                        <HugeiconsIcon
+                                                                            icon={PackageOpenIcon}
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                    </EmptyMedia>
+                                                                    <EmptyDescription>
+                                                                        Belum ada stok tercatat pada lokasi ini.
+                                                                    </EmptyDescription>
+                                                                </EmptyHeader>
+                                                            </Empty>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
                                                 {panelRows.map((row) => (
                                                     <TableRow key={row.value}>
                                                         <TableCell className="type-caption">{row.label}</TableCell>
@@ -920,7 +991,7 @@ export default function Products({
                 </DialogContent>
             </Dialog>
             <Dialog open={historyOpen && can('products.prices.view')} onOpenChange={setHistoryOpen}>
-                <DialogContent>
+                <DialogContent finalFocus={actionsTrigger}>
                     <DialogHeader>
                         <DialogTitle>Histori harga jual</DialogTitle>
                         <DialogDescription>Riwayat harga terpusat beserta waktu dan pencatatnya.</DialogDescription>

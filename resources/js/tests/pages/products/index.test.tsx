@@ -18,6 +18,10 @@ vi.mock('@inertiajs/react', () => ({
     ),
 }));
 vi.mock('@/components/app-head', () => ({ AppHead: () => null }));
+vi.mock('@/components/ui/dropdown-menu', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/components/ui/dropdown-menu')>()),
+    DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div role="menu">{children}</div>,
+}));
 const record = {
     id: '019b5e44-1234-7123-8123-123456789abc',
     name: 'Bright Gas 12 kg',
@@ -58,6 +62,8 @@ describe('production product detail', () => {
         expect(html).toContain('Histori harga');
         expect(html).not.toContain('Ubah produk');
         expect(html).not.toContain('Harga jual</button>');
+        expect(html).toContain('aria-label="Aksi lainnya"');
+        expect(html).not.toContain('data-slot="dropdown-menu-separator"');
     });
 });
 
@@ -70,4 +76,26 @@ it('shows product deletion only with permission and no stock history', () => {
         <Products record={{ ...record, stock: [0, 0, 0, 0] }} filters={{}} selectedLocation={null} />,
     );
     expect(protectedHtml).not.toContain('Hapus produk');
+    expect(protectedHtml).not.toContain('aria-label="Aksi lainnya"');
+});
+
+it('groups history and eligible deletion in the menu while keeping edit and pricing as buttons', () => {
+    state.can = {
+        'products.update': true,
+        'products.prices.view': true,
+        'products.prices.update': true,
+        'products.delete': true,
+    };
+
+    const html = renderToStaticMarkup(
+        <Products record={{ ...record, can_delete: true }} filters={{}} selectedLocation={null} />,
+    );
+
+    const menu = html.slice(html.indexOf('role="menu"'), html.indexOf('</div>', html.indexOf('role="menu"')));
+    expect(menu).toContain('Histori harga');
+    expect(html).toContain('data-slot="dropdown-menu-separator"');
+    expect(html.indexOf('Histori harga')).toBeLessThan(html.indexOf('Hapus produk'));
+    expect(html).toContain('Ubah produk');
+    expect(html).toContain('Harga jual');
+    expect(html).not.toContain('data-slot="alert-dialog-trigger"');
 });
