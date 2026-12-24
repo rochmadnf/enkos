@@ -1,12 +1,24 @@
-import { IntegerInput } from '@/components/integer-input';
+import { QuantityStepper } from '@/components/quantity-stepper';
 import { useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import {
+    Add01Icon,
+    ArrowLeft01Icon,
+    Delete02Icon,
+    GasPipeIcon,
+    DropletOffIcon,
+    AlertCircleIcon,
+    Money01Icon,
+    InformationCircleIcon,
+} from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Frame, FrameHeader, FrameTitle, FramePanel } from '@/components/ui/frame';
+import { IconTile } from '@/components/ui/icon-tile';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { CurrencyInput } from '@/components/currency-input';
 import { DatePickerInput } from '@/components/date-picker-input';
@@ -194,13 +206,14 @@ export default function OpeningStock({ product, document }: Props) {
                     <div id="entries" tabIndex={-1} className="flex flex-col gap-4 outline-none">
                         {errors.entries && <FieldError>{errors.entries}</FieldError>}
                         {form.data.entries.map((row, i) => (
-                            <Card key={i}>
-                                <CardHeader className="grid-cols-[1fr_auto] items-center gap-4">
-                                    <CardTitle>Batch {i + 1}</CardTitle>
+                            <Frame key={i} stacked>
+                                <FrameHeader className="flex-row items-center justify-between gap-4">
+                                    <FrameTitle>Batch {i + 1}</FrameTitle>
                                     {!locked && (
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="destructive"
+                                            aria-label={`Hapus batch ${i + 1}`}
                                             disabled={busy}
                                             onClick={() => {
                                                 form.setData(
@@ -211,11 +224,12 @@ export default function OpeningStock({ product, document }: Props) {
                                                 form.clearErrors();
                                             }}
                                         >
+                                            <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
                                             Hapus
                                         </Button>
                                     )}
-                                </CardHeader>
-                                <CardContent>
+                                </FrameHeader>
+                                <FramePanel>
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <Field className="gap-2">
                                             <FieldLabel htmlFor={`entries.${i}.location_id`}>Lokasi</FieldLabel>
@@ -247,7 +261,7 @@ export default function OpeningStock({ product, document }: Props) {
                                         </Field>
                                         <Field className="gap-2">
                                             <FieldLabel htmlFor={`entries.${i}.received_date`}>
-                                                Tanggal penerimaan asal
+                                                Tanggal penerimaan
                                             </FieldLabel>
                                             <DatePickerInput
                                                 id={`entries.${i}.received_date`}
@@ -271,6 +285,8 @@ export default function OpeningStock({ product, document }: Props) {
                                             )}
                                         </Field>
                                     </div>
+                                </FramePanel>
+                                <FramePanel className="flex flex-col gap-4">
                                     <div className="hidden grid-cols-3 gap-4 type-caption md:grid">
                                         <span>Kondisi</span>
                                         <span>Jumlah</span>
@@ -302,8 +318,10 @@ export default function OpeningStock({ product, document }: Props) {
                                                             {label.toLowerCase()}
                                                         </FieldLabel>
                                                         {field === key ? (
-                                                            <IntegerInput
+                                                            <QuantityStepper
                                                                 {...inputProps}
+                                                                label={`Jumlah ${label.toLowerCase()} batch ${i + 1}`}
+                                                                max={1000000000}
                                                                 onValueChange={(value) => editEntry(i, field, value)}
                                                             />
                                                         ) : (
@@ -322,15 +340,15 @@ export default function OpeningStock({ product, document }: Props) {
                                             })}
                                         </fieldset>
                                     ))}
-                                </CardContent>
-                            </Card>
+                                </FramePanel>
+                            </Frame>
                         ))}
                     </div>
                     {!locked && (
                         <Button
                             type="button"
                             variant="outline"
-                            className="self-start"
+                            className="w-full"
                             disabled={busy || form.data.entries.length >= 100}
                             onClick={() => {
                                 form.setData('entries', [...form.data.entries, blank()]);
@@ -341,27 +359,68 @@ export default function OpeningStock({ product, document }: Props) {
                             Tambah batch
                         </Button>
                     )}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Ringkasan seluruh batch</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <dl className="flex flex-col gap-4 md:flex-row">
-                                {conditions.map(([, label], i) => (
-                                    <div key={label} className="flex gap-2">
-                                        <dt>{label}:</dt>
-                                        <dd>{totals[i].toLocaleString('id-ID')} tabung</dd>
-                                    </div>
-                                ))}
-                            </dl>
-                            <p className="type-caption">Total modal: {money(capital)}</p>
-                        </CardContent>
-                    </Card>
-                    <p className="type-body-sm text-muted-foreground">
-                        {locked
-                            ? 'Saldo awal sudah disahkan dan tidak dapat diubah lagi.'
-                            : 'Draf belum menambah stok tersedia. Setelah disahkan, saldo awal terkunci.'}
-                    </p>
+                    <section aria-labelledby="opening-stock-summary" className="flex flex-col gap-4">
+                        <h2 id="opening-stock-summary" className="type-title-md">
+                            Ringkasan seluruh batch
+                        </h2>
+                        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                            {[
+                                {
+                                    label: 'Isi',
+                                    icon: GasPipeIcon,
+                                    color: 'bg-success',
+                                    value: totals[0].toLocaleString('id-ID'),
+                                    unit: 'tabung',
+                                },
+                                {
+                                    label: 'Kosong',
+                                    icon: DropletOffIcon,
+                                    color: 'bg-foreground',
+                                    value: totals[1].toLocaleString('id-ID'),
+                                    unit: 'tabung',
+                                },
+                                {
+                                    label: 'Bocor',
+                                    icon: AlertCircleIcon,
+                                    color: 'bg-destructive',
+                                    value: totals[2].toLocaleString('id-ID'),
+                                    unit: 'tabung',
+                                },
+                                {
+                                    label: 'Total modal',
+                                    icon: Money01Icon,
+                                    color: 'bg-info',
+                                    value: money(capital),
+                                    unit: null,
+                                },
+                            ].map((item) => (
+                                <Card key={item.label}>
+                                    <CardContent className="gap-2">
+                                        <p className="type-body-sm text-muted-foreground">{item.label}</p>
+                                        <div className="flex items-center gap-4">
+                                            <IconTile className={item.color} aria-hidden="true">
+                                                <HugeiconsIcon icon={item.icon} />
+                                            </IconTile>
+                                            <div className="min-w-0">
+                                                <p className="type-display-lg break-all tabular-nums">{item.value}</p>
+                                                {item.unit && (
+                                                    <p className="type-body-sm text-muted-foreground">{item.unit}</p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    </section>
+                    <Alert variant="info" role="status">
+                        <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+                        <AlertDescription>
+                            {locked
+                                ? 'Saldo awal sudah disahkan dan tidak dapat diubah lagi.'
+                                : 'Draf belum menambah stok tersedia. Setelah disahkan, saldo awal terkunci.'}
+                        </AlertDescription>
+                    </Alert>
                     <div className="flex flex-col gap-4 md:flex-row md:justify-end">
                         <Button
                             type="button"
