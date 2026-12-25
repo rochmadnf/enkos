@@ -1,8 +1,11 @@
+import { BatchSummary } from './batch-summary';
+import { ProductPriceHistory } from '@/components/product-price-history';
+import type { PriceRecord } from '@/lib/product-price-history';
 import { filterDecimal } from '@/lib/input-filters';
 import { CurrencyField } from '@/components/currency-field';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
 import { ConfirmAction } from '@/components/confirm-action';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { IconTile } from '@/components/ui/icon-tile';
 import {
     DropdownMenu,
@@ -17,7 +20,6 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
     Add01Icon,
     ArrowLeft01Icon,
-    ArrowRight01Icon,
     FilterHorizontalIcon,
     PackageIcon,
     PackageAddIcon,
@@ -28,6 +30,7 @@ import {
     PencilEdit01Icon,
     Delete02Icon,
     AlertCircleIcon,
+    InformationCircleIcon,
     MoreVerticalIcon,
     HistoryIcon,
     Money01Icon,
@@ -35,6 +38,9 @@ import {
 import type { AppLayoutProps } from '@/types/ui';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
+import { Item, ItemGroup, ItemMedia, ItemContent, ItemTitle, ItemDescription } from '@/components/ui/item';
+import { StockPositions } from './stock-positions';
+import { show as batchShow } from '@/routes/products/batches';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -46,7 +52,7 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { FormField } from '@/components/form-field';
 import { DataTableFooter } from '@/components/data-table/footer';
 import { DataTableSearch } from '@/components/data-table/search';
@@ -83,20 +89,43 @@ type Batch = {
     source: string;
     stock: number[];
 };
+type Position = { id: string; label: string; stock: number[] };
+type Paginated<T> = { data: T[]; meta: PaginationMeta };
 type Props = {
     record?: Product;
     resources?: { data: Product[]; meta: PaginationMeta };
-    filters: { keyword?: string; location_id?: string; page?: number; per_page?: number };
+    filters: {
+        keyword?: string;
+        location_id?: string;
+        location_ids?: string[];
+        tab?: string;
+        page?: number;
+        per_page?: number;
+    };
     selectedLocation: LocationOption | null;
-    locationRows?: { id: string; label: string; stock: Quantities }[];
-    batchRows?: Batch[];
-    movements?: { id: number; title: string; detail: string; date: string; qty: string }[];
-    priceHistory?: { id: number; prices: Prices; created_at: string; author: string }[];
+    selectedLocations?: LocationOption[];
+    totals?: number[];
+    locationRows?: Paginated<Position>;
+    transitRows?: Paginated<Position>;
+    batchRows?: Paginated<Batch>;
+    movements?: Paginated<{
+        id: number;
+        title: string;
+        location: string;
+        batch: { id: string; code: string };
+        date: string;
+        quantity: number;
+        condition: string;
+    }>;
+    priceHistory?: PriceRecord[];
+    priceHistoryAsOf?: string;
+    priceHistoryTimeZone?: string;
     openingApproved?: boolean;
 };
 const stockIcons = [GasPipeIcon, DropletOffIcon, AlertCircleIcon, DeliveryTruck01Icon];
 const stockTileColors = ['bg-success', 'bg-foreground', 'bg-destructive', 'bg-info'];
 const labels = ['Isi', 'Kosong', 'Bocor', 'Perjalanan'];
+const movementConditions: Record<string, number> = { isi: 0, kosong: 1, bocor: 2 };
 const money = (value: number | string) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
         Number(value),
@@ -138,10 +167,6 @@ function ProductMark({ small = false }: { small?: boolean }) {
             <HugeiconsIcon icon={PackageIcon} className="size-5" aria-hidden="true" />
         </span>
     );
-}
-
-function DataPanel({ children }: { children: ReactNode }) {
-    return <div className="overflow-hidden rounded-xl border border-border">{children}</div>;
 }
 
 function PriceDialog({ product, onClose }: { product: Product; onClose: () => void }) {
@@ -313,63 +338,190 @@ export default function Products({
     resources,
     filters,
     selectedLocation,
-    locationRows = [],
-    batchRows = [],
-    movements = [],
+    selectedLocations = [],
+    totals = [],
+    locationRows,
+    transitRows,
+    batchRows: batchPage,
+    movements: movementPage,
     priceHistory = [],
+    priceHistoryAsOf,
+    priceHistoryTimeZone,
     openingApproved,
 }: Props) {
     const { auth } = usePage<{ auth: { can: Record<string, boolean> } }>().props;
     const can = (permission: string) => !!auth.can[permission];
     const cashier = !can('products.capital.view');
     const product = record ?? null;
-    const [tab, setTab] = useState(new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab') ?? 'stock');
+    const tab = filters.tab ?? new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab') ?? 'stock';
+    const batchRows = batchPage?.data ?? [];
+    const movements = movementPage?.data ?? [];
+    const activePage =
+        tab === 'stock' ? locationRows : tab === 'transit' ? transitRows : tab === 'batch' ? batchPage : movementPage;
     const [query, setQuery] = useState(filters.keyword ?? '');
     const [queryError, setQueryError] = useState('');
     const [location, setLocation] = useState<LocationOption | null>(selectedLocation);
     const [filterOpen, setFilterOpen] = useState(false);
+    const [draftLocations, setDraftLocations] = useState<LocationOption[]>(selectedLocations);
+    const [filterError, setFilterError] = useState('');
+    const openFilter = () => {
+        setLocation(selectedLocation);
+        setDraftLocations(selectedLocations);
+        setFilterError('');
+        setFilterOpen(true);
+    };
     const [priceOpen, setPriceOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const actionsTrigger = useRef<HTMLButtonElement>(null);
     const [edit, setEdit] = useState<'new' | 'edit' | null>(null);
-    const [batch, setBatch] = useState<number | null>(null);
+    const [batch, setBatch] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
     const pageRows = resources?.data ?? [];
     const stock = product?.stock;
-    const batchStock = batchRows.map((row) => row.remaining);
-    const panelRows = locationRows.map((row) => ({ ...row, value: row.id }));
-    const localStock = (item: Product, _location: unknown) => item.stock;
-    const batchCapital = (_product: Product, i: number) =>
-        batchRows[i]?.capital == null ? 'Belum dinilai' : money(batchRows[i].capital);
-    const visit = (next: Record<string, string | number | undefined>) => {
+
+    const detailClass =
+        'inline-flex min-h-11 min-w-11 items-center rounded-md decoration-dashed underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-foreground';
+    const productHelper = createDataTableColumnHelper<Product>();
+    const productTable = useDataTable({
+        data: pageRows,
+        columns: productHelper.columns([
+            productHelper.accessor('name', {
+                header: 'Produk',
+                cell: ({ row }) => (
+                    <div className="flex items-center gap-3">
+                        <ProductMark small />
+                        <Link className={`${detailClass} type-caption`} href={show(row.original.id)}>
+                            {row.original.name}
+                        </Link>
+                    </div>
+                ),
+            }),
+            ...labels.map((label, index) =>
+                productHelper.display({
+                    id: `stock-${index}`,
+                    header: label,
+                    meta: { className: 'text-right tabular-nums' },
+                    cell: ({ row }) => quantity(row.original.stock[index]),
+                }),
+            ),
+            productHelper.display({
+                id: 'total',
+                header: 'Total',
+                meta: { className: 'text-right tabular-nums' },
+                cell: ({ row }) => <span className="type-caption">{quantity(total(row.original.stock))}</span>,
+            }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+        state: {
+            pagination: {
+                pageIndex: (resources?.meta.current_page ?? 1) - 1,
+                pageSize: resources?.meta.per_page ?? 15,
+            },
+        },
+    });
+    const batchHelper = createDataTableColumnHelper<Batch>();
+    const batchTable = useDataTable({
+        data: batchRows,
+        columns: batchHelper.columns([
+            batchHelper.accessor('code', {
+                header: 'Batch',
+                cell: ({ row }) => (
+                    <Button
+                        variant="link"
+                        className={`${detailClass} h-auto justify-start p-0 type-caption`}
+                        onClick={() => setBatch(row.original.id)}
+                    >
+                        {row.original.code}
+                    </Button>
+                ),
+            }),
+            batchHelper.accessor('received_date', { header: 'Diterima' }),
+            batchHelper.accessor('initial', { header: 'Jumlah awal', meta: { className: 'text-right' } }),
+            batchHelper.accessor('remaining', { header: 'Sisa', meta: { className: 'text-right' } }),
+            ...(!cashier
+                ? [
+                      batchHelper.accessor('capital', {
+                          header: 'Modal barang',
+                          meta: { className: 'text-right' },
+                          cell: ({ row }) =>
+                              row.original.capital == null ? 'Belum dinilai' : money(row.original.capital),
+                      }),
+                  ]
+                : []),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+        state: {
+            pagination: {
+                pageIndex: (batchPage?.meta.current_page ?? 1) - 1,
+                pageSize: batchPage?.meta.per_page ?? 15,
+            },
+        },
+    });
+    const visit = (next: Record<string, string | number | string[] | undefined>) => {
         const parsed = validate(ProductListingSchema, { ...filters, ...next });
         if (!parsed.success) {
             setQueryError(Object.values(parsed.errors)[0]);
-            return;
+            return false;
         }
         setBusy(true);
         setFailure('');
         router.get(product ? show.url(product.id) : index.url(), parsed.data, {
             preserveState: true,
             preserveScroll: true,
-            onError: (errors) => setFailure(Object.values(errors).join(' ')),
+            onSuccess: () => setFilterOpen(false),
+            onError: (errors) => {
+                setFailure(Object.values(errors).join(' '));
+                setFilterError(Object.values(errors).join(' '));
+                if (filterOpen) document.getElementById('location_id')?.focus();
+            },
             onNetworkError: () => {
                 setFailure('Koneksi gagal. Silakan coba lagi.');
+                setFilterError('Koneksi gagal. Silakan coba lagi.');
                 return false;
             },
             onFinish: () => setBusy(false),
         });
+        return true;
     };
     const search = (value: string) => {
         setQuery(value);
         setQueryError('');
         visit({ keyword: value, page: 1 });
     };
-    const openProduct = (id: string) => router.get(show.url(id));
     const goList = () => router.get(index.url());
-    const selectedBatch = batchRows[batch ?? -1];
+    const [selectedBatch, setSelectedBatch] = useState<Batch | null>(null);
+    const [batchFailure, setBatchFailure] = useState('');
+    const [batchLoading, setBatchLoading] = useState(false);
+    const [batchRetry, setBatchRetry] = useState(0);
+    useEffect(() => {
+        if (!batch || !product) return;
+        const controller = new AbortController();
+        setSelectedBatch(null);
+        setBatchFailure('');
+        setBatchLoading(true);
+        void fetch(batchShow.url({ product: product.id, batch }), {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error();
+                return response.json() as Promise<Batch>;
+            })
+            .then((data) => {
+                if (!controller.signal.aborted) setSelectedBatch(data);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setBatchFailure('Detail batch gagal dimuat. Silakan coba lagi.');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setBatchLoading(false);
+            });
+        return () => controller.abort();
+    }, [batch, product?.id, batchRetry]);
 
     setLayoutProps<AppLayoutProps>({
         title: product?.name ?? 'Produk',
@@ -383,7 +535,12 @@ export default function Products({
     return (
         <>
             <AppHead title={product?.name ?? 'Produk'} />
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6" aria-busy={busy}>
+                {busy && (
+                    <p role="status" className="type-body-sm text-muted-foreground">
+                        Memuat data…
+                    </p>
+                )}
                 {failure && (
                     <p role="alert" className="type-body-sm text-destructive">
                         {failure}{' '}
@@ -498,11 +655,21 @@ export default function Products({
                 {stock && (
                     <>
                         <StockTiles stock={stock} />
-                        <p className="-mt-2 type-body-sm text-muted-foreground">
-                            Total tercatat:{' '}
-                            <span className="type-caption text-foreground">{quantity(total(stock))} tabung</span>.
-                            Barang dalam perjalanan dihitung terpisah dari stok di lokasi.
-                        </p>
+                        <div
+                            role="status"
+                            className="flex items-start gap-4 rounded-md border-l-4 border-info bg-info/10 p-4 type-body-sm text-foreground"
+                        >
+                            <HugeiconsIcon
+                                icon={InformationCircleIcon}
+                                className="size-5 shrink-0 text-info"
+                                aria-hidden="true"
+                            />
+                            <p>
+                                Total tercatat:{' '}
+                                <span className="type-caption text-foreground">{quantity(total(stock))} tabung</span>.
+                                Barang dalam perjalanan dihitung terpisah dari stok di lokasi.
+                            </p>
+                        </div>
                     </>
                 )}
                 <div className="flex flex-col gap-4">
@@ -517,9 +684,9 @@ export default function Products({
                                 error={queryError}
                                 errorId="preview-search-error"
                             />
-                            <Button variant="outline" onClick={() => setFilterOpen(true)}>
+                            <Button variant="outline" disabled={busy} onClick={openFilter}>
                                 <HugeiconsIcon icon={FilterHorizontalIcon} />
-                                Filter lokasi{location && <Badge variant="secondary">1</Badge>}
+                                Filter lokasi{selectedLocation && <Badge variant="secondary">1</Badge>}
                             </Button>
                         </div>
                     )}
@@ -528,131 +695,68 @@ export default function Products({
                             {queryError}
                         </p>
                     )}
-                    {location && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="secondary">{selectedLocation?.name}</Badge>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    setLocation(null);
-                                    visit({ location_id: '', page: 1 });
-                                }}
-                            >
-                                Bersihkan filter
-                            </Button>
-                        </div>
-                    )}
                     {!product ? (
                         <>
-                            <div className="hidden md:block">
-                                <DataPanel>
-                                    <Table>
-                                        <caption className="sr-only">Daftar produk dan stok tabung</caption>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Produk</TableHead>
-                                                {labels.map((label) => (
-                                                    <TableHead key={label} className="text-right">
-                                                        {label}
-                                                    </TableHead>
-                                                ))}
-                                                <TableHead className="text-right">Total</TableHead>
-                                                <TableHead className="text-right">Aksi</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {pageRows.map((item) => {
-                                                const counts = localStock(item, location);
-                                                return (
-                                                    <TableRow key={item.id}>
-                                                        <TableCell>
-                                                            <div className="flex items-center gap-3">
-                                                                <ProductMark small />
-                                                                <span className="type-caption">{item.name}</span>
-                                                            </div>
-                                                        </TableCell>
-                                                        {counts.map((count, index) => (
-                                                            <TableCell key={index} className="text-right tabular-nums">
-                                                                {quantity(count)}
-                                                            </TableCell>
-                                                        ))}
-                                                        <TableCell className="text-right type-caption tabular-nums">
-                                                            {quantity(total(counts))}
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            <Button
-                                                                variant="ghost"
-                                                                onClick={() => openProduct(item.id)}
-                                                            >
-                                                                Detail
-                                                                <HugeiconsIcon icon={ArrowRight01Icon} />
-                                                            </Button>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })}
-                                        </TableBody>
-                                    </Table>
-                                    {!pageRows.length && (
-                                        <p className="p-8 text-center type-body-sm text-muted-foreground">
-                                            Tidak ada produk yang cocok dengan pencarian.
-                                        </p>
-                                    )}
-                                </DataPanel>
-                            </div>
-                            <div className="flex flex-col gap-4 md:hidden">
-                                {pageRows.map((item) => (
-                                    <Card key={item.id}>
+                            <DataTable
+                                table={productTable}
+                                caption="Daftar produk dan stok tabung"
+                                isLoading={busy}
+                                emptyMessage="Tidak ada produk yang cocok dengan pencarian."
+                                renderMobileRow={({ original: item }, rowNumber) => (
+                                    <Card>
                                         <CardHeader>
-                                            <CardTitle>{item.name}</CardTitle>
+                                            <CardTitle>
+                                                <Link className={detailClass} href={show(item.id)}>
+                                                    {rowNumber}. {item.name}
+                                                </Link>
+                                            </CardTitle>
                                         </CardHeader>
                                         <CardContent>
                                             <dl className="grid grid-cols-2 gap-3">
-                                                {localStock(item, location).map((count, index) => (
+                                                {item.stock.map((count, index) => (
                                                     <div key={index} className="flex justify-between gap-2">
                                                         <dt className="text-muted-foreground">{labels[index]}</dt>
-                                                        <dd className="type-caption tabular-nums">{count}</dd>
+                                                        <dd className="type-caption tabular-nums">{quantity(count)}</dd>
                                                     </div>
                                                 ))}
                                             </dl>
-                                            <div className="flex items-center justify-between border-t border-border pt-3">
-                                                <span>Total {total(localStock(item, location))} tabung</span>
-                                                <Button variant="ghost" onClick={() => openProduct(item.id)}>
-                                                    Detail
-                                                    <HugeiconsIcon icon={ArrowRight01Icon} />
-                                                </Button>
-                                            </div>
+                                            <p className="border-t border-border pt-3">
+                                                Total {quantity(total(item.stock))} tabung
+                                            </p>
                                         </CardContent>
                                     </Card>
-                                ))}
-                                {!pageRows.length && (
-                                    <p className="py-8 text-center type-body-sm text-muted-foreground">
-                                        Tidak ada produk yang cocok dengan pencarian.
-                                    </p>
                                 )}
-                            </div>
+                            />
                             <DataTableFooter
                                 meta={resources!.meta}
                                 disabled={busy}
-                                onChange={({ page, per_page }) => visit({ page, per_page })}
+                                onChange={(params) => visit(params)}
                             />
                         </>
                     ) : (
                         <Tabs
                             value={tab}
                             onValueChange={(value) => {
-                                setTab(String(value));
-                                setLocation(null);
-                                visit({ tab: String(value), location_id: '', page: 1 });
+                                visit({ tab: String(value), location_id: '', location_ids: undefined, page: 1 });
                             }}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-4">
-                                <TabsList>
-                                    <TabsTrigger value="stock">Stok per lokasi</TabsTrigger>
-                                    <TabsTrigger value="batch">Batch</TabsTrigger>
-                                    <TabsTrigger value="history">Riwayat mutasi</TabsTrigger>
-                                </TabsList>
+                                <div className="max-w-full overflow-x-auto">
+                                    <TabsList className="w-max">
+                                        <TabsTrigger value="stock" disabled={busy}>
+                                            Stok per lokasi
+                                        </TabsTrigger>
+                                        <TabsTrigger value="transit" disabled={busy}>
+                                            Dalam perjalanan
+                                        </TabsTrigger>
+                                        <TabsTrigger value="batch" disabled={busy}>
+                                            Batch
+                                        </TabsTrigger>
+                                        <TabsTrigger value="history" disabled={busy}>
+                                            Riwayat mutasi
+                                        </TabsTrigger>
+                                    </TabsList>
+                                </div>
                                 <div
                                     className={
                                         tab === 'batch' &&
@@ -666,16 +770,25 @@ export default function Products({
                                         type="button"
                                         variant="outline"
                                         className="max-md:h-auto max-md:self-stretch max-md:py-2 max-md:whitespace-normal"
-                                        onClick={() => setFilterOpen(true)}
+                                        disabled={busy}
+                                        onClick={openFilter}
                                     >
                                         <HugeiconsIcon icon={FilterHorizontalIcon} aria-hidden="true" />
                                         Filter lokasi
+                                        {tab === 'stock'
+                                            ? selectedLocations.length
+                                                ? ` (${selectedLocations.length})`
+                                                : ''
+                                            : selectedLocation
+                                              ? ' (1)'
+                                              : ''}
                                     </Button>
                                     {tab === 'batch' &&
                                         can('products.opening-stock.manage') &&
                                         can('products.capital.view') && (
                                             <Button
-                                                variant="outline"
+                                                variant={openingApproved ? 'success' : 'outline'}
+                                                appearance={openingApproved ? 'solid' : undefined}
                                                 className="max-md:h-auto max-md:self-stretch max-md:py-2 max-md:whitespace-normal"
                                                 render={<Link href={openingEdit(product.id)} />}
                                                 nativeButton={false}
@@ -687,198 +800,139 @@ export default function Products({
                                 </div>
                             </div>
                             <TabsContent value="stock">
-                                <div className={panelRows.length ? 'hidden md:block' : undefined}>
-                                    <DataPanel>
-                                        <Table>
-                                            <caption className="sr-only">Stok per lokasi</caption>
-                                            <TableHeader className={!panelRows.length ? 'max-md:hidden' : undefined}>
-                                                <TableRow>
-                                                    <TableHead>Lokasi</TableHead>
-                                                    {labels.map((label) => (
-                                                        <TableHead key={label} className="text-right">
-                                                            {label}
-                                                        </TableHead>
-                                                    ))}
-                                                    <TableHead className="text-right">Total</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {!panelRows.length && (
-                                                    <TableRow className="hover:bg-transparent">
-                                                        <TableCell colSpan={6}>
-                                                            <Empty>
-                                                                <EmptyHeader>
-                                                                    <EmptyMedia variant="icon">
-                                                                        <HugeiconsIcon
-                                                                            icon={PackageOpenIcon}
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                    </EmptyMedia>
-                                                                    <EmptyDescription>
-                                                                        Belum ada stok tercatat pada lokasi ini.
-                                                                    </EmptyDescription>
-                                                                </EmptyHeader>
-                                                            </Empty>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )}
-                                                {panelRows.map((row) => (
-                                                    <TableRow key={row.value}>
-                                                        <TableCell className="type-caption">{row.label}</TableCell>
-                                                        {row.stock.map((count, index) => (
-                                                            <TableCell key={index} className="text-right tabular-nums">
-                                                                {count}
-                                                            </TableCell>
-                                                        ))}
-                                                        <TableCell className="text-right type-caption">
-                                                            {total(row.stock)}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </DataPanel>
-                                </div>
-                                <div className="flex flex-col gap-4 md:hidden">
-                                    {panelRows.map((row) => (
-                                        <Card key={row.value}>
-                                            <CardHeader>
-                                                <CardTitle>{row.label}</CardTitle>
-                                            </CardHeader>
-                                            <CardContent>
-                                                <dl className="grid grid-cols-2 gap-3">
-                                                    {row.stock.map((count, index) => (
-                                                        <div key={index}>
-                                                            <dt className="text-muted-foreground">{labels[index]}</dt>
-                                                            <dd className="type-caption">{count} tabung</dd>
-                                                        </div>
-                                                    ))}
-                                                </dl>
-                                            </CardContent>
-                                        </Card>
-                                    ))}
-                                </div>
-                                <Card className="mt-4">
-                                    <CardHeader>
-                                        <CardTitle>Dalam perjalanan</CardTitle>
-                                    </CardHeader>
-                                    <CardContent>
-                                        <p className="type-body-sm text-muted-foreground">
-                                            Belum ada tabung dalam perjalanan.
-                                        </p>
-                                    </CardContent>
-                                </Card>
+                                <StockPositions
+                                    rows={locationRows?.data ?? []}
+                                    totals={totals}
+                                    meta={locationRows?.meta}
+                                    isLoading={busy}
+                                />
+                            </TabsContent>
+                            <TabsContent value="transit">
+                                <StockPositions
+                                    rows={transitRows?.data ?? []}
+                                    totals={totals}
+                                    meta={transitRows?.meta}
+                                    isLoading={busy}
+                                    transit
+                                />
                             </TabsContent>
                             <TabsContent value="batch">
-                                <div className={batchStock.length ? 'hidden md:block' : undefined}>
-                                    <DataPanel>
-                                        <Table>
-                                            <caption className="sr-only">Batch stok</caption>
-                                            <TableHeader className={!batchStock.length ? 'max-md:hidden' : undefined}>
-                                                <TableRow>
-                                                    <TableHead>Batch</TableHead>
-                                                    <TableHead>Diterima</TableHead>
-                                                    <TableHead className="text-right">Jumlah awal</TableHead>
-                                                    <TableHead className="text-right">Sisa</TableHead>
-                                                    {!cashier && (
-                                                        <TableHead className="text-right">Modal barang</TableHead>
-                                                    )}
-                                                    <TableHead className="text-right">Aksi</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {!batchStock.length && (
-                                                    <TableRow className="hover:bg-transparent">
-                                                        <TableCell colSpan={cashier ? 5 : 6}>
-                                                            <Empty>
-                                                                <EmptyHeader>
-                                                                    <EmptyMedia variant="icon">
-                                                                        <HugeiconsIcon
-                                                                            icon={PackageOpenIcon}
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                    </EmptyMedia>
-                                                                    <EmptyDescription>
-                                                                        Belum ada batch penerimaan untuk produk ini.
-                                                                    </EmptyDescription>
-                                                                </EmptyHeader>
-                                                            </Empty>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )}
-                                                {batchStock.map((count, index) => (
-                                                    <TableRow key={index}>
-                                                        <TableCell className="type-caption">
-                                                            {batchRows[index].code}
-                                                        </TableCell>
-                                                        <TableCell>{batchRows[index].received_date}</TableCell>
-                                                        <TableCell className="text-right">
-                                                            {batchRows[index].initial}
-                                                        </TableCell>
-                                                        <TableCell className="text-right">{count}</TableCell>
-                                                        {!cashier && (
-                                                            <TableCell className="text-right">
-                                                                {batchCapital(product, index)}
-                                                            </TableCell>
-                                                        )}
-                                                        <TableCell className="text-right">
-                                                            <Button variant="ghost" onClick={() => setBatch(index)}>
-                                                                Detail
-                                                                <HugeiconsIcon icon={ArrowRight01Icon} />
-                                                            </Button>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </DataPanel>
-                                </div>
-                                <div className="flex flex-col gap-4 md:hidden">
-                                    {batchStock.map((count, index) => (
-                                        <Card key={index}>
-                                            <CardHeader>
-                                                <CardTitle>{batchRows[index].code}</CardTitle>
-                                            </CardHeader>
-                                            <CardContent>
-                                                <p className="text-muted-foreground">
-                                                    Diterima {batchRows[index].received_date}
-                                                </p>
-                                                <p>Sisa {count} tabung</p>
-                                                {!cashier && <p>Modal barang: {batchCapital(product, index)}</p>}
-                                                <Button variant="outline" onClick={() => setBatch(index)}>
-                                                    Detail batch
-                                                </Button>
+                                <DataTable
+                                    table={batchTable}
+                                    caption="Batch stok"
+                                    isLoading={busy}
+                                    emptyMessage={
+                                        <Empty>
+                                            <EmptyHeader>
+                                                <EmptyMedia variant="icon">
+                                                    <HugeiconsIcon icon={PackageOpenIcon} aria-hidden="true" />
+                                                </EmptyMedia>
+                                                <EmptyDescription>
+                                                    Belum ada batch penerimaan untuk produk ini.
+                                                </EmptyDescription>
+                                            </EmptyHeader>
+                                        </Empty>
+                                    }
+                                    renderMobileRow={({ original: item }, rowNumber) => (
+                                        <Card className="mx-auto w-full max-w-105 md:py-4">
+                                            <CardContent className="md:px-4">
+                                                <BatchSummary
+                                                    selectedBatch={item}
+                                                    cashier={cashier}
+                                                    canViewPrices={can('products.prices.view')}
+                                                    title={
+                                                        <CardTitle className="type-title-sm break-words">
+                                                            {product.name}
+                                                        </CardTitle>
+                                                    }
+                                                    description={
+                                                        <Button
+                                                            variant="link"
+                                                            className={`${detailClass} h-auto justify-start p-0 whitespace-normal text-muted-foreground`}
+                                                            onClick={() => setBatch(item.id)}
+                                                        >
+                                                            <span className="text-left type-caption-sm break-words">
+                                                                {rowNumber}. Batch {item.code}, stok tabung
+                                                            </span>
+                                                        </Button>
+                                                    }
+                                                    metadata={
+                                                        <p className="type-caption-sm text-muted-foreground">
+                                                            Diterima {item.received_date} · Jumlah awal{' '}
+                                                            {quantity(item.initial)} tabung
+                                                        </p>
+                                                    }
+                                                />
                                             </CardContent>
                                         </Card>
-                                    ))}
-                                </div>
+                                    )}
+                                />
                             </TabsContent>
                             <TabsContent value="history">
-                                <DataPanel>
-                                    <div className="divide-y divide-border">
-                                        {!movements.length && (
-                                            <p className="p-4 type-body-sm text-muted-foreground">
-                                                Belum ada riwayat mutasi untuk produk ini.
-                                            </p>
-                                        )}
-                                        {movements.map((event) => (
-                                            <div
-                                                key={event.id}
-                                                className="flex flex-wrap items-start justify-between gap-3 p-4 md:p-5"
+                                <ItemGroup>
+                                    {!movements.length && (
+                                        <p className="p-4 type-body-sm text-muted-foreground">
+                                            Belum ada riwayat mutasi untuk produk ini.
+                                        </p>
+                                    )}
+                                    {movements.map((event) => (
+                                        <Item
+                                            key={event.id}
+                                            role="listitem"
+                                            variant="outline"
+                                            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
+                                        >
+                                            <ItemMedia className="col-start-1 row-start-1 self-center">
+                                                <IconTile
+                                                    className={
+                                                        stockTileColors[movementConditions[event.condition] ?? 0]
+                                                    }
+                                                    aria-hidden="true"
+                                                >
+                                                    <HugeiconsIcon
+                                                        icon={stockIcons[movementConditions[event.condition] ?? 0]}
+                                                    />
+                                                </IconTile>
+                                            </ItemMedia>
+                                            <ItemContent className="col-start-2 row-start-1 min-w-0 self-center">
+                                                <ItemTitle className="flex-wrap type-title-sm">
+                                                    {event.title}
+                                                    <Button
+                                                        variant="link"
+                                                        className="h-auto min-h-11 p-0 whitespace-normal underline md:min-h-0 pointer-coarse:min-h-11"
+                                                        onClick={() => setBatch(event.batch.id)}
+                                                    >
+                                                        {event.batch.code}
+                                                    </Button>
+                                                </ItemTitle>
+                                                <ItemDescription>
+                                                    {event.location} · {event.date}
+                                                </ItemDescription>
+                                            </ItemContent>
+                                            <Badge
+                                                className="col-start-3 row-start-1 self-center"
+                                                variant={
+                                                    event.quantity > 0
+                                                        ? 'success'
+                                                        : event.quantity < 0
+                                                          ? 'destructive'
+                                                          : 'secondary'
+                                                }
                                             >
-                                                <div className="flex flex-col gap-1">
-                                                    <p className="type-caption">{event.title}</p>
-                                                    <p className="type-body-sm text-muted-foreground">{event.detail}</p>
-                                                    <p className="type-caption-sm text-muted-foreground">
-                                                        {event.date}
-                                                    </p>
-                                                </div>
-                                                <Badge variant="secondary">{event.qty}</Badge>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </DataPanel>
+                                                {event.quantity > 0 ? '+' : ''}
+                                                {quantity(event.quantity)} {event.condition}
+                                            </Badge>
+                                        </Item>
+                                    ))}
+                                </ItemGroup>
                             </TabsContent>
+                            {activePage && (
+                                <DataTableFooter
+                                    meta={activePage.meta}
+                                    disabled={busy}
+                                    onChange={(params) => visit(params)}
+                                />
+                            )}
                         </Tabs>
                     )}
                 </div>
@@ -889,34 +943,73 @@ export default function Products({
                         <DialogTitle>Filter lokasi</DialogTitle>
                         <DialogDescription>Tampilkan stok pada lokasi pilihan.</DialogDescription>
                     </DialogHeader>
-                    <SearchableCombobox
-                        id="location_id"
-                        label="Lokasi stok"
-                        value={location}
-                        onChange={setLocation}
-                        getLabel={(item) => item.name}
-                        route={locationRoute}
-                    />
-                    <DialogFooter>
-                        <Button
-                            variant="warning"
-                            onClick={() => {
-                                setLocation(null);
-                                visit({ location_id: '', page: 1 });
-                                setFilterOpen(false);
-                            }}
-                        >
-                            Bersihkan filter
-                        </Button>
-                        <Button
-                            onClick={() => {
-                                visit({ location_id: location?.id ?? '', page: 1 });
-                                setFilterOpen(false);
-                            }}
-                        >
-                            Terapkan
-                        </Button>
-                    </DialogFooter>
+                    <form
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            const next =
+                                product && tab === 'stock'
+                                    ? { location_ids: draftLocations.map((item) => item.id), location_id: '' }
+                                    : { location_id: location?.id ?? '' };
+                            if (!visit({ ...next, page: 1 })) {
+                                setFilterError('Pilihan lokasi tidak valid.');
+                                document.getElementById('location_id')?.focus();
+                            }
+                        }}
+                        className="flex flex-col gap-4"
+                    >
+                        <label htmlFor="location_id" className="type-caption">
+                            Lokasi
+                        </label>
+                        {product && tab === 'stock' ? (
+                            <SearchableCombobox
+                                multiple
+                                id="location_id"
+                                label="Lokasi stok"
+                                value={draftLocations}
+                                onChange={setDraftLocations}
+                                getLabel={(item) => item.name}
+                                route={locationRoute}
+                                disabled={busy}
+                                invalid={!!filterError}
+                                describedBy={filterError ? 'location-error' : undefined}
+                            />
+                        ) : (
+                            <SearchableCombobox
+                                id="location_id"
+                                label="Lokasi stok"
+                                value={location}
+                                onChange={setLocation}
+                                getLabel={(item) => item.name}
+                                route={locationRoute}
+                                disabled={busy}
+                                invalid={!!filterError}
+                                describedBy={filterError ? 'location-error' : undefined}
+                            />
+                        )}
+                        {filterError && (
+                            <p id="location-error" role="alert" className="type-body-sm text-destructive">
+                                {filterError}
+                            </p>
+                        )}
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="warning"
+                                disabled={busy}
+                                onClick={() => {
+                                    setDraftLocations([]);
+                                    setLocation(null);
+                                    setFilterError('');
+                                }}
+                            >
+                                Bersihkan filter
+                            </Button>
+                            <Button type="submit" disabled={busy}>
+                                {busy ? 'Menerapkan…' : 'Terapkan'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
             {priceOpen && product && can('products.prices.update') && can('products.prices.view') && (
@@ -931,57 +1024,39 @@ export default function Products({
                     if (!open) setBatch(null);
                 }}
             >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Batch Stok ({selectedBatch?.code})</DialogTitle>
-                        <DialogDescription>{product?.name} · stok tabung</DialogDescription>
-                    </DialogHeader>
-                    <p className="type-body-md">
-                        Sisa: {batchStock[batch ?? 0]} tabung ({selectedBatch?.stock[0]} isi, {selectedBatch?.stock[1]}{' '}
-                        kosong, {selectedBatch?.stock[2]} bocor)
-                    </p>
-                    {!cashier && product && (
-                        <>
-                            <dl className="flex flex-col gap-3 type-body-sm">
-                                <div className="flex justify-between gap-4">
-                                    <dt className="text-muted-foreground">Sumber</dt>
-                                    <dd>{selectedBatch?.source}</dd>
-                                </div>
-                                <div className="flex justify-between gap-4">
-                                    <dt className="text-muted-foreground">Modal barang</dt>
-                                    <dd>{batchCapital(product, batch ?? 0)}</dd>
-                                </div>
-                            </dl>
-                            {can('products.prices.view') && (
-                                <div className="flex flex-col gap-2 border-t border-border pt-4 type-body-sm">
-                                    <p className="type-caption">Harga saat saldo awal disahkan</p>
-                                    <p>
-                                        Refill pangkalan:{' '}
-                                        {selectedBatch?.prices
-                                            ? money(selectedBatch.prices.refill_base)
-                                            : 'Tidak tersedia'}
-                                    </p>
-                                    <p>
-                                        Refill ecer:{' '}
-                                        {selectedBatch?.prices
-                                            ? money(selectedBatch.prices.refill_retail)
-                                            : 'Tidak tersedia'}
-                                    </p>
-                                    <p>
-                                        Tabung + Gas pangkalan:{' '}
-                                        {selectedBatch?.prices
-                                            ? money(selectedBatch.prices.full_base)
-                                            : 'Tidak tersedia'}
-                                    </p>
-                                    <p>
-                                        Tabung + Gas ecer:{' '}
-                                        {selectedBatch?.prices
-                                            ? money(selectedBatch.prices.full_retail)
-                                            : 'Tidak tersedia'}
-                                    </p>
-                                </div>
-                            )}
-                        </>
+                <DialogContent className="max-w-105 bg-card p-4 type-body-sm text-card-foreground md:p-4">
+                    {!selectedBatch && (
+                        <DialogHeader className="pr-12">
+                            <DialogTitle className="type-title-sm">{product?.name}</DialogTitle>
+                            <DialogDescription className="type-caption-sm">Detail batch stok tabung</DialogDescription>
+                        </DialogHeader>
+                    )}
+                    {batchLoading && (
+                        <p role="status" className="animate-pulse type-body-sm text-muted-foreground">
+                            Memuat detail batch…
+                        </p>
+                    )}
+                    {batchFailure && (
+                        <div role="alert" className="flex flex-col gap-4 type-body-sm text-destructive">
+                            {batchFailure}
+                            <Button variant="outline" onClick={() => setBatchRetry((value) => value + 1)}>
+                                Coba lagi
+                            </Button>
+                        </div>
+                    )}
+                    {selectedBatch && (
+                        <BatchSummary
+                            selectedBatch={selectedBatch}
+                            cashier={cashier}
+                            canViewPrices={can('products.prices.view')}
+                            inDialog
+                            title={<DialogTitle className="type-title-sm break-words">{product?.name}</DialogTitle>}
+                            description={
+                                <DialogDescription className="mt-1 type-caption-sm break-words">
+                                    Batch {selectedBatch.code}, stok tabung
+                                </DialogDescription>
+                            }
+                        />
                     )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setBatch(null)}>
@@ -991,27 +1066,21 @@ export default function Products({
                 </DialogContent>
             </Dialog>
             <Dialog open={historyOpen && can('products.prices.view')} onOpenChange={setHistoryOpen}>
-                <DialogContent finalFocus={actionsTrigger}>
-                    <DialogHeader>
-                        <DialogTitle>Histori harga jual</DialogTitle>
-                        <DialogDescription>Riwayat harga terpusat beserta waktu dan pencatatnya.</DialogDescription>
+                <DialogContent finalFocus={actionsTrigger} className="max-w-3xl overflow-hidden">
+                    <DialogHeader className="shrink-0 pr-8">
+                        <DialogTitle>Harga Tabung Gas</DialogTitle>
+                        <DialogDescription>{product?.name}</DialogDescription>
                     </DialogHeader>
-                    {priceHistory.length ? (
-                        priceHistory.map((row, index) => (
-                            <div key={index} className="rounded-md border border-border p-3 type-body-sm">
-                                <p className="type-caption">
-                                    {row.created_at} · {row.author}
-                                </p>
-                                <p>Refill pangkalan: {money(row.prices.refill_base)}</p>
-                                <p>Refill ecer: {money(row.prices.refill_retail)}</p>
-                                <p>Tabung + Gas pangkalan: {money(row.prices.full_base)}</p>
-                                <p>Tabung + Gas ecer: {money(row.prices.full_retail)}</p>
-                            </div>
-                        ))
-                    ) : (
-                        <p className="type-body-sm text-muted-foreground">Belum ada harga jual yang dicatat.</p>
-                    )}
-                    <DialogFooter>
+                    <div className="min-h-0 overflow-y-auto">
+                        {historyOpen && priceHistoryAsOf && priceHistoryTimeZone && (
+                            <ProductPriceHistory
+                                records={priceHistory}
+                                asOf={priceHistoryAsOf}
+                                timeZone={priceHistoryTimeZone}
+                            />
+                        )}
+                    </div>
+                    <DialogFooter className="shrink-0">
                         <Button variant="outline" onClick={() => setHistoryOpen(false)}>
                             Tutup
                         </Button>

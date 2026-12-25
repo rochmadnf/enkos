@@ -41,9 +41,17 @@ export const ProductPriceSchema = v.object({
     full_base: rupiah('Harga tabung + gas pangkalan', 1),
     full_retail: rupiah('Harga tabung + gas ecer', 1),
 });
+const productLocationId = v.pipe(v.string('Lokasi stok tidak valid.'), v.uuid('Lokasi stok yang dipilih tidak valid.'));
 export const ProductListingSchema = v.object({
     ...ListingSchema.entries,
-    tab: v.optional(v.picklist(['stock', 'batch', 'history'], 'Tab produk tidak valid.')),
+    location_id: v.optional(v.union([v.literal(''), productLocationId], 'Lokasi stok tidak valid.')),
+    location_ids: v.optional(
+        v.pipe(
+            v.array(productLocationId, 'Lokasi stok harus berupa daftar.'),
+            v.check((ids) => new Set(ids).size === ids.length, 'Lokasi stok tidak boleh duplikat.'),
+        ),
+    ),
+    tab: v.optional(v.picklist(['stock', 'transit', 'batch', 'history'], 'Tab produk tidak valid.')),
     keyword: v.optional(v.pipe(v.string(), v.maxLength(100, 'Pencarian maksimal 100 karakter.'))),
 });
 const date = (label: string) =>

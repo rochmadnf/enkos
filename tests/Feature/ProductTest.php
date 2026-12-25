@@ -66,7 +66,7 @@ it('keeps price versions and does not serialize financial values to cashiers', f
     $this->actingAs($owner)->put(route('products.prices.update', $product), $prices)->assertRedirect();
     $this->put(route('products.prices.update', $product), [...$prices, 'refill_base' => '120000'])->assertRedirect();
     expect($product->prices()->count())->toBe(2);
-    $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('record.prices.refill_base', 120000)->has('priceHistory', 2)->where('priceHistory.1.prices.refill_base', 100000));
+    $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('record.prices.refill_base', 120000)->has('priceHistory', 2)->where('priceHistory.0.refillPangkalan', 100000));
     $cashier = User::factory()->create();
     $cashier->syncRoles(['Kasir']);
     $this->flushSession();

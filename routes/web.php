@@ -115,6 +115,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/products/locations', [ProductController::class, 'locations'])->name('products.locations')->can('products.view');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index')->can('products.view');
     Route::post('/products', [ProductController::class, 'store'])->name('products.store')->middleware(['can:products.view', 'can:products.create']);
+    Route::get('/products/{product}/batches/{batch}', [ProductController::class, 'batch'])->name('products.batches.show')->can('products.view');
     Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show')->can('products.view');
     Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy')->middleware(['can:products.view', 'can:products.delete']);
     Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update')->middleware(['can:products.view', 'can:products.update']);

@@ -6,17 +6,28 @@ const state = vi.hoisted(() => ({
     can: {} as Record<string, boolean>,
     url: '/products/019b5e44-1234-7123-8123-123456789abc',
     layout: vi.fn(),
+    routerGet: vi.fn(),
+    footerChange: (_params: { page?: number; per_page?: number }) => {},
 }));
 vi.mock('@inertiajs/react', () => ({
     usePage: () => ({ props: { auth: { can: state.can } }, url: state.url }),
     setLayoutProps: state.layout,
-    router: { get: vi.fn() },
+    router: { get: state.routerGet },
     Link: ({ href, children, ...props }: { href: { url: string }; children: React.ReactNode }) => (
         <a href={href.url} {...props}>
             {children}
         </a>
     ),
 }));
+vi.mock('@/components/data-table/footer', async (importOriginal) => {
+    const original = await importOriginal<typeof import('@/components/data-table/footer')>();
+    return {
+        DataTableFooter: (props: Parameters<typeof original.DataTableFooter>[0]) => {
+            state.footerChange = props.onChange;
+            return <original.DataTableFooter {...props} />;
+        },
+    };
+});
 vi.mock('@/components/app-head', () => ({ AppHead: () => null }));
 vi.mock('@/components/ui/dropdown-menu', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/components/ui/dropdown-menu')>()),
@@ -98,4 +109,127 @@ it('groups history and eligible deletion in the menu while keeping edit and pric
     expect(html).toContain('Ubah produk');
     expect(html).toContain('Harga jual');
     expect(html).not.toContain('data-slot="alert-dialog-trigger"');
+});
+
+it('shows the applied location count without an external selection badge or clear action', () => {
+    const selectedLocations = [
+        { id: record.id, name: 'Gudang tersimpan' },
+        { id: 'other', name: 'Gudang luar halaman' },
+    ];
+    const html = renderToStaticMarkup(
+        <Products
+            record={record}
+            filters={{ tab: 'stock', location_ids: selectedLocations.map((item) => item.id) }}
+            selectedLocation={null}
+            selectedLocations={selectedLocations}
+        />,
+    );
+    expect(html).toContain('Filter lokasi (2)');
+    expect(html).not.toContain('Gudang tersimpan');
+    expect(html).not.toContain('Bersihkan filter');
+    expect(html).toContain('border-l-4 border-info bg-info/10');
+});
+
+it('renders a full-filter footer before pagination and a separate transit tab', () => {
+    const meta = { current_page: 2, last_page: 2, per_page: 5, total: 6, from: 6, to: 6 };
+    const html = renderToStaticMarkup(
+        <Products
+            record={record}
+            filters={{ tab: 'stock', page: 2 }}
+            selectedLocation={null}
+            locationRows={{ data: [{ id: 'warehouse', label: 'Gudang', stock: [1, 2, 3, 4] }], meta }}
+            totals={[100, 200, 300, 400]}
+        />,
+    );
+    expect(html).toContain('<tfoot');
+    expect(html).toContain('Total sesuai filter');
+    expect(html).toContain('1.000');
+    expect(html.indexOf('Total sesuai filter')).toBeLessThan(html.indexOf('Navigasi halaman tabel'));
+    expect(html).toContain('Dalam perjalanan');
+    expect(html).not.toContain('Belum ada tabung dalam perjalanan.');
+});
+
+it('renders signed movement badges and batch links with structured location and Indonesian dates', () => {
+    const meta = { current_page: 1, last_page: 1, per_page: 5, total: 3, from: 1, to: 3 };
+    const movements = [5, -3, 0].map((quantity, id) => ({
+        id,
+        quantity,
+        title: 'Koreksi stok aktual',
+        location: 'Gudang',
+        date: '22 Desember 2026',
+        condition: 'isi',
+        batch: { id: record.id, code: 'SA-000001' },
+    }));
+    const html = renderToStaticMarkup(
+        <Products
+            record={record}
+            filters={{ tab: 'history' }}
+            selectedLocation={null}
+            movements={{ data: movements, meta }}
+        />,
+    );
+    expect(html).toContain('+5');
+    expect(html).toContain('-3');
+    expect(html).toContain('bg-success/10');
+    expect(html).toContain('bg-destructive/10');
+    expect(html).toContain('bg-secondary');
+    expect(html).toContain('SA-000001');
+    expect(html).toContain('underline');
+    expect(html).toContain('22 Desember 2026');
+});
+
+it('retains the selected page size and locations when pagination sends only a page', () => {
+    const meta = { current_page: 1, last_page: 2, per_page: 10, total: 11, from: 1, to: 10 };
+    renderToStaticMarkup(
+        <Products
+            record={record}
+            filters={{ tab: 'stock', page: 1, per_page: 10, location_ids: [record.id] }}
+            selectedLocation={null}
+            locationRows={{ data: [], meta }}
+        />,
+    );
+    state.footerChange({ page: 2 });
+    expect(state.routerGet).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ page: 2, per_page: 10, location_ids: [record.id], tab: 'stock' }),
+        expect.any(Object),
+    );
+});
+
+it('shows the approved opening-stock action in solid success styling and keeps draft openings outlined', () => {
+    state.can['products.opening-stock.manage'] = true;
+    state.can['products.capital.view'] = true;
+    const props = { record, filters: { tab: 'batch' }, selectedLocation: null };
+
+    const approved = renderToStaticMarkup(<Products {...props} openingApproved />);
+    const draft = renderToStaticMarkup(<Products {...props} openingApproved={false} />);
+
+    const approvedLink = approved.match(/<a\b[^>]*href="[^"]*\/opening-stock"[^>]*>/)?.[0];
+    const draftLink = draft.match(/<a\b[^>]*href="[^"]*\/opening-stock"[^>]*>/)?.[0];
+    expect(approved).toContain('Saldo awal · Disahkan');
+    expect(approvedLink).toMatch(/\bbg-success(?:\s|")/);
+    expect(approvedLink).not.toContain('bg-success/10');
+    expect(approvedLink).toContain('text-background');
+    expect(draft).not.toContain('Saldo awal · Disahkan');
+    expect(draftLink).toContain('border-foreground');
+    expect(draftLink).not.toContain('bg-success/10');
+});
+
+it('keeps the location filter indicator on the product list without an external filter row', () => {
+    state.url = '/products?keyword=Bright&location_id=' + record.id;
+    const meta = { current_page: 1, last_page: 1, per_page: 5, total: 1, from: 1, to: 1 };
+
+    const html = renderToStaticMarkup(
+        <Products
+            resources={{ data: [record], meta }}
+            filters={{ keyword: 'Bright', location_id: record.id }}
+            selectedLocation={{ id: record.id, name: 'Gudang tersimpan' }}
+        />,
+    );
+
+    expect(html).toContain('Filter lokasi');
+    expect(html).toContain('data-slot="badge"');
+    expect(html).toContain('value="Bright"');
+    expect(html).not.toContain('Gudang tersimpan');
+    expect(html).not.toContain('Bersihkan filter');
 });

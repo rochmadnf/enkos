@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { OpeningStockSchema, ProductPriceSchema, ProductSchema } from '@/schemas/product';
+import { OpeningStockSchema, ProductListingSchema, ProductPriceSchema, ProductSchema } from '@/schemas/product';
 const entry = {
     location_id: '019b5e44-1234-7123-8123-123456789abc',
     received_date: '2026-12-01',
@@ -73,6 +73,24 @@ describe('dynamic cylinder sizes', () => {
     it.each(['0', '0,000', '-3', 'besar', '1e3', '', '12345678901'])('rejects invalid size %s', (size) => {
         expect(validate(ProductSchema, { name: 'Ukuran salah', size }).success).toBe(false);
     });
+});
+
+describe('product detail filters', () => {
+    it('accepts multiple location UUIDs and preserves pagination and the transit tab', () => {
+        const ids = [entry.location_id, '019b5e44-1234-7123-8123-123456789abd'];
+        expect(validate(ProductListingSchema, { tab: 'stock', location_ids: ids, page: '2', per_page: '10' })).toEqual({
+            success: true,
+            data: { tab: 'stock', location_ids: ids, page: 2, per_page: 10 },
+        });
+        expect(validate(ProductListingSchema, { tab: 'transit', location_id: entry.location_id }).success).toBe(true);
+        expect(validate(ProductListingSchema, { tab: 'stock', location_ids: [] }).success).toBe(true);
+    });
+    it.each([['invalid'], [entry.location_id, entry.location_id]])(
+        'rejects invalid or duplicate location selections',
+        (...location_ids) => {
+            expect(validate(ProductListingSchema, { location_ids }).success).toBe(false);
+        },
+    );
 });
 
 describe('opening stock details', () => {
