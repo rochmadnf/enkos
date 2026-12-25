@@ -201,7 +201,7 @@ it('shows unvalued exchange stock as unvalued instead of zero capital', function
     $d = deliveryStart($s);
     $this->actingAs($s['user'])->postJson(route('driver.reports', $d), deliveryReportPayload($d))->assertOk();
     $this->flushSession();
-    $this->actingAs($s['owner'])->get(route('products.show', $s['product']))->assertInertia(fn (Assert $p) => $p->where('batchRows.2.capital', null)->where('batchRows.2.source', 'Penukaran pengiriman'));
+    $this->actingAs($s['owner'])->get(route('products.show', [$s['product'], 'tab' => 'batch']))->assertInertia(fn (Assert $p) => $p->where('batchRows.data.2.capital', null)->where('batchRows.data.2.source', 'Penukaran pengiriman'));
 });
 
 function deliveryCombinedConflict(array $s): array
