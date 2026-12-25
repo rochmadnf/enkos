@@ -10,6 +10,15 @@ const ServerReportSchema = v.object({
     message: v.string(),
     payload: v.optional(v.unknown()),
 });
+// MySQL may reorder JSON object keys when it stores a report.
+function comparableReport(payload: unknown) {
+    return JSON.stringify(payload, (_, value) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+            : value,
+    );
+}
+
 export async function refreshDeliveryTasks(
     userId: string,
     outbox: Pick<IndexedDeliveryOutbox, 'saveTask' | 'reports' | 'acknowledge'>,
@@ -60,8 +69,8 @@ export async function refreshDeliveryTasks(
         if (
             server.submission_id === local.submission_id &&
             server.payload &&
-            JSON.stringify(server.payload) !==
-                JSON.stringify({
+            comparableReport(server.payload) !==
+                comparableReport({
                     ...local.data,
                     lines: [...local.data.lines].sort((a, b) => a.line_id.localeCompare(b.line_id)),
                 })

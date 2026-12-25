@@ -148,3 +148,33 @@ it('explains a task refresh network failure in Indonesian without modifying devi
     expect(box.saveTask).not.toHaveBeenCalled();
     expect(box.acknowledge).not.toHaveBeenCalled();
 });
+
+it('acknowledges a loan return waiting for owner approval despite reordered database keys', async () => {
+    const box = outbox();
+    const data = { ...report.data, lines: [{ line_id: account, received: 3, returned_empty: 0, loan_empty: 2 }] };
+    box.reports.mockResolvedValue([{ ...report, data }]);
+    const payload = { ...data, lines: [{ loan_empty: 2, returned_empty: 0, received: 3, line_id: account }] };
+    vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+            server({
+                reports: [
+                    {
+                        task_id: task,
+                        stop_id: stop,
+                        submission_id: submission,
+                        status: 'waiting_owner',
+                        message: 'Menunggu Owner.',
+                        payload,
+                    },
+                ],
+            }),
+        ),
+    );
+    await refreshDeliveryTasks(account, box);
+    expect(box.acknowledge).toHaveBeenCalledWith(
+        report.id,
+        submission,
+        expect.objectContaining({ status: 'waiting_owner' }),
+    );
+});
