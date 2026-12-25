@@ -81,7 +81,7 @@ it('starts with one frame and one detail and leaves mode and condition unselecte
     const html = renderToStaticMarkup(<OpeningStock product={product} document={null} />);
     expect(html).toContain('Batch 1');
     expect(html).toContain('Rincian stok 1');
-    expect(html).toContain('Mode pembelian');
+    expect(html).toContain('Jenis transaksi');
     expect(html).toContain('Modal per unit');
     expect(html).toContain('Tambah rincian stok');
     expect(html).not.toContain('aria-checked="true"');
@@ -117,8 +117,61 @@ it('shows original totals as a reference when a legacy draft needs mode and unit
             }}
         />,
     );
-    expect(html).toContain('Lengkapi mode pembelian dan modal per unit');
+    expect(html).toContain('Lengkapi jenis transaksi dan modal per unit');
     expect(html).toContain('Acuan modal lama:');
     expect(html).toContain('1.200.000');
     expect(html).not.toContain('aria-checked="true" aria-label="Refill"');
+});
+
+it('shows partner selection and excludes loan capital inputs while summarizing net stock and owned assets', () => {
+    const html = renderToStaticMarkup(
+        <OpeningStock
+            product={product}
+            document={{
+                opening_date: '2026-12-25',
+                approved_at: null,
+                entries: [
+                    {
+                        ...entry,
+                        details: [
+                            {
+                                purchase_mode: 'new',
+                                condition: 'filled',
+                                quantity: 100,
+                                unit_capital: 100000,
+                                total_capital: 10000000,
+                            },
+                            {
+                                purchase_mode: 'borrow',
+                                condition: 'filled',
+                                quantity: 20,
+                                unit_capital: null,
+                                total_capital: null,
+                                partner_id: '019b5e44-1234-7123-8123-123456789abe',
+                                partner: { id: '019b5e44-1234-7123-8123-123456789abe', name: 'Mitra Aman' },
+                            },
+                            {
+                                purchase_mode: 'lend',
+                                condition: 'filled',
+                                quantity: 10,
+                                unit_capital: null,
+                                total_capital: null,
+                                partner_id: '019b5e44-1234-7123-8123-123456789abe',
+                                partner: { id: '019b5e44-1234-7123-8123-123456789abe', name: 'Mitra Aman' },
+                            },
+                        ],
+                    },
+                ],
+            }}
+        />,
+    );
+    expect(html).toContain('Meminjam dari Mitra');
+    expect(html).toContain('Meminjamkan ke Mitra');
+    expect(html).toContain('Mitra Aman');
+    expect(html).not.toContain('id="entries.0.details.1.unit_capital"');
+    expect(html).not.toContain('id="entries.0.details.2.unit_capital"');
+    expect(html).toContain('>110</p>');
+    expect(html).toContain('9.000.000');
+    expect(html).toContain('1.000.000');
+    expect(html).toContain('10.000.000');
 });

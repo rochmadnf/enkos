@@ -40,6 +40,7 @@ import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Item, ItemGroup, ItemMedia, ItemContent, ItemTitle, ItemDescription } from '@/components/ui/item';
 import { StockPositions } from './stock-positions';
+import { LoanPositions, type LoanPosition, type LoanTotals } from './loan-positions';
 import { show as batchShow } from '@/routes/products/batches';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -84,6 +85,10 @@ type Batch = {
     initial: number;
     remaining: number;
     capital?: string | null;
+    loaned?: number;
+    loan_capital?: string;
+    location_capital?: string;
+    opening_detail?: { purchase_mode: 'refill' | 'new' | 'borrow' | 'lend'; unit_capital: string | null } | null;
     prices?: Prices | null;
     location: string;
     source: string;
@@ -107,6 +112,8 @@ type Props = {
     totals?: number[];
     locationRows?: Paginated<Position>;
     transitRows?: Paginated<Position>;
+    loanRows?: Paginated<LoanPosition>;
+    loanTotals?: LoanTotals;
     batchRows?: Paginated<Batch>;
     movements?: Paginated<{
         id: number;
@@ -342,6 +349,8 @@ export default function Products({
     totals = [],
     locationRows,
     transitRows,
+    loanRows,
+    loanTotals = { stock: [0, 0, 0, 0] },
     batchRows: batchPage,
     movements: movementPage,
     priceHistory = [],
@@ -357,7 +366,15 @@ export default function Products({
     const batchRows = batchPage?.data ?? [];
     const movements = movementPage?.data ?? [];
     const activePage =
-        tab === 'stock' ? locationRows : tab === 'transit' ? transitRows : tab === 'batch' ? batchPage : movementPage;
+        tab === 'stock'
+            ? locationRows
+            : tab === 'transit'
+              ? transitRows
+              : tab === 'loans'
+                ? loanRows
+                : tab === 'batch'
+                  ? batchPage
+                  : movementPage;
     const [query, setQuery] = useState(filters.keyword ?? '');
     const [queryError, setQueryError] = useState('');
     const [location, setLocation] = useState<LocationOption | null>(selectedLocation);
@@ -737,7 +754,14 @@ export default function Products({
                         <Tabs
                             value={tab}
                             onValueChange={(value) => {
-                                visit({ tab: String(value), location_id: '', location_ids: undefined, page: 1 });
+                                setQuery('');
+                                visit({
+                                    tab: String(value),
+                                    keyword: '',
+                                    location_id: '',
+                                    location_ids: undefined,
+                                    page: 1,
+                                });
                             }}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -748,6 +772,9 @@ export default function Products({
                                         </TabsTrigger>
                                         <TabsTrigger value="transit" disabled={busy}>
                                             Dalam perjalanan
+                                        </TabsTrigger>
+                                        <TabsTrigger value="loans" disabled={busy}>
+                                            Pinjaman Tabung
                                         </TabsTrigger>
                                         <TabsTrigger value="batch" disabled={busy}>
                                             Batch
@@ -814,6 +841,23 @@ export default function Products({
                                     meta={transitRows?.meta}
                                     isLoading={busy}
                                     transit
+                                />
+                            </TabsContent>
+                            <TabsContent value="loans" className="flex flex-col gap-4">
+                                <DataTableSearch
+                                    value={query}
+                                    onChange={search}
+                                    onClear={() => search('')}
+                                    onSubmit={() => search(query)}
+                                    placeholder="Cari kode atau nama mitra"
+                                    error={queryError}
+                                    errorId="preview-search-error"
+                                />
+                                <LoanPositions
+                                    rows={loanRows?.data ?? []}
+                                    totals={loanTotals}
+                                    meta={loanRows?.meta}
+                                    isLoading={busy}
                                 />
                             </TabsContent>
                             <TabsContent value="batch">

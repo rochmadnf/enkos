@@ -8,6 +8,7 @@ use App\Models\MasterData\DeliveryLine;
 use App\Models\MasterData\DeliveryStop;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\Location;
+use App\Models\MasterData\OpeningStockDetail;
 use App\Models\MasterData\OpeningStockEntry;
 use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
@@ -101,6 +102,9 @@ class DeleteMasterData
             $partner = Partner::whereKey($partner->id)->lockForUpdate()->firstOrFail();
             if ($partner->is_active) {
                 throw ValidationException::withMessages(['partner' => 'Nonaktifkan Mitra terlebih dahulu sebelum menghapusnya.']);
+            }
+            if (OpeningStockDetail::where('partner_id', $partner->id)->exists()) {
+                throw ValidationException::withMessages(['partner' => 'Mitra sudah digunakan dalam saldo awal pinjaman tabung dan tidak dapat dihapus.']);
             }
             if (DB::table('finance_obligations')->where('partner_id', $partner->id)->exists() || DeliveryStop::where('partner_id', $partner->id)->exists() || Sale::where('partner_id', $partner->id)->exists()) {
                 throw ValidationException::withMessages(['partner' => 'Mitra sudah digunakan pada dokumen pengiriman atau tagihan.']);

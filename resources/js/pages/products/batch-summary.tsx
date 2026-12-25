@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { openingStockModes } from '@/lib/opening-stock';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -10,6 +11,10 @@ type Props = {
         stock: number[];
         source: string;
         capital?: string | null;
+        loaned?: number;
+        loan_capital?: string;
+        location_capital?: string;
+        opening_detail?: { purchase_mode: 'refill' | 'new' | 'borrow' | 'lend'; unit_capital: string | null } | null;
         prices?: { refill_base: string; refill_retail: string; full_base: string; full_retail: string } | null;
     };
     title: ReactNode;
@@ -94,7 +99,47 @@ export function BatchSummary({
             </section>
             {!cashier && (
                 <>
-                    <dl className="border-t border-border pt-4">
+                    <dl className="flex flex-col gap-4 border-t border-border pt-4">
+                        {selectedBatch.opening_detail !== undefined && (
+                            <>
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <dt className="text-muted-foreground">Jenis transaksi</dt>
+                                    <dd className="ml-auto text-right type-caption">
+                                        {selectedBatch.opening_detail
+                                            ? (openingStockModes.find(
+                                                  (mode) => mode.value === selectedBatch.opening_detail?.purchase_mode,
+                                              )?.label ?? 'Belum tercatat')
+                                            : 'Belum tercatat'}
+                                    </dd>
+                                </div>
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <dt className="text-muted-foreground">Modal per unit</dt>
+                                    <dd className="ml-auto text-right type-caption tabular-nums">
+                                        {selectedBatch.opening_detail?.purchase_mode === 'borrow'
+                                            ? 'Tidak berlaku · milik mitra'
+                                            : selectedBatch.opening_detail?.unit_capital != null
+                                              ? money(selectedBatch.opening_detail.unit_capital)
+                                              : 'Belum tercatat'}
+                                    </dd>
+                                </div>
+                            </>
+                        )}
+                        {selectedBatch.location_capital !== undefined && (
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <dt className="text-muted-foreground">Modal di lokasi</dt>
+                                <dd className="ml-auto text-right type-caption tabular-nums">
+                                    {money(selectedBatch.location_capital)}
+                                </dd>
+                            </div>
+                        )}
+                        {!!selectedBatch.loaned && (
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <dt className="text-muted-foreground">Aset dipinjam mitra</dt>
+                                <dd className="ml-auto text-right type-caption tabular-nums">
+                                    {quantity(selectedBatch.loaned)} tabung · {money(selectedBatch.loan_capital ?? '0')}
+                                </dd>
+                            </div>
+                        )}
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <dt className="text-muted-foreground">Modal barang</dt>
                             <dd className="ml-auto text-right type-caption tabular-nums">

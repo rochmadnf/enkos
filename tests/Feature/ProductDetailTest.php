@@ -145,3 +145,47 @@ it('searches and paginates remote location choices independently of selected ids
     $this->getJson(route('products.locations', ['page' => 2]))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Gudang 20');
     $this->getJson(route('products.locations', ['keyword' => 'Gudang 09']))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Gudang 09');
 });
+
+it('includes recorded opening modes and unit capital in batch lists and details only with capital permission', function () {
+    $owner = User::factory()->create();
+    $owner->syncRoles('Owner');
+    $product = Product::factory()->create();
+    $location = Location::factory()->create();
+    app(SaveOpeningStock::class)->approve($product, $owner, ['opening_date' => '2026-12-25', 'entries' => [[
+        'location_id' => $location->uuid, 'received_date' => '2026-12-01',
+        'details' => [
+            ['purchase_mode' => 'refill', 'condition' => 'filled', 'quantity' => 10, 'unit_capital' => 20000],
+            ['purchase_mode' => 'new', 'condition' => 'filled', 'quantity' => 5, 'unit_capital' => 170000],
+        ],
+    ]]]);
+    $batch = $product->batches()->first();
+
+    $this->actingAs($owner)->get(route('products.show', [$product, 'tab' => 'batch']))->assertInertia(fn (Assert $page) => $page
+        ->where('batchRows.data.0.opening_detail', ['purchase_mode' => 'refill', 'unit_capital' => '20000'])
+        ->where('batchRows.data.0.capital', '200000')
+        ->where('batchRows.data.1.opening_detail', ['purchase_mode' => 'new', 'unit_capital' => '170000'])
+        ->where('batchRows.data.1.capital', '850000'));
+    $this->getJson(route('products.batches.show', [$product, $batch]))->assertOk()
+        ->assertJsonPath('opening_detail.purchase_mode', 'refill')->assertJsonPath('opening_detail.unit_capital', '20000');
+
+    $cashier = User::factory()->create();
+    $cashier->syncRoles('Kasir');
+    $this->flushSession();
+    $this->actingAs($cashier)->getJson(route('products.batches.show', [$product, $batch]))->assertOk()
+        ->assertJsonMissingPath('opening_detail')->assertJsonMissingPath('capital');
+    $this->get(route('products.show', [$product, 'tab' => 'batch']))->assertInertia(fn (Assert $page) => $page
+        ->missing('batchRows.data.0.opening_detail')->missing('batchRows.data.1.opening_detail')->missing('openingApproved'));
+});
+
+it('keeps legacy opening capital unchanged and returns an unknown mode without inferring a unit cost', function () {
+    $owner = User::factory()->create();
+    $owner->syncRoles('Owner');
+    $product = productDetailStock($owner, [Location::factory()->create()]);
+    $batch = $product->batches()->first();
+
+    $this->actingAs($owner)->getJson(route('products.batches.show', [$product, $batch]))->assertOk()
+        ->assertJsonPath('opening_detail', null)->assertJsonPath('capital', '140');
+
+    $this->assertDatabaseHas('stock_batches', ['id' => $batch->id, 'filled_capital' => 100, 'empty_capital' => 30, 'damaged_capital' => 10]);
+    $this->assertDatabaseCount('opening_stock_details', 0);
+});

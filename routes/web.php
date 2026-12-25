@@ -121,6 +121,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update')->middleware(['can:products.view', 'can:products.update']);
     Route::put('/products/{product}/prices', [ProductController::class, 'prices'])->name('products.prices.update')->middleware(['can:products.view', 'can:products.prices.view', 'can:products.prices.update']);
     Route::middleware(['can:products.view', 'can:products.opening-stock.manage', 'can:products.capital.view'])->group(function (): void {
+        Route::get('/products/opening-stock/partners', [OpeningStockController::class, 'partners'])->name('products.opening-stock.partners');
         Route::get('/products/{product}/opening-stock', [OpeningStockController::class, 'edit'])->name('products.opening-stock.edit');
         Route::put('/products/{product}/opening-stock', [OpeningStockController::class, 'update'])->name('products.opening-stock.update');
         Route::post('/products/{product}/opening-stock/approve', [OpeningStockController::class, 'approve'])->name('products.opening-stock.approve');

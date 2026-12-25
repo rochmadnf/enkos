@@ -144,3 +144,54 @@ describe('opening stock details', () => {
         });
     });
 });
+
+describe('opening cylinder loans', () => {
+    const partner = '019b5e44-1234-7123-8123-123456789abd';
+    const borrowed = {
+        purchase_mode: 'borrow',
+        partner_id: partner,
+        condition: 'filled',
+        quantity: '20',
+        unit_capital: '',
+    };
+    const check = (details: object[]) =>
+        validate(OpeningStockSchema, { opening_date: '2026-12-25', entries: [{ ...entry, details }] });
+
+    it('accepts borrowed stock without any owned stock or capital', () => {
+        expect(check([borrowed]).success).toBe(true);
+        expect(validate(ProductListingSchema, { tab: 'loans', keyword: 'Mitra' }).success).toBe(true);
+    });
+
+    it('accepts both directions independently of their position in the form', () => {
+        expect(
+            check([{ ...borrowed, purchase_mode: 'lend', quantity: '10' }, entry.details[0], borrowed]).success,
+        ).toBe(true);
+    });
+
+    it.each([
+        ['missing partner', { partner_id: '' }, 'partner_id'],
+        ['invalid partner', { partner_id: 'invalid' }, 'partner_id'],
+        ['damaged cylinder', { condition: 'damaged' }, 'condition'],
+        ['capital supplied', { unit_capital: '100' }, 'unit_capital'],
+        ['zero capital supplied', { unit_capital: '0' }, 'unit_capital'],
+    ])('rejects %s beside the affected field', (_, changes, field) => {
+        expect(check([{ ...borrowed, ...changes }])).toMatchObject({
+            success: false,
+            errors: { [`entries.0.details.0.${field}`]: expect.any(String) },
+        });
+    });
+
+    it('rejects lending borrowed stock and focuses the outgoing quantity', () => {
+        expect(check([borrowed, { ...borrowed, purchase_mode: 'lend', quantity: '1' }])).toMatchObject({
+            success: false,
+            errors: { 'entries.0.details.1.quantity': expect.stringContaining('Stok milik usaha') },
+        });
+    });
+
+    it('rejects a stale partner on a purchase detail', () => {
+        expect(check([{ ...entry.details[0], partner_id: partner }])).toMatchObject({
+            success: false,
+            errors: { 'entries.0.details.0.partner_id': expect.any(String) },
+        });
+    });
+});

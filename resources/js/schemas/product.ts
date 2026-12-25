@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { parseIsoDate } from '@/lib/date-input';
 import { ListingSchema } from '@/schemas/listing';
+import { isLoanMode, summarizeOpeningStock } from '@/lib/opening-stock';
 
 function normalizeSize(value: string): string {
     const [whole, fraction = ''] = value.replace(',', '.').split('.');
@@ -51,7 +52,7 @@ export const ProductListingSchema = v.object({
             v.check((ids) => new Set(ids).size === ids.length, 'Lokasi stok tidak boleh duplikat.'),
         ),
     ),
-    tab: v.optional(v.picklist(['stock', 'transit', 'batch', 'history'], 'Tab produk tidak valid.')),
+    tab: v.optional(v.picklist(['stock', 'transit', 'loans', 'batch', 'history'], 'Tab produk tidak valid.')),
     keyword: v.optional(v.pipe(v.string(), v.maxLength(100, 'Pencarian maksimal 100 karakter.'))),
 });
 const date = (label: string) =>
@@ -69,7 +70,7 @@ export const OpeningStockDetailSchema = v.pipe(
     v.object({
         purchase_mode: v.pipe(
             v.string(),
-            v.check((value) => ['refill', 'new'].includes(value), 'Mode pembelian wajib dipilih.'),
+            v.check((value) => ['refill', 'new', 'borrow', 'lend'].includes(value), 'Jenis transaksi wajib dipilih.'),
         ),
         condition: v.pipe(
             v.string(),
@@ -79,8 +80,45 @@ export const OpeningStockDetailSchema = v.pipe(
             count('Jumlah'),
             v.check((value) => Number(value) >= 1, 'Jumlah minimal 1.'),
         ),
-        unit_capital: rupiah('Modal per unit'),
+        unit_capital: v.union([v.literal(''), rupiah('Modal per unit')]),
+        partner_id: v.optional(
+            v.union([v.literal(''), v.pipe(v.string(), v.uuid('Mitra yang dipilih tidak valid.'))]),
+            '',
+        ),
+        partner: v.optional(v.nullable(v.object({ id: v.string(), name: v.string() }))),
     }),
+    v.forward(
+        v.check(
+            (detail) => isLoanMode(detail.purchase_mode) || detail.unit_capital !== '',
+            'Modal per unit wajib diisi.',
+        ),
+        ['unit_capital'],
+    ),
+    v.forward(
+        v.check(
+            (detail) => !isLoanMode(detail.purchase_mode) || detail.unit_capital === '',
+            'Modal per unit tidak diisi untuk pinjaman tabung.',
+        ),
+        ['unit_capital'],
+    ),
+    v.forward(
+        v.check((detail) => !isLoanMode(detail.purchase_mode) || detail.partner_id !== '', 'Mitra wajib dipilih.'),
+        ['partner_id'],
+    ),
+    v.forward(
+        v.check(
+            (detail) => isLoanMode(detail.purchase_mode) || detail.partner_id === '',
+            'Mitra hanya diisi untuk pinjaman tabung.',
+        ),
+        ['partner_id'],
+    ),
+    v.forward(
+        v.check(
+            (detail) => !isLoanMode(detail.purchase_mode) || ['filled', 'empty'].includes(detail.condition),
+            'Kondisi pinjaman hanya boleh Isi atau Kosong.',
+        ),
+        ['condition'],
+    ),
     v.forward(
         v.check(
             (detail) => Number(detail.quantity) * Number(detail.unit_capital) <= 999999999999,
@@ -105,7 +143,7 @@ const EntrySchema = v.pipe(
                 ['filled', 'empty', 'damaged'].every(
                     (condition) =>
                         entry.details
-                            .filter((detail) => detail.condition === condition)
+                            .filter((detail) => detail.condition === condition && detail.purchase_mode !== 'lend')
                             .reduce((sum, detail) => sum + Number(detail.quantity), 0) <= 1000000000,
                 ),
             'Jumlah per kondisi dalam batch maksimal 1.000.000.000.',
@@ -118,7 +156,7 @@ const EntrySchema = v.pipe(
                 ['filled', 'empty', 'damaged'].every(
                     (condition) =>
                         entry.details
-                            .filter((detail) => detail.condition === condition)
+                            .filter((detail) => detail.condition === condition && !isLoanMode(detail.purchase_mode))
                             .reduce((sum, detail) => sum + Number(detail.quantity) * Number(detail.unit_capital), 0) <=
                         999999999999,
                 ),
@@ -143,4 +181,25 @@ export const OpeningStockSchema = v.pipe(
         ),
         ['opening_date'],
     ),
+    v.rawCheck(({ dataset, addIssue }) => {
+        if (!dataset.typed) return;
+        const data = dataset.value;
+        const errors = summarizeOpeningStock(data.entries).errors;
+        data.entries.forEach((entry, entryIndex) =>
+            entry.details.forEach((detail, detailIndex) => {
+                const message = errors[`entries.${entryIndex}.details.${detailIndex}.quantity`];
+                if (!message) return;
+                addIssue({
+                    message,
+                    path: [
+                        { type: 'object', origin: 'value', input: data, key: 'entries', value: data.entries },
+                        { type: 'array', origin: 'value', input: data.entries, key: entryIndex, value: entry },
+                        { type: 'object', origin: 'value', input: entry, key: 'details', value: entry.details },
+                        { type: 'array', origin: 'value', input: entry.details, key: detailIndex, value: detail },
+                        { type: 'object', origin: 'value', input: detail, key: 'quantity', value: detail.quantity },
+                    ],
+                });
+            }),
+        );
+    }),
 );

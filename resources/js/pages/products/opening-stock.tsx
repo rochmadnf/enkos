@@ -1,4 +1,7 @@
+import { Select } from '@/components/ui/select';
+import { changeOpeningStockMode, isLoanMode, openingStockModes, summarizeOpeningStock } from '@/lib/opening-stock';
 import { QuantityStepper } from '@/components/quantity-stepper';
+import { RequiredMark } from '@/components/required-mark';
 import { useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -37,7 +40,7 @@ import { useValibotForm } from '@/hooks/use-valibot-form';
 import { OpeningStockSchema } from '@/schemas/product';
 import { validate, focusFirstError } from '@/lib/validation';
 import { index, show, locations } from '@/routes/products';
-import { edit, update, approve } from '@/routes/products/opening-stock';
+import { edit, update, approve, partners } from '@/routes/products/opening-stock';
 import type { AppLayoutProps } from '@/types/ui';
 
 type Option = { id: string; name: string };
@@ -46,6 +49,8 @@ type Detail = {
     condition: string;
     quantity: string;
     unit_capital: string;
+    partner_id?: string;
+    partner?: Option | null;
 };
 type Entry = {
     location_id: string;
@@ -66,8 +71,10 @@ type SavedEntry = {
         purchase_mode: string;
         condition: string;
         quantity: number;
-        unit_capital: number;
-        total_capital: number;
+        unit_capital: number | null;
+        total_capital: number | null;
+        partner_id?: string | null;
+        partner?: Option | null;
     }[];
 };
 type Props = {
@@ -80,7 +87,15 @@ const conditions = [
     ['damaged', 'Bocor'],
 ] as const;
 const locationRoute = (query: { keyword?: string; page?: number }) => locations.url({ query });
-const blankDetail = (): Detail => ({ purchase_mode: '', condition: '', quantity: '1', unit_capital: '' });
+const partnerRoute = (query: { keyword?: string; page?: number }) => partners.url({ query });
+const blankDetail = (): Detail => ({
+    purchase_mode: '',
+    condition: '',
+    quantity: '1',
+    unit_capital: '',
+    partner_id: '',
+    partner: null,
+});
 const blank = (): Entry => ({ location_id: '', received_date: '', details: [blankDetail()] });
 const money = (value: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
@@ -93,7 +108,9 @@ export default function OpeningStock({ product, document }: Props) {
                   purchase_mode: detail.purchase_mode,
                   condition: detail.condition,
                   quantity: String(detail.quantity),
-                  unit_capital: String(detail.unit_capital),
+                  unit_capital: detail.unit_capital === null ? '' : String(detail.unit_capital),
+                  partner_id: detail.partner_id ?? '',
+                  partner: detail.partner ?? null,
               }))
             : conditions
                   .filter(([key]) => row[key] > 0)
@@ -120,15 +137,10 @@ export default function OpeningStock({ product, document }: Props) {
     const locked = !!document?.approved_at;
     const busy = form.processing || approving;
     const errors = form.errors as Record<string, string | undefined>;
-    const totals = conditions.map(([key]) =>
-        form.data.entries.reduce(
-            (sum, row) =>
-                sum +
-                row.details
-                    .filter((detail) => detail.condition === key)
-                    .reduce((subtotal, detail) => subtotal + Number(detail.quantity || 0), 0),
-            0,
-        ),
+    const summary = summarizeOpeningStock(form.data.entries);
+    const totals = summary.stock;
+    const hasLoans = form.data.entries.some((entry) =>
+        entry.details.some((detail) => isLoanMode(detail.purchase_mode)),
     );
     const capital = form.data.entries.reduce((sum, row, index) => {
         const saved = document?.entries[index];
@@ -157,11 +169,20 @@ export default function OpeningStock({ product, document }: Props) {
         );
         form.clearErrors();
     };
-    const editDetail = (i: number, detailIndex: number, key: keyof Detail, value: string) => {
+    const editDetail = (
+        i: number,
+        detailIndex: number,
+        key: 'purchase_mode' | 'condition' | 'quantity' | 'unit_capital',
+        value: string,
+    ) => {
         changeDetails(
             i,
             form.data.entries[i].details.map((detail, index) =>
-                index === detailIndex ? { ...detail, [key]: value } : detail,
+                index === detailIndex
+                    ? key === 'purchase_mode'
+                        ? changeOpeningStockMode(detail, value)
+                        : { ...detail, [key]: value }
+                    : detail,
             ),
         );
     };
@@ -238,7 +259,10 @@ export default function OpeningStock({ product, document }: Props) {
                         </p>
                     )}
                     <Field className="max-w-sm gap-2">
-                        <FieldLabel htmlFor="opening_date">Tanggal saldo awal</FieldLabel>
+                        <FieldLabel htmlFor="opening_date" className="gap-0">
+                            Tanggal saldo awal
+                            <RequiredMark />
+                        </FieldLabel>
                         <DatePickerInput
                             id="opening_date"
                             name="opening_date"
@@ -281,7 +305,10 @@ export default function OpeningStock({ product, document }: Props) {
                                 <FramePanel>
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <Field className="gap-2">
-                                            <FieldLabel htmlFor={`entries.${i}.location_id`}>Lokasi</FieldLabel>
+                                            <FieldLabel htmlFor={`entries.${i}.location_id`} className="gap-0">
+                                                Lokasi
+                                                <RequiredMark />
+                                            </FieldLabel>
                                             <SearchableCombobox
                                                 id={`entries.${i}.location_id`}
                                                 label="Lokasi"
@@ -309,8 +336,9 @@ export default function OpeningStock({ product, document }: Props) {
                                             )}
                                         </Field>
                                         <Field className="gap-2">
-                                            <FieldLabel htmlFor={`entries.${i}.received_date`}>
+                                            <FieldLabel htmlFor={`entries.${i}.received_date`} className="gap-0">
                                                 Tanggal penerimaan
+                                                <RequiredMark />
                                             </FieldLabel>
                                             <DatePickerInput
                                                 id={`entries.${i}.received_date`}
@@ -342,7 +370,7 @@ export default function OpeningStock({ product, document }: Props) {
                                             <AlertDescription>
                                                 Mode pembelian data lama belum tercatat.
                                                 {!locked &&
-                                                    ' Lengkapi mode pembelian dan modal per unit setiap rincian sebelum menyimpan atau mengesahkan.'}{' '}
+                                                    ' Lengkapi jenis transaksi dan modal per unit setiap rincian sebelum menyimpan atau mengesahkan.'}{' '}
                                                 Acuan modal lama:{' '}
                                                 {conditions
                                                     .map(
@@ -402,21 +430,63 @@ export default function OpeningStock({ product, document }: Props) {
                                                                 [
                                                                     [
                                                                         'purchase_mode',
-                                                                        'Mode pembelian',
-                                                                        [
-                                                                            ['refill', 'Refill'],
-                                                                            ['new', 'Tabung + gas'],
-                                                                        ],
+                                                                        'Jenis transaksi',
+                                                                        openingStockModes.map(
+                                                                            (mode) => [mode.value, mode.label] as const,
+                                                                        ),
                                                                     ],
-                                                                    ['condition', 'Kondisi', conditions],
+                                                                    [
+                                                                        'condition',
+                                                                        'Kondisi',
+                                                                        isLoanMode(detail.purchase_mode)
+                                                                            ? conditions.filter(
+                                                                                  ([condition]) =>
+                                                                                      condition !== 'damaged',
+                                                                              )
+                                                                            : conditions,
+                                                                    ],
                                                                 ] as const
                                                             ).map(([field, label, options]) => (
                                                                 <Field key={field} className="gap-2">
-                                                                    <FieldLabel id={`${prefix}.${field}-label`}>
+                                                                    <FieldLabel
+                                                                        id={`${prefix}.${field}-label`}
+                                                                        className="gap-0"
+                                                                    >
                                                                         {label}
+                                                                        <RequiredMark />
                                                                     </FieldLabel>
                                                                     {locked && !detail[field] ? (
                                                                         <p className="type-body-md">Belum tercatat</p>
+                                                                    ) : field === 'purchase_mode' ? (
+                                                                        <Select
+                                                                            id={`${prefix}.purchase_mode`}
+                                                                            label="Jenis transaksi"
+                                                                            value={detail.purchase_mode}
+                                                                            options={[
+                                                                                {
+                                                                                    value: '',
+                                                                                    label: 'Pilih jenis transaksi',
+                                                                                },
+                                                                                ...openingStockModes,
+                                                                            ]}
+                                                                            onChange={(value) =>
+                                                                                editDetail(
+                                                                                    i,
+                                                                                    detailIndex,
+                                                                                    'purchase_mode',
+                                                                                    value,
+                                                                                )
+                                                                            }
+                                                                            disabled={locked || busy}
+                                                                            invalid={
+                                                                                !!errors[`${prefix}.purchase_mode`]
+                                                                            }
+                                                                            describedBy={
+                                                                                errors[`${prefix}.purchase_mode`]
+                                                                                    ? `${prefix}.purchase_mode-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
                                                                     ) : (
                                                                         <RadioGroup
                                                                             id={`${prefix}.${field}`}
@@ -466,10 +536,65 @@ export default function OpeningStock({ product, document }: Props) {
                                                                 </Field>
                                                             ))}
                                                         </div>
+                                                        {isLoanMode(detail.purchase_mode) && (
+                                                            <Field className="gap-2">
+                                                                <FieldLabel
+                                                                    htmlFor={`${prefix}.partner_id`}
+                                                                    className="gap-0"
+                                                                >
+                                                                    Mitra
+                                                                    <RequiredMark />
+                                                                </FieldLabel>
+                                                                <SearchableCombobox<Option>
+                                                                    id={`${prefix}.partner_id`}
+                                                                    label="Mitra"
+                                                                    value={detail.partner ?? null}
+                                                                    onChange={(value: Option | null) =>
+                                                                        changeDetails(
+                                                                            i,
+                                                                            row.details.map((old, index) =>
+                                                                                index === detailIndex
+                                                                                    ? {
+                                                                                          ...old,
+                                                                                          partner_id: value?.id ?? '',
+                                                                                          partner: value,
+                                                                                      }
+                                                                                    : old,
+                                                                            ),
+                                                                        )
+                                                                    }
+                                                                    getLabel={(item) => item.name}
+                                                                    route={partnerRoute}
+                                                                    disabled={locked || busy}
+                                                                    invalid={!!errors[`${prefix}.partner_id`]}
+                                                                    describedBy={
+                                                                        errors[`${prefix}.partner_id`]
+                                                                            ? `${prefix}.partner_id-error`
+                                                                            : undefined
+                                                                    }
+                                                                />
+                                                                {errors[`${prefix}.partner_id`] && (
+                                                                    <FieldError id={`${prefix}.partner_id-error`}>
+                                                                        {errors[`${prefix}.partner_id`]}
+                                                                    </FieldError>
+                                                                )}
+                                                                <p className="type-body-sm text-muted-foreground">
+                                                                    {detail.purchase_mode === 'borrow'
+                                                                        ? 'Stok bertambah dan tetap milik mitra.'
+                                                                        : 'Stok milik usaha berkurang; tabung dan modalnya tetap menjadi aset usaha di mitra.'}
+                                                                    {detail.condition === 'filled' &&
+                                                                        ' Pengembalian mencakup tabung beserta isi gasnya.'}
+                                                                </p>
+                                                            </Field>
+                                                        )}
                                                         <div className="grid gap-4 md:grid-cols-2">
                                                             <Field className="gap-2">
-                                                                <FieldLabel htmlFor={`${prefix}.quantity`}>
+                                                                <FieldLabel
+                                                                    htmlFor={`${prefix}.quantity`}
+                                                                    className="gap-0"
+                                                                >
                                                                     Jumlah
+                                                                    <RequiredMark />
                                                                 </FieldLabel>
                                                                 <QuantityStepper
                                                                     id={`${prefix}.quantity`}
@@ -496,54 +621,62 @@ export default function OpeningStock({ product, document }: Props) {
                                                                     </FieldError>
                                                                 )}
                                                             </Field>
-                                                            <Field className="gap-2">
-                                                                <FieldLabel htmlFor={`${prefix}.unit_capital`}>
-                                                                    Modal per unit
-                                                                </FieldLabel>
-                                                                {legacyTotal !== null ? (
-                                                                    <p className="type-body-md">Belum tercatat</p>
-                                                                ) : (
-                                                                    <CurrencyInput
-                                                                        id={`${prefix}.unit_capital`}
-                                                                        name={`${prefix}.unit_capital`}
-                                                                        value={detail.unit_capital}
-                                                                        disabled={locked || busy}
-                                                                        required
-                                                                        aria-invalid={
-                                                                            !!errors[`${prefix}.unit_capital`]
-                                                                        }
-                                                                        aria-describedby={
-                                                                            errors[`${prefix}.unit_capital`]
-                                                                                ? `${prefix}.unit_capital-error`
-                                                                                : undefined
-                                                                        }
-                                                                        onValueChange={(value) =>
-                                                                            editDetail(
-                                                                                i,
-                                                                                detailIndex,
-                                                                                'unit_capital',
-                                                                                value,
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                )}
-                                                                {errors[`${prefix}.unit_capital`] && (
-                                                                    <FieldError id={`${prefix}.unit_capital-error`}>
-                                                                        {errors[`${prefix}.unit_capital`]}
-                                                                    </FieldError>
-                                                                )}
-                                                            </Field>
+                                                            {!isLoanMode(detail.purchase_mode) && (
+                                                                <Field className="gap-2">
+                                                                    <FieldLabel
+                                                                        htmlFor={`${prefix}.unit_capital`}
+                                                                        className="gap-0"
+                                                                    >
+                                                                        Modal per unit
+                                                                        <RequiredMark />
+                                                                    </FieldLabel>
+                                                                    {legacyTotal !== null ? (
+                                                                        <p className="type-body-md">Belum tercatat</p>
+                                                                    ) : (
+                                                                        <CurrencyInput
+                                                                            id={`${prefix}.unit_capital`}
+                                                                            name={`${prefix}.unit_capital`}
+                                                                            value={detail.unit_capital}
+                                                                            disabled={locked || busy}
+                                                                            required
+                                                                            aria-invalid={
+                                                                                !!errors[`${prefix}.unit_capital`]
+                                                                            }
+                                                                            aria-describedby={
+                                                                                errors[`${prefix}.unit_capital`]
+                                                                                    ? `${prefix}.unit_capital-error`
+                                                                                    : undefined
+                                                                            }
+                                                                            onValueChange={(value) =>
+                                                                                editDetail(
+                                                                                    i,
+                                                                                    detailIndex,
+                                                                                    'unit_capital',
+                                                                                    value,
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    )}
+                                                                    {errors[`${prefix}.unit_capital`] && (
+                                                                        <FieldError id={`${prefix}.unit_capital-error`}>
+                                                                            {errors[`${prefix}.unit_capital`]}
+                                                                        </FieldError>
+                                                                    )}
+                                                                </Field>
+                                                            )}
                                                         </div>
-                                                        <p className="type-body-sm">
-                                                            Total modal:{' '}
-                                                            <span className="type-caption tabular-nums">
-                                                                {money(
-                                                                    legacyTotal ??
-                                                                        Number(detail.quantity || 0) *
-                                                                            Number(detail.unit_capital || 0),
-                                                                )}
-                                                            </span>
-                                                        </p>
+                                                        {!isLoanMode(detail.purchase_mode) && (
+                                                            <p className="type-body-sm">
+                                                                Total modal:{' '}
+                                                                <span className="type-caption tabular-nums">
+                                                                    {money(
+                                                                        legacyTotal ??
+                                                                            Number(detail.quantity || 0) *
+                                                                                Number(detail.unit_capital || 0),
+                                                                    )}
+                                                                </span>
+                                                            </p>
+                                                        )}
                                                     </FramePanel>
                                                 </Frame>
                                             );
@@ -634,6 +767,40 @@ export default function OpeningStock({ product, document }: Props) {
                                 </Card>
                             ))}
                         </div>
+                        {hasLoans && (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {[
+                                    {
+                                        title: 'Dipinjam Mitra',
+                                        counts: summary.lent,
+                                        capital: summary.capitalAtPartners,
+                                    },
+                                    { title: 'Dipinjam dari Mitra', counts: summary.borrowed, capital: null },
+                                ].map((item) => (
+                                    <Card key={item.title}>
+                                        <CardContent className="gap-2">
+                                            <h3 className="type-title-md">{item.title}</h3>
+                                            <p className="type-body-sm">
+                                                Isi {item.counts[0].toLocaleString('id-ID')} · Kosong{' '}
+                                                {item.counts[1].toLocaleString('id-ID')} tabung
+                                            </p>
+                                            {item.capital !== null && (
+                                                <p className="type-body-sm">Modal di mitra: {money(item.capital)}</p>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                                <p className="type-body-sm">
+                                    Modal usaha di lokasi: {money(summary.capitalAtLocation)}
+                                </p>
+                                <p className="type-body-sm">Total aset usaha: {money(summary.totalCapital)}</p>
+                                {Object.entries(summary.errors).map(([path, message]) => (
+                                    <p key={path} role="alert" className="type-body-sm text-destructive">
+                                        {message}
+                                    </p>
+                                ))}
+                            </div>
+                        )}
                     </section>
                     <Alert variant="info" role="status">
                         <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
@@ -692,7 +859,16 @@ export default function OpeningStock({ product, document }: Props) {
                                     {product.name}. Tanggal: {form.data.opening_date}. {form.data.entries.length} batch
                                     di {new Set(form.data.entries.map((row) => row.location_id)).size} lokasi. Isi{' '}
                                     {totals[0]}, kosong {totals[1]}, bocor {totals[2]}. Total modal {money(capital)}.
-                                    Stok akan ditambahkan dan saldo awal tidak dapat diubah lagi.
+                                    {hasLoans && (
+                                        <>
+                                            {' '}
+                                            Dipinjam Mitra: isi {summary.lent[0]}, kosong {summary.lent[1]}. Dipinjam
+                                            dari Mitra: isi {summary.borrowed[0]}, kosong {summary.borrowed[1]}. Modal
+                                            di lokasi {money(summary.capitalAtLocation)}, modal di mitra{' '}
+                                            {money(summary.capitalAtPartners)}.
+                                        </>
+                                    )}{' '}
+                                    Saldo stok dan pinjaman akan diterapkan dan saldo awal tidak dapat diubah lagi.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             {failure && (

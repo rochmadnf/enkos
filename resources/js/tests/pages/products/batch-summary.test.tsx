@@ -100,3 +100,34 @@ it.each([
     }
     expect(html).toContain('tabung tersisa');
 });
+
+it.each([
+    ['refill', 'Refill', '20000', 'Rp 20.000'],
+    ['new', 'Tabung + Gas', '170000', 'Rp 170.000'],
+    ['refill', 'Refill', '0', 'Rp 0'],
+] as const)(
+    'shows the recorded mode %s and unit capital in opening batch details',
+    (purchase_mode, label, unit_capital, formatted) => {
+        const html = render({ ...batch, opening_detail: { purchase_mode, unit_capital } });
+
+        expect(html).toContain('Jenis transaksi');
+        expect(html).toContain(`>${label}</dd>`);
+        expect(html).toContain('Modal per unit');
+        expect(html).toContain(formatted);
+    },
+);
+
+it('marks legacy opening modes and unit capital as unrecorded while preserving total capital', () => {
+    const html = render({ ...batch, opening_detail: null });
+
+    expect(html.match(/Belum tercatat/g)).toHaveLength(2);
+    expect(html).toContain('Rp 1.250.000');
+});
+
+it('hides recorded modes and unit capital when the user cannot view capital', () => {
+    const html = render({ ...batch, opening_detail: { purchase_mode: 'new', unit_capital: '170000' } }, true);
+
+    expect(html).not.toContain('Jenis transaksi');
+    expect(html).not.toContain('Modal per unit');
+    expect(html).not.toContain('Rp 170.000');
+});
