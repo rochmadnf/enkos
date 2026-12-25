@@ -6,6 +6,16 @@ args = ["artisan", "boost:mcp"]
 command = "codegraph"
 args = ["serve", "--mcp"]
 
+[mcp_servers.vectorcraft-headless]
+command = "/usr/bin/vectorcraft-cli"
+args = [
+    "mcp",
+    "--automation-read-root",
+    "/home/rochmadnf/Projects/laravel/enkos",
+    "--automation-write-root",
+    "/home/rochmadnf/Projects/laravel/enkos/resources/vectors",
+]
+
 [mcp_servers.figcraft-headless]
 command = "/usr/bin/figcraft-cli"
 args = [

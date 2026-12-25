@@ -21,6 +21,7 @@ Read this file at the start of every task in this repository, before planning, i
 
 ## UI Component Selection and Reuse
 
+- For menu icons and destination illustrations, also read `.ai/guidelines/menu-icons.md` and follow its project-specific usage guidance.
 - Before creating or modifying any TSX component or page, read `DESIGN.md`, the applicable project rules, and relevant existing components.
 - Follow this selection order:
     1. Reuse an existing application component that meets the need.
