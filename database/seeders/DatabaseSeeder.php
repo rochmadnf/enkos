@@ -14,6 +14,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([ApplicationSettingSeeder::class, RolesAndPermissionsSeeder::class, UserSeeder::class, JobPositionSeeder::class]);
+        $this->call([ApplicationSettingSeeder::class, RolesAndPermissionsSeeder::class, UserSeeder::class, JobPositionSeeder::class, PartnerSeeder::class]);
     }
 }
