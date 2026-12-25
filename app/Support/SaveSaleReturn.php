@@ -15,6 +15,7 @@ class SaveSaleReturn
     /** @param array<string,mixed> $data */
     public function save(Sale $sale, User $actor, array $data): SaleReturn
     {
+        abort_if($sale->channel === 'loan_return', 403);
         abort_unless($actor->is_active && $actor->can('sales.returns.approve'), 403);
 
         return DB::transaction(function () use ($sale, $actor, $data): SaleReturn {

@@ -78,6 +78,9 @@ class SaveFinance
     private function obligation(User $actor, array $data, array $payload): void
     {
         $record = $data['operation'] === 'obligation_correction' ? FinanceObligation::where('uuid', $data['record_id'])->lockForUpdate()->firstOrFail() : null;
+        if ($record && DB::table('cylinder_returns')->where('finance_obligation_id', $record->id)->exists()) {
+            $this->invalid('record_id', 'Tagihan pengembalian tabung mengikuti harga kesepakatan yang sudah dikunci.');
+        }
         if ($data['kind'] === 'supplier' || $record?->kind === 'supplier') {
             abort_unless($actor->can('finance.suppliers.pay'), 403);
         }

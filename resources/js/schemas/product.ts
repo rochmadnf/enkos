@@ -80,6 +80,13 @@ export const OpeningStockDetailSchema = v.pipe(
             count('Jumlah'),
             v.check((value) => Number(value) >= 1, 'Jumlah minimal 1.'),
         ),
+        price: v.optional(
+            v.union(
+                [v.literal(''), rupiah('Harga kesepakatan per tabung', 1)],
+                'Harga kesepakatan per tabung harus berupa bilangan bulat positif.',
+            ),
+            '',
+        ),
         unit_capital: v.union([v.literal(''), rupiah('Modal per unit')]),
         partner_id: v.optional(
             v.union([v.literal(''), v.pipe(v.string(), v.uuid('Mitra yang dipilih tidak valid.'))]),
@@ -87,6 +94,13 @@ export const OpeningStockDetailSchema = v.pipe(
         ),
         partner: v.optional(v.nullable(v.object({ id: v.string(), name: v.string() }))),
     }),
+    v.forward(
+        v.check(
+            (detail) => detail.purchase_mode !== 'borrow' || detail.price !== '',
+            'Harga kesepakatan per tabung wajib diisi.',
+        ),
+        ['price'],
+    ),
     v.forward(
         v.check(
             (detail) => isLoanMode(detail.purchase_mode) || detail.unit_capital !== '',
@@ -203,3 +217,70 @@ export const OpeningStockSchema = v.pipe(
         );
     }),
 );
+
+export type CylinderLoan = {
+    id: string;
+    name: string;
+    loan_date: string;
+    price: number | null;
+    remaining: number;
+    condition: 'filled' | 'empty';
+};
+
+export function cylinderCharge(loan: CylinderLoan | null, quantities: { filled: string; empty: string }) {
+    if (!loan?.price) return 0;
+    return loan.price * Number(loan.condition === 'filled' ? quantities.empty : quantities.filled);
+}
+
+export function cylinderLoanSchema(loan: CylinderLoan | null, today: string, pricing: boolean) {
+    return v.pipe(
+        v.object({
+            loan_id: v.pipe(v.string(), v.uuid('Pinjaman wajib dipilih.')),
+            price: pricing ? rupiah('Harga kesepakatan per tabung', 1) : v.string(),
+            location_id: pricing ? v.string() : productLocationId,
+            date: date('Tanggal pengembalian'),
+            filled: count('Jumlah isi'),
+            empty: count('Jumlah kosong'),
+            due_date: v.string(),
+            submission_id: v.pipe(v.string(), v.uuid('Identitas pengembalian tidak valid.')),
+        }),
+        v.forward(
+            v.check(
+                (data) => pricing || !loan || (data.date >= loan.loan_date && data.date <= today),
+                'Tanggal pengembalian harus sejak tanggal pinjaman hingga hari ini.',
+            ),
+            ['date'],
+        ),
+        v.forward(
+            v.check(
+                (data) =>
+                    pricing ||
+                    !loan ||
+                    (Number(data.filled) + Number(data.empty) > 0 &&
+                        Number(data.filled) + Number(data.empty) <= loan.remaining),
+                'Jumlah pengembalian minimal satu tabung dan tidak boleh melebihi sisa pinjaman.',
+            ),
+            ['filled'],
+        ),
+        v.forward(
+            v.check(
+                (data) => cylinderCharge(loan, data) <= 999999999999,
+                'Total tagihan melebihi Rp999.999.999.999. Pisahkan pengembalian.',
+            ),
+            ['filled'],
+        ),
+        v.forward(
+            v.check(
+                (data) =>
+                    !cylinderCharge(loan, data) || (parseIsoDate(data.due_date) !== null && data.due_date >= data.date),
+                'Tanggal jatuh tempo wajib diisi dan tidak boleh sebelum tanggal pengembalian.',
+            ),
+            ['due_date'],
+        ),
+        v.transform(({ loan_id, price, ...data }) =>
+            pricing
+                ? { loan_id, price }
+                : { loan_id, ...data, due_date: cylinderCharge(loan, data) ? data.due_date : null },
+        ),
+    );
+}

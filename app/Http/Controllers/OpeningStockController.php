@@ -28,7 +28,7 @@ class OpeningStockController extends Controller
                 'received_date' => $entry->received_date->format('Y-m-d'),
                 'location_id' => $entry->location->uuid,
                 'location' => ['id' => $entry->location->uuid, 'name' => $entry->location->name],
-                'details' => $entry->details->map(fn (OpeningStockDetail $detail): array => [...$detail->only(['purchase_mode', 'condition', 'quantity', 'unit_capital', 'total_capital']), 'partner_id' => $detail->partner?->uuid, 'partner' => $detail->partner ? ['id' => $detail->partner->uuid, 'name' => $detail->partner->name] : null]),
+                'details' => $entry->details->map(fn (OpeningStockDetail $detail): array => [...$detail->only(['purchase_mode', 'condition', 'quantity', 'price', 'unit_capital', 'total_capital']), 'partner_id' => $detail->partner?->uuid, 'partner' => $detail->partner ? ['id' => $detail->partner->uuid, 'name' => $detail->partner->name] : null]),
             ]),
         ] : null]);
     }

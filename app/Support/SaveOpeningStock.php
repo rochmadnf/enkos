@@ -12,6 +12,7 @@ use App\Models\MasterData\StockBatch;
 use App\Models\MasterData\StockMovement;
 use App\Models\MasterData\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SaveOpeningStock
@@ -65,6 +66,7 @@ class SaveOpeningStock
                             'partner_id' => $loan ? $partners[$detail['partner_id']] : null,
                             'condition' => $detail['condition'],
                             'quantity' => (int) $detail['quantity'],
+                            'price' => $detail['purchase_mode'] === 'borrow' ? (int) $detail['price'] : null,
                             'unit_capital' => $loan ? null : (int) $detail['unit_capital'],
                             'total_capital' => $loan ? null : (int) $detail['quantity'] * (int) $detail['unit_capital'],
                         ]);
@@ -99,7 +101,25 @@ class SaveOpeningStock
                         $values = array_fill_keys(['filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital'], 0);
                         $values[$detail->condition] = $detail->quantity;
                         $values[$detail->condition.'_capital'] = $detail->total_capital ?? 0;
+                        $loanId = null;
+                        if ($detail->purchase_mode === 'borrow') {
+                            $loanId = DB::table('cylinder_loans')->insertGetId([
+                                'uuid' => (string) Str::uuid(),
+                                'opening_stock_detail_id' => $detail->id,
+                                'product_id' => $product->id,
+                                'partner_id' => $detail->partner_id,
+                                'location_id' => $entry->location_id,
+                                'condition' => $detail->condition,
+                                'quantity' => $detail->quantity,
+                                'remaining' => $detail->quantity,
+                                'price' => $detail->price,
+                                'loan_date' => $document->opening_date->toDateString(),
+                                'created_at' => now(),
+                                'updated_at' => now(),
+                            ]);
+                        }
                         $batch = StockBatch::create([
+                            'cylinder_loan_id' => $loanId,
                             ...$values,
                             'received_date' => $entry->received_date,
                             'code' => 'SA-'.str_pad((string) $entry->id, 6, '0', STR_PAD_LEFT).'-'.$detail->id,

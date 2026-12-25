@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\CashAccountController;
+use App\Http\Controllers\CylinderLoanController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOfflineController;
 use App\Http\Controllers\EmployeeController;
@@ -111,6 +112,10 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::post('/purchases/{purchase}/close', [PurchaseController::class, 'close'])->name('purchases.close')->can('purchases.close');
         Route::get('/purchases/{purchase}/print', [PurchaseController::class, 'print'])->name('purchases.print');
     });
+
+    Route::get('/cylinder-loans/options', [CylinderLoanController::class, 'options'])->name('cylinder-loans.options');
+    Route::post('/cylinder-loans/price', [CylinderLoanController::class, 'price'])->name('cylinder-loans.price');
+    Route::post('/cylinder-loans/return', [CylinderLoanController::class, 'settle'])->name('cylinder-loans.return');
 
     Route::get('/products/locations', [ProductController::class, 'locations'])->name('products.locations')->can('products.view');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index')->can('products.view');

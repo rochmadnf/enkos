@@ -158,7 +158,7 @@ export default function SaleShow({
                     </CardContent>
                 </Card>
             )}
-            {auth.can['sales.returns.approve'] && Number(record.net_total) > 0 && (
+            {record.channel !== 'loan_return' && auth.can['sales.returns.approve'] && Number(record.net_total) > 0 && (
                 <ReturnForm sale={record} submissionId={returnSubmissionId} />
             )}
             {record.returns.length > 0 && (

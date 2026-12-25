@@ -49,6 +49,7 @@ type Detail = {
     purchase_mode: string;
     condition: string;
     quantity: string;
+    price?: string;
     unit_capital: string;
     partner_id?: string;
     partner?: Option | null;
@@ -72,6 +73,7 @@ type SavedEntry = {
         purchase_mode: string;
         condition: string;
         quantity: number;
+        price?: number | null;
         unit_capital: number | null;
         total_capital: number | null;
         partner_id?: string | null;
@@ -109,6 +111,7 @@ export default function OpeningStock({ product, document }: Props) {
                   purchase_mode: detail.purchase_mode,
                   condition: detail.condition,
                   quantity: String(detail.quantity),
+                  price: String(detail.price ?? ''),
                   unit_capital: detail.unit_capital === null ? '' : String(detail.unit_capital),
                   partner_id: detail.partner_id ?? '',
                   partner: detail.partner ?? null,
@@ -174,7 +177,7 @@ export default function OpeningStock({ product, document }: Props) {
     const editDetail = (
         i: number,
         detailIndex: number,
-        key: 'purchase_mode' | 'condition' | 'quantity' | 'unit_capital',
+        key: 'purchase_mode' | 'condition' | 'quantity' | 'unit_capital' | 'price',
         value: string,
     ) => {
         changeDetails(
@@ -394,6 +397,9 @@ export default function OpeningStock({ product, document }: Props) {
                                         )}
                                         {row.details.map((detail, detailIndex) => {
                                             const prefix = `entries.${i}.details.${detailIndex}`;
+                                            const amountKey =
+                                                detail.purchase_mode === 'borrow' ? 'price' : 'unit_capital';
+                                            const amountPath = `${prefix}.${amountKey}`;
                                             const legacy = legacyEntries[i];
                                             const legacyCondition = conditions.find(
                                                 ([key]) => key === detail.condition,
@@ -582,9 +588,10 @@ export default function OpeningStock({ product, document }: Props) {
                                                                 )}
                                                                 <p className="type-body-sm text-muted-foreground">
                                                                     {detail.purchase_mode === 'borrow'
-                                                                        ? 'Stok bertambah dan tetap milik mitra.'
+                                                                        ? 'Stok bertambah dan tetap milik mitra. Harga kesepakatan dikunci saat disahkan dan dipakai jika kondisi pengembalian berbeda.'
                                                                         : 'Stok milik usaha berkurang; tabung dan modalnya tetap menjadi aset usaha di mitra.'}
-                                                                    {detail.condition === 'filled' &&
+                                                                    {detail.purchase_mode === 'lend' &&
+                                                                        detail.condition === 'filled' &&
                                                                         ' Pengembalian mencakup tabung beserta isi gasnya.'}
                                                                 </p>
                                                             </Field>
@@ -623,45 +630,45 @@ export default function OpeningStock({ product, document }: Props) {
                                                                     </FieldError>
                                                                 )}
                                                             </Field>
-                                                            {!isLoanMode(detail.purchase_mode) && (
+                                                            {detail.purchase_mode !== 'lend' && (
                                                                 <Field className="gap-2">
-                                                                    <FieldLabel
-                                                                        htmlFor={`${prefix}.unit_capital`}
-                                                                        className="gap-0"
-                                                                    >
-                                                                        Modal per unit
+                                                                    <FieldLabel htmlFor={amountPath} className="gap-0">
+                                                                        {amountKey === 'price'
+                                                                            ? 'Harga kesepakatan per tabung'
+                                                                            : 'Modal per unit'}
                                                                         <RequiredMark />
                                                                     </FieldLabel>
-                                                                    {legacyTotal !== null ? (
+                                                                    {legacyTotal !== null ||
+                                                                    (amountKey === 'price' &&
+                                                                        locked &&
+                                                                        !detail.price) ? (
                                                                         <p className="type-body-md">Belum tercatat</p>
                                                                     ) : (
                                                                         <CurrencyInput
-                                                                            id={`${prefix}.unit_capital`}
-                                                                            name={`${prefix}.unit_capital`}
-                                                                            value={detail.unit_capital}
+                                                                            id={amountPath}
+                                                                            name={amountPath}
+                                                                            value={detail[amountKey] ?? ''}
                                                                             disabled={locked || busy}
                                                                             required
-                                                                            aria-invalid={
-                                                                                !!errors[`${prefix}.unit_capital`]
-                                                                            }
+                                                                            aria-invalid={!!errors[amountPath]}
                                                                             aria-describedby={
-                                                                                errors[`${prefix}.unit_capital`]
-                                                                                    ? `${prefix}.unit_capital-error`
+                                                                                errors[amountPath]
+                                                                                    ? `${prefix}.${amountKey}-error`
                                                                                     : undefined
                                                                             }
                                                                             onValueChange={(value) =>
                                                                                 editDetail(
                                                                                     i,
                                                                                     detailIndex,
-                                                                                    'unit_capital',
+                                                                                    amountKey,
                                                                                     value,
                                                                                 )
                                                                             }
                                                                         />
                                                                     )}
-                                                                    {errors[`${prefix}.unit_capital`] && (
-                                                                        <FieldError id={`${prefix}.unit_capital-error`}>
-                                                                            {errors[`${prefix}.unit_capital`]}
+                                                                    {errors[amountPath] && (
+                                                                        <FieldError id={`${prefix}.${amountKey}-error`}>
+                                                                            {errors[amountPath]}
                                                                         </FieldError>
                                                                     )}
                                                                 </Field>

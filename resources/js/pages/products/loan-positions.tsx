@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { LoanDialog } from './loan-dialog';
 import { DataTable, createDataTableColumnHelper, useDataTable, type PaginationMeta } from '@/components/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty';
@@ -47,16 +51,31 @@ function Amounts({ row }: { row: LoanTotals }) {
 }
 
 export function LoanPositions({
+    actions,
     rows,
     totals,
     meta,
     isLoading = false,
 }: {
+    actions?: { productId: string; today: string; missingPrices: number };
     rows: LoanPosition[];
     totals: LoanTotals;
     meta?: PaginationMeta;
     isLoading?: boolean;
 }) {
+    const [dialog, setDialog] = useState<LoanPosition | 'price' | null>(null);
+    const returnButton = (row: LoanPosition) =>
+        actions && row.stock[2] + row.stock[3] > 0 ? (
+            <Button
+                type="button"
+                variant="outline"
+                disabled={isLoading || actions.missingPrices > 0}
+                onClick={() => setDialog(row)}
+                aria-label={`Kembalikan tabung ke ${row.label}`}
+            >
+                Kembalikan
+            </Button>
+        ) : null;
     const showCapital = totals.capital !== undefined;
     const helper = createDataTableColumnHelper<LoanPosition>();
     const table = useDataTable({
@@ -84,6 +103,9 @@ export function LoanPositions({
                       }),
                   ]
                 : []),
+            ...(actions
+                ? [helper.display({ id: 'actions', header: 'Aksi', cell: ({ row }) => returnButton(row.original) })]
+                : []),
         ]),
         getRowId: (row) => row.id,
         manualPagination: true,
@@ -91,6 +113,27 @@ export function LoanPositions({
     });
     return (
         <div className="flex flex-col gap-4" aria-busy={isLoading}>
+            {actions && actions.missingPrices > 0 && (
+                <Alert variant="warning">
+                    <AlertDescription className="gap-4">
+                        <p>
+                            Masih ada {actions.missingPrices} pinjaman tanpa harga di seluruh produk. Lengkapi semua
+                            harga sebelum mengembalikan tabung.
+                        </p>
+                        <Button type="button" onClick={() => setDialog('price')} disabled={isLoading}>
+                            Lengkapi harga
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
+            {actions && dialog && (
+                <LoanDialog
+                    today={actions.today}
+                    productId={actions.productId}
+                    partner={dialog === 'price' ? null : dialog}
+                    onClose={() => setDialog(null)}
+                />
+            )}
             <DataTable
                 table={table}
                 caption="Pinjaman tabung per mitra"
@@ -118,6 +161,7 @@ export function LoanPositions({
                         {showCapital && (
                             <TableCell className="text-right tabular-nums">{money(totals.capital ?? '0')}</TableCell>
                         )}
+                        {actions && <TableCell />}
                     </TableRow>
                 }
                 renderMobileRow={({ original: row }, rowNumber) => (
@@ -127,8 +171,9 @@ export function LoanPositions({
                                 {rowNumber}. {row.label}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="flex flex-col gap-4">
                             <Amounts row={row} />
+                            {returnButton(row)}
                         </CardContent>
                     </Card>
                 )}

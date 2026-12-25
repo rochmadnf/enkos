@@ -11,6 +11,7 @@ export function changeOpeningStockMode<
     T extends {
         purchase_mode: string;
         condition: string;
+        price?: string;
         unit_capital: string;
         partner_id?: string;
         partner?: { id: string; name: string } | null;
@@ -19,6 +20,7 @@ export function changeOpeningStockMode<
     return {
         ...detail,
         purchase_mode: mode,
+        price: mode === 'borrow' ? (detail.price ?? '') : '',
         unit_capital: isLoanMode(mode) || isLoanMode(detail.purchase_mode) ? '' : detail.unit_capital,
         partner_id: isLoanMode(mode) ? (detail.partner_id ?? '') : '',
         partner: isLoanMode(mode) ? (detail.partner ?? null) : null,

@@ -9,7 +9,9 @@ use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\StockMovement;
 use App\Models\MasterData\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -31,9 +33,18 @@ function loanOpeningDetail(string $mode, string $condition, int $quantity, ?Part
 {
     return array_filter([
         'purchase_mode' => $mode, 'condition' => $condition, 'quantity' => $quantity,
-        'partner_id' => $partner?->uuid, 'unit_capital' => $capital,
+        'price' => $mode === 'borrow' ? 24000 : null, 'partner_id' => $partner?->uuid, 'unit_capital' => $capital,
     ], fn (mixed $value): bool => $value !== null);
 }
+
+it('requires a positive agreed price for each borrowed opening balance', function (string $condition, ?int $price) {
+    $detail = loanOpeningDetail('borrow', $condition, 1, $this->partner);
+    $detail['price'] = $price;
+    $this->post(route('products.opening-stock.approve', $this->product), [
+        'opening_date' => '2026-12-25', 'entries' => [loanOpeningEntry($this->location, [$detail])],
+    ])->assertSessionHasErrors(['entries.0.details.0.price']);
+    $this->assertDatabaseCount('cylinder_loans', 0);
+})->with([['empty', null], ['filled', 0]]);
 
 it('saves a loan draft without stock and restores the partner label', function () {
     $data = ['opening_date' => '2026-12-25', 'entries' => [loanOpeningEntry($this->location, [
@@ -46,6 +57,7 @@ it('saves a loan draft without stock and restores the partner label', function (
     $this->get(route('products.opening-stock.edit', $this->product))->assertInertia(fn (Assert $page) => $page
         ->where('document.entries.0.details.0.partner_id', $this->partner->uuid)
         ->where('document.entries.0.details.0.partner.name', 'Mitra Aman')
+        ->where('document.entries.0.details.0.price', 24000)
         ->where('document.entries.0.details.0.unit_capital', null));
     $this->get(route('products.show', [$this->product, 'tab' => 'loans']))->assertInertia(fn (Assert $page) => $page
         ->has('loanRows.data', 0)->where('loanTotals.stock', [0, 0, 0, 0]));
@@ -69,6 +81,8 @@ it('approves both directions once and retains owned capital at the partner using
     expect($sources->pluck('capital')->all())->toBe([500000, 1000000]);
     expect($sources->every(fn ($allocation) => $allocation->batch->owner_partner_id === null))->toBeTrue();
     $borrowed = $this->product->batches()->where('owner_partner_id', $this->partner->id)->sole();
+    $this->assertDatabaseCount('cylinder_loans', 1);
+    $this->assertDatabaseHas('cylinder_loans', ['id' => $borrowed->cylinder_loan_id, 'opening_stock_detail_id' => $borrowed->opening_stock_detail_id, 'price' => 24000, 'remaining' => 20]);
     expect($borrowed->filled_capital)->toBe(0);
     $this->assertDatabaseCount('stock_batches', 3);
     $this->assertDatabaseCount('stock_movements', 5);
@@ -156,6 +170,27 @@ it('filters and paginates the report while totals cover every matching partner',
         ->has('loanRows.data', 1)->where('loanRows.data.0.label', 'Mitra Aman')->where('loanTotals.stock', [0, 0, 3, 0]));
 });
 
+it('shows only remaining borrowed quantities after a partial return and counts missing prices globally', function () {
+    $day = today()->toDateString();
+    $this->post(route('products.opening-stock.approve', $this->product), [
+        'opening_date' => $day,
+        'entries' => [loanOpeningEntry($this->location, [loanOpeningDetail('borrow', 'empty', 5, $this->partner)], $day)],
+    ])->assertSessionHasNoErrors();
+    $loan = DB::table('cylinder_loans')->sole();
+    $this->post(route('cylinder-loans.return'), [
+        'submission_id' => (string) Str::uuid(), 'loan_id' => $loan->uuid, 'location_id' => $this->location->uuid,
+        'date' => $day, 'filled' => 0, 'empty' => 3,
+    ])->assertSessionHasNoErrors();
+    $this->get(route('products.index'))->assertInertia(fn (Assert $page) => $page->where('resources.data.0.loans.borrowed', 2));
+    $this->get(route('products.show', [$this->product, 'tab' => 'loans']))->assertInertia(fn (Assert $page) => $page
+        ->where('loanActions.missingPrices', 0)->where('loanSummary.borrowed.empty', 2)
+        ->where('loanRows.data.0.stock', [0, 0, 0, 2])->where('loanTotals.stock', [0, 0, 0, 2]));
+
+    DB::table('cylinder_loans')->where('id', $loan->id)->update(['price' => null]);
+    $this->get(route('products.show', [Product::factory()->create(), 'tab' => 'loans']))->assertInertia(fn (Assert $page) => $page
+        ->has('loanRows.data', 0)->where('loanActions.missingPrices', 1));
+});
+
 it('protects capital and opening actions but permits the stock report with product view access', function () {
     $data = ['opening_date' => '2026-12-25', 'entries' => [loanOpeningEntry($this->location, [
         loanOpeningDetail('borrow', 'filled', 3, $this->partner),
@@ -166,7 +201,7 @@ it('protects capital and opening actions but permits the stock report with produ
     $viewer->givePermissionTo('products.view');
     $this->flushSession();
     $this->actingAs($viewer)->get(route('products.show', [$this->product, 'tab' => 'loans']))->assertInertia(fn (Assert $page) => $page
-        ->has('loanRows.data', 1)->missing('loanRows.data.0.capital')->missing('loanTotals.capital')
+        ->has('loanRows.data', 1)->missing('loanRows.data.0.capital')->missing('loanTotals.capital')->missing('loanActions')
         ->where('loanSummary', ['borrowed' => ['filled' => 3, 'empty' => 0], 'lent' => ['filled' => 0, 'empty' => 0]]));
     $this->get(route('products.index'))->assertInertia(fn (Assert $page) => $page
         ->where('resources.data.0.loans', ['borrowed' => 3, 'lent' => 0])->missing('resources.data.0.capital'));

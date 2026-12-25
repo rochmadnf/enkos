@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { OpeningStockSchema, ProductListingSchema, ProductPriceSchema, ProductSchema } from '@/schemas/product';
+import {
+    cylinderLoanSchema,
+    cylinderCharge,
+    OpeningStockSchema,
+    ProductListingSchema,
+    ProductPriceSchema,
+    ProductSchema,
+} from '@/schemas/product';
 const entry = {
     location_id: '019b5e44-1234-7123-8123-123456789abc',
     received_date: '2026-12-01',
@@ -149,6 +156,7 @@ describe('opening cylinder loans', () => {
     const partner = '019b5e44-1234-7123-8123-123456789abd';
     const borrowed = {
         purchase_mode: 'borrow',
+        price: '24000',
         partner_id: partner,
         condition: 'filled',
         quantity: '20',
@@ -169,6 +177,8 @@ describe('opening cylinder loans', () => {
     });
 
     it.each([
+        ['missing price', { price: '' }, 'price'],
+        ['zero price', { price: '0', condition: 'empty' }, 'price'],
         ['missing partner', { partner_id: '' }, 'partner_id'],
         ['invalid partner', { partner_id: 'invalid' }, 'partner_id'],
         ['damaged cylinder', { condition: 'damaged' }, 'condition'],
@@ -192,6 +202,55 @@ describe('opening cylinder loans', () => {
         expect(check([{ ...entry.details[0], partner_id: partner }])).toMatchObject({
             success: false,
             errors: { 'entries.0.details.0.partner_id': expect.any(String) },
+        });
+    });
+});
+
+describe('cylinder returns', () => {
+    const loan = {
+        id: '019b5e44-1234-7123-8123-123456789abe',
+        name: 'Pinjaman 1',
+        loan_date: '2026-12-01',
+        condition: 'filled' as const,
+        remaining: 5,
+        price: 24000,
+    };
+    const data = {
+        loan_id: loan.id,
+        submission_id: '019b5e44-1234-7123-8123-123456789abf',
+        price: '',
+        location_id: entry.location_id,
+        date: '2026-12-12',
+        filled: '1',
+        empty: '3',
+        due_date: '2026-12-13',
+    };
+    const schema = cylinderLoanSchema(loan, '2026-12-25', false);
+    it('charges only cylinders returned in the other condition at the locked price', () => {
+        expect(cylinderCharge(loan, data)).toBe(72000);
+        expect(cylinderCharge({ ...loan, condition: 'empty' }, data)).toBe(24000);
+        expect(validate(schema, data).success).toBe(true);
+        expect(validate(schema, { ...data, empty: '0' })).toMatchObject({ success: true, data: { due_date: null } });
+    });
+    it.each([
+        [{ empty: '0', filled: '0' }, 'filled'],
+        [{ filled: '3' }, 'filled'],
+        [{ date: '2026-11-30' }, 'date'],
+        [{ date: '2026-12-26' }, 'date'],
+        [{ due_date: '' }, 'due_date'],
+        [{ due_date: '2026-12-11' }, 'due_date'],
+    ] as const)('rejects invalid returns %o', (changes, field) => {
+        expect(validate(schema, { ...data, ...changes })).toMatchObject({
+            success: false,
+            errors: { [field]: expect.any(String) },
+        });
+    });
+    it('only submits a positive price and the selected loan when completing legacy balances', () => {
+        const pricing = cylinderLoanSchema({ ...loan, price: null }, '2026-12-25', true);
+        expect(validate(pricing, { ...data, price: '0' }).success).toBe(false);
+        expect(validate(pricing, { ...data, price: '24000', location_id: '' })).toEqual({
+            success: true,
+            data: { loan_id: loan.id, price: '24000' },
         });
     });
 });

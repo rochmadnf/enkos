@@ -150,6 +150,7 @@ it('shows partner selection and excludes loan capital inputs while summarizing n
                             },
                             {
                                 purchase_mode: 'borrow',
+                                price: 24000,
                                 condition: 'filled',
                                 quantity: 20,
                                 unit_capital: null,
@@ -175,6 +176,8 @@ it('shows partner selection and excludes loan capital inputs while summarizing n
     expect(html).toContain('Meminjam dari Mitra');
     expect(html).toContain('Meminjamkan ke Mitra');
     expect(html).toContain('Mitra Aman');
+    expect(html).toContain('id="entries.0.details.1.price"');
+    expect(html).not.toContain('id="entries.0.details.2.price"');
     expect(html).not.toContain('id="entries.0.details.1.unit_capital"');
     expect(html).not.toContain('id="entries.0.details.2.unit_capital"');
     expect(html).toContain('>110</p>');

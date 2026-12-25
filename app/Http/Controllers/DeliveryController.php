@@ -134,16 +134,34 @@ class DeliveryController extends Controller
 
     public function sales(DeliveryListingRequest $request): Response
     {
-        $query = Sale::withFinancialTotals()->whereNotNull('delivery_report_id')->with(['partner', 'report.stop.lines.allocations.batch', 'report.stop.lines.product', 'report.stop.delivery'])->orderByDesc('delivered_at');
+        $query = Sale::withFinancialTotals()
+            ->where(fn ($q) => $q->whereNotNull('delivery_report_id')->orWhere('channel', 'loan_return'))
+            ->with(['partner', 'lines.allocations.batch', 'report.stop.delivery'])
+            ->orderByDesc('delivered_at');
         if ($keyword = $request->validated('keyword')) {
             $query->whereHas('partner', fn ($q) => $q->where('name', 'like', '%'.$keyword.'%'));
         }
 
-        return inertia('deliveries/sales', ['resources' => JsonResource::collection($query->paginate($request->validated('per_page') ?? 5)->withQueryString()->through(fn ($s) => ['id' => $s->uuid, 'partner' => $s->partner->name, 'delivered_at' => $s->delivered_at->toIso8601String(), 'due_date' => $s->due_date->format('Y-m-d'), 'total' => (string) $s->netTotal(), 'status' => ['unpaid' => 'Belum Dibayar', 'partial' => 'Cicil', 'paid' => 'Lunas'][$s->paymentStatus()], 'delivery_id' => $s->report->stop->delivery->uuid, 'lines' => $s->report->stop->lines->map(function ($l) use ($s, $request) {
-            $row = collect($s->report->payload['lines'])->firstWhere('line_id', $l->uuid);
+        $prices = $request->user()->can('deliveries.prices.view');
+        $page = $query->paginate($request->validated('per_page') ?? 5)->withQueryString()->through(fn (Sale $sale) => [
+            'id' => $sale->uuid,
+            'partner' => $sale->partner->name,
+            'delivered_at' => $sale->delivered_at->toIso8601String(),
+            'due_date' => $sale->due_date->format('Y-m-d'),
+            'total' => (string) $sale->netTotal(),
+            'status' => ['unpaid' => 'Belum Dibayar', 'partial' => 'Cicil', 'paid' => 'Lunas'][$sale->paymentStatus()],
+            'delivery_id' => $sale->report?->stop->delivery->uuid,
+            'loan_return' => $sale->channel === 'loan_return',
+            'lines' => $sale->lines->map(fn ($line) => [
+                'product' => $line->product_name,
+                'quantity' => $line->quantity,
+                'kind' => $line->kind,
+                'batches' => $line->allocations->where('purpose', 'sale')->map(fn ($a) => ['code' => $a->batch->code, 'quantity' => $a->quantity])->values(),
+                ...($prices ? ['unit_price' => (string) $line->unit_price] : []),
+            ]),
+        ]);
 
-            return ['product' => $l->product->name, 'quantity' => $row['received'], 'kind' => $l->kind, 'batches' => $l->allocations->where('consumed', '>', 0)->map(fn ($a) => ['code' => $a->batch->code, 'quantity' => $a->consumed])->values(), ...($request->user()->can('deliveries.prices.view') ? ['unit_price' => (string) $l->unit_price] : [])];
-        })])), 'filters' => $request->validated()]);
+        return inertia('deliveries/sales', ['resources' => JsonResource::collection($page), 'filters' => $request->validated()]);
     }
 
     public function options(DeliveryOptionsRequest $request): JsonResponse

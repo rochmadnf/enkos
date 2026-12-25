@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['opening_stock_entry_id', 'purchase_mode', 'partner_id', 'condition', 'quantity', 'unit_capital', 'total_capital'])]
+#[Fillable(['opening_stock_entry_id', 'purchase_mode', 'partner_id', 'condition', 'quantity', 'price', 'unit_capital', 'total_capital'])]
 class OpeningStockDetail extends Model
 {
     /** @use HasFactory<OpeningStockDetailFactory> */
@@ -22,7 +22,7 @@ class OpeningStockDetail extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'integer', 'unit_capital' => 'integer', 'total_capital' => 'integer'];
+        return ['price' => 'integer', 'quantity' => 'integer', 'unit_capital' => 'integer', 'total_capital' => 'integer'];
     }
 
     public function entry(): BelongsTo

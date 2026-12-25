@@ -117,6 +117,7 @@ type Props = {
     loanRows?: Paginated<LoanPosition>;
     loanTotals?: LoanTotals;
     loanSummary?: LoanSummary;
+    loanActions?: { today: string; missingPrices: number };
     batchRows?: Paginated<Batch>;
     movements?: Paginated<{
         id: number;
@@ -395,6 +396,7 @@ export default function Products({
     locationRows,
     transitRows,
     loanRows,
+    loanActions,
     loanTotals = { stock: [0, 0, 0, 0] },
     loanSummary = emptyLoanSummary,
     batchRows: batchPage,
@@ -902,6 +904,9 @@ export default function Products({
                                     errorId="preview-search-error"
                                 />
                                 <LoanPositions
+                                    actions={
+                                        loanActions && product ? { ...loanActions, productId: product.id } : undefined
+                                    }
                                     rows={loanRows?.data ?? []}
                                     totals={loanTotals}
                                     meta={loanRows?.meta}

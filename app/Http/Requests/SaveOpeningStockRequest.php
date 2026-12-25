@@ -33,6 +33,7 @@ class SaveOpeningStockRequest extends FormRequest
             'entries.*.details.*.purchase_mode' => FluentRule::string('Jenis transaksi')->required()->in(OpeningStockDetail::PURCHASE_MODES),
             'entries.*.details.*.condition' => FluentRule::string('Kondisi')->required()->in(StockBalance::CONDITIONS),
             'entries.*.details.*.quantity' => FluentRule::integer('Jumlah')->required()->min(1)->max(1000000000),
+            'entries.*.details.*.price' => FluentRule::integer('Harga kesepakatan per tabung')->nullable()->requiredIf('entries.*.details.*.purchase_mode', 'borrow')->message('Harga kesepakatan per tabung wajib diisi.')->min(1)->max(999999999999),
             'entries.*.details.*.unit_capital' => FluentRule::integer('Modal per unit')->nullable()->requiredUnless('entries.*.details.*.purchase_mode', 'borrow', 'lend')->message('Modal per unit wajib diisi.')->min(0)->max(999999999999),
             'entries.*.details.*.partner_id' => FluentRule::uuid('Mitra')->nullable()->requiredIf('entries.*.details.*.purchase_mode', 'borrow', 'lend')->message('Mitra wajib dipilih.')->exists('partners', 'uuid'),
         ];

@@ -18,7 +18,8 @@ type Invoice = {
     due_date: string;
     total: string;
     status: string;
-    delivery_id: string;
+    delivery_id: string | null;
+    loan_return?: boolean;
     lines: {
         product: string;
         kind: keyof typeof kinds;
@@ -77,9 +78,11 @@ export default function Sales({
                                     </div>
                                 ))}
                                 <p className="type-body-sm text-muted-foreground">
-                                    Modal tabung kosong hasil tukar dan HPP belum dinilai.
+                                    {s.loan_return
+                                        ? 'Tagihan gas dari pengembalian pinjaman tabung.'
+                                        : 'Modal tabung kosong hasil tukar dan HPP belum dinilai.'}
                                 </p>
-                                {auth.can['deliveries.view'] && (
+                                {s.delivery_id && auth.can['deliveries.view'] && (
                                     <Button
                                         variant="outline"
                                         className="self-start"

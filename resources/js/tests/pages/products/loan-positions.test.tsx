@@ -37,3 +37,22 @@ describe('cylinder loan report', () => {
         expect(loading).toContain('aria-busy="true"');
     });
 });
+
+it('offers global price completion even without current rows and limits returns to borrowing partners', () => {
+    const actions = { productId: 'product', today: '2026-12-25', missingPrices: 1 };
+    const totals = { stock: [1, 0, 0, 3] };
+    expect(renderToStaticMarkup(<LoanPositions rows={[]} totals={totals} actions={actions} />)).toContain(
+        'Lengkapi harga',
+    );
+    const rows = [
+        { id: 'a', label: 'Aman', stock: [1, 0, 0, 0] },
+        { id: 'b', label: 'Jaya', stock: [0, 0, 0, 3] },
+    ];
+    const owner = renderToStaticMarkup(
+        <LoanPositions rows={rows} totals={totals} actions={{ ...actions, missingPrices: 0 }} />,
+    );
+    expect(owner).not.toContain('Kembalikan tabung ke Aman');
+    expect(owner.match(/Kembalikan tabung ke Jaya/g)).toHaveLength(2);
+    expect(owner).not.toContain('Lengkapi harga');
+    expect(renderToStaticMarkup(<LoanPositions rows={rows} totals={totals} />)).not.toContain('Kembalikan');
+});

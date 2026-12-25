@@ -17,6 +17,7 @@ use App\Models\MasterData\StockBatch;
 use App\Models\MasterData\StockMovement;
 use App\Support\DeleteMasterData;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -42,17 +43,11 @@ class ProductController extends Controller
     {
         $filters = $request->safe()->only(['keyword', 'location_id', 'page', 'per_page']);
         $location = $filters['location_id'] ?? null;
-        $loans = OpeningStockDetail::query()
-            ->join('opening_stock_entries', 'opening_stock_entries.id', '=', 'opening_stock_details.opening_stock_entry_id')
-            ->join('opening_stocks', 'opening_stocks.id', '=', 'opening_stock_entries.opening_stock_id')
-            ->whereNotNull('opening_stocks.approved_at')
-            ->whereIn('opening_stock_details.purchase_mode', ['borrow', 'lend'])
-            ->whereIn('opening_stock_details.condition', ['filled', 'empty'])
-            ->when($location, fn (Builder $query) => $query->whereIn('opening_stock_entries.location_id', Location::where('uuid', $location)->select('id')))
-            ->select('opening_stocks.product_id')
-            ->selectRaw('SUM(CASE WHEN opening_stock_details.purchase_mode = ? THEN opening_stock_details.quantity ELSE 0 END) as borrowed_quantity', ['borrow'])
-            ->selectRaw('SUM(CASE WHEN opening_stock_details.purchase_mode = ? THEN opening_stock_details.quantity ELSE 0 END) as lent_quantity', ['lend'])
-            ->groupBy('opening_stocks.product_id');
+        $loans = $this->loanBalances($location)
+            ->select('balances.product_id')
+            ->selectRaw('SUM(CASE WHEN balances.purchase_mode = ? THEN balances.quantity ELSE 0 END) as borrowed_quantity', ['borrow'])
+            ->selectRaw('SUM(CASE WHEN balances.purchase_mode = ? THEN balances.quantity ELSE 0 END) as lent_quantity', ['lend'])
+            ->groupBy('balances.product_id');
         $query = $this->query($location)
             ->leftJoinSub($loans, 'product_loans', 'product_loans.product_id', '=', 'products.id')
             ->addSelect(DB::raw('COALESCE(product_loans.borrowed_quantity, 0) as borrowed_quantity'), DB::raw('COALESCE(product_loans.lent_quantity, 0) as lent_quantity'))
@@ -163,10 +158,16 @@ class ProductController extends Controller
                 ? [(int) $record->filled_quantity, (int) $record->empty_quantity, (int) $record->damaged_quantity, (int) $record->transit_quantity]
                 : array_map(fn (string $condition): int => (int) (clone $balances)->where('whereabouts', 'transit')->where('condition', $condition)->sum('quantity'), StockBalance::CONDITIONS);
         } elseif ($tab === 'loans') {
+            if ($request->user()->hasRole('Owner')) {
+                $props['loanActions'] = [
+                    'missingPrices' => DB::table('cylinder_loans')->where('active', true)->whereNull('price')->count(),
+                    'today' => today()->toDateString(),
+                ];
+            }
             $showCapital = $request->user()->can('products.capital.view');
             $query = $this->loanQuery($product, $location, $filters['keyword'], $showCapital);
             $fields = ['lent_filled', 'lent_empty', 'borrowed_filled', 'borrowed_empty'];
-            $summary = DB::query()->fromSub((clone $query)->toBase(), 'loan_summary')
+            $summary = DB::query()->fromSub(clone $query, 'loan_summary')
                 ->selectRaw(implode(', ', array_map(fn (string $field): string => "COALESCE(SUM($field), 0) as $field", $fields)));
             if ($showCapital) {
                 $summary->selectRaw('COALESCE(SUM(capital), 0) as capital');
@@ -177,7 +178,7 @@ class ProductController extends Controller
                 $props['loanTotals']['capital'] = (string) $summary->capital;
             }
             $rows = $query->orderBy('partners.name')->orderBy('partners.id')->paginate($filters['per_page'])->withQueryString();
-            $rows->through(function (OpeningStockDetail $row) use ($fields, $showCapital): array {
+            $rows->through(function (object $row) use ($fields, $showCapital): array {
                 $data = ['id' => $row->uuid, 'label' => $row->name, 'stock' => array_map(fn (string $field): int => (int) $row->$field, $fields)];
                 if ($showCapital) {
                     $data['capital'] = (string) $row->capital;
@@ -262,8 +263,9 @@ class ProductController extends Controller
     private function batchSource(StockBatch $batch): string
     {
         $source = match (true) {
-            $batch->owner_partner_id !== null => 'Saldo awal · Dipinjam dari '.($batch->ownerPartner?->name ?? 'mitra'),
-            $batch->receipt !== null => $batch->receipt->line->purchase->number,
+            $batch->owner_partner_id !== null => ($batch->receipt?->line->purchase->number ?? ($batch->opening_stock_detail_id ? 'Saldo awal' : 'Pinjaman')).' · Dipinjam dari '.($batch->ownerPartner?->name ?? 'mitra'),
+            $batch->receipt !== null => $batch->receipt->line->purchase->optionLabel(),
+            str_starts_with($batch->code, 'PT-') => 'Alih kepemilikan setelah pengembalian pinjaman',
             $batch->stock_adjustment_id !== null => 'Koreksi stok · belum dinilai',
             $batch->customer_replacement_id !== null => 'Bocor pelanggan · belum dinilai',
             $batch->sale_return_id !== null => 'Retur penjualan · belum dinilai',
@@ -279,6 +281,9 @@ class ProductController extends Controller
     private function movementTitle(StockMovement $movement): string
     {
         return match (true) {
+            $movement->type === 'purchase_borrow' => 'Pembelian · Meminjam dari mitra',
+            $movement->type === 'loan_transfer' => 'Alih kepemilikan setelah pengembalian pinjaman',
+            $movement->type === 'cylinder_return' => 'Pengembalian tabung ke mitra',
             $movement->type === 'opening_borrow_in' => 'Saldo awal · Meminjam dari mitra',
             $movement->type === 'opening_loan_out' => 'Saldo awal · Meminjamkan ke mitra',
             $movement->stock_adjustment_id !== null => 'Koreksi stok aktual',
@@ -303,7 +308,7 @@ class ProductController extends Controller
     private function loanSummary(Product $product, array $locationIds): array
     {
         $fields = ['borrowed_filled', 'borrowed_empty', 'lent_filled', 'lent_empty'];
-        $summary = DB::query()->fromSub($this->loanQuery($product, $locationIds, '', false)->toBase(), 'loan_summary')
+        $summary = DB::query()->fromSub($this->loanQuery($product, $locationIds, '', false), 'loan_summary')
             ->selectRaw(implode(', ', array_map(fn (string $field): string => "COALESCE(SUM($field), 0) as $field", $fields)))
             ->first();
 
@@ -313,26 +318,46 @@ class ProductController extends Controller
         ];
     }
 
-    private function loanQuery(Product $product, string|array|null $location, string $keyword, bool $showCapital): Builder
+    private function loanBalances(string|array|null $location, ?Product $product = null): QueryBuilder
     {
-        $query = OpeningStockDetail::query()
+        $lent = OpeningStockDetail::query()
             ->join('opening_stock_entries', 'opening_stock_entries.id', '=', 'opening_stock_details.opening_stock_entry_id')
             ->join('opening_stocks', 'opening_stocks.id', '=', 'opening_stock_entries.opening_stock_id')
-            ->join('partners', 'partners.id', '=', 'opening_stock_details.partner_id')
-            ->where('opening_stocks.product_id', $product->id)->whereNotNull('opening_stocks.approved_at')
-            ->whereIn('opening_stock_details.purchase_mode', ['borrow', 'lend'])
-            ->when($location, fn (Builder $query) => $query->whereIn('opening_stock_entries.location_id', Location::whereIn('uuid', (array) $location)->select('id')))
-            ->when($keyword !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('partners.name', 'like', '%'.$keyword.'%')->orWhere('partners.code', 'like', '%'.$keyword.'%')))
+            ->whereNotNull('opening_stocks.approved_at')
+            ->where('opening_stock_details.purchase_mode', 'lend')
+            ->select(['opening_stocks.product_id', 'opening_stock_details.partner_id', 'opening_stock_details.condition', 'opening_stock_details.quantity', 'opening_stock_details.purchase_mode', 'opening_stock_details.id as detail_id']);
+        $borrowed = DB::table('cylinder_loans')
+            ->where('active', true)->where('remaining', '>', 0)
+            ->select(['product_id', 'partner_id', 'condition', 'remaining as quantity'])
+            ->selectRaw('? as purchase_mode, NULL as detail_id', ['borrow']);
+        if ($product) {
+            $lent->where('opening_stocks.product_id', $product->id);
+            $borrowed->where('product_id', $product->id);
+        }
+        if ($location) {
+            $ids = Location::whereIn('uuid', (array) $location)->select('id');
+            $lent->whereIn('opening_stock_entries.location_id', $ids);
+            $borrowed->whereIn('location_id', $ids);
+        }
+
+        return DB::query()->fromSub($lent->toBase()->unionAll($borrowed), 'balances');
+    }
+
+    private function loanQuery(Product $product, string|array|null $location, string $keyword, bool $showCapital): QueryBuilder
+    {
+        $query = $this->loanBalances($location, $product)
+            ->join('partners', 'partners.id', '=', 'balances.partner_id')
+            ->when($keyword !== '', fn (QueryBuilder $query) => $query->where(fn (QueryBuilder $query) => $query->where('partners.name', 'like', '%'.$keyword.'%')->orWhere('partners.code', 'like', '%'.$keyword.'%')))
             ->select(['partners.id', 'partners.uuid', 'partners.name'])
             ->groupBy('partners.id', 'partners.uuid', 'partners.name');
         foreach (['lend' => 'lent', 'borrow' => 'borrowed'] as $mode => $prefix) {
             foreach (['filled', 'empty'] as $condition) {
-                $query->selectRaw("SUM(CASE WHEN opening_stock_details.purchase_mode = ? AND opening_stock_details.condition = ? THEN opening_stock_details.quantity ELSE 0 END) as {$prefix}_{$condition}", [$mode, $condition]);
+                $query->selectRaw("SUM(CASE WHEN balances.purchase_mode = ? AND balances.condition = ? THEN balances.quantity ELSE 0 END) as {$prefix}_{$condition}", [$mode, $condition]);
             }
         }
         if ($showCapital) {
             $allocations = OpeningStockLoanAllocation::select('opening_stock_detail_id')->selectRaw('SUM(capital) as capital')->groupBy('opening_stock_detail_id');
-            $query->leftJoinSub($allocations, 'loan_capitals', 'loan_capitals.opening_stock_detail_id', '=', 'opening_stock_details.id')
+            $query->leftJoinSub($allocations, 'loan_capitals', 'loan_capitals.opening_stock_detail_id', '=', 'balances.detail_id')
                 ->selectRaw('SUM(COALESCE(loan_capitals.capital, 0)) as capital');
         }
 
