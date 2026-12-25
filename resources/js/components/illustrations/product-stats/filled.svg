@@ -1,0 +1,47 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="product-stat-0">
+            <stop offset="0" stop-color="var(--plus)" />
+            <stop offset="0.333" stop-color="var(--primary)" />
+            <stop offset="0.667" stop-color="var(--primary-active)" />
+            <stop offset="1" stop-color="var(--plus)" />
+        </linearGradient>
+        <linearGradient id="product-stat-3">
+            <stop offset="0" stop-color="var(--primary-active)" />
+            <stop offset="0.2" stop-color="var(--primary-disabled)" />
+            <stop offset="0.4" stop-color="var(--primary)" />
+            <stop offset="0.6" stop-color="var(--primary-active)" />
+            <stop offset="0.8" stop-color="var(--plus)" />
+            <stop offset="1" stop-color="var(--primary-active)" />
+        </linearGradient>
+        <linearGradient id="product-stat-5">
+            <stop offset="0" stop-color="var(--muted-foreground)" />
+            <stop offset="0.333" stop-color="var(--background)" />
+            <stop offset="0.667" stop-color="var(--border-strong)" />
+            <stop offset="1" stop-color="var(--muted-foreground)" />
+        </linearGradient>
+        <linearGradient id="product-stat-6">
+            <stop offset="0" stop-color="var(--primary-disabled)" />
+            <stop offset="0.5" stop-color="var(--primary)" />
+            <stop offset="1" stop-color="var(--primary-active)" />
+        </linearGradient>
+        <linearGradient id="product-stat-9" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--background)" />
+            <stop offset="0.333" stop-color="var(--primary-disabled)" />
+            <stop offset="0.667" stop-color="var(--primary-disabled)" />
+            <stop offset="1" stop-color="var(--foreground)" />
+        </linearGradient>
+    </defs>
+    <path d="M36 101H92Q96 104 96 116C96 127 32 127 32 116Q32 104 36 101Z" fill="url(#product-stat-0)" />
+    <path d="M34 106C44 113 84 113 94 106L93 101H35Z" fill="var(--foreground)" opacity="0.38" />
+    <path d="M39 10Q64 15 89 10L85 18Q64 23 43 18Z" fill="url(#product-stat-0)" />
+    <path d="M38 39L37 9Q37 3 43 4L49 35Z" fill="url(#product-stat-3)" />
+    <path d="M79 35L85 4Q91 3 91 9L90 39Z" fill="url(#product-stat-0)" />
+    <path d="M57 32V22H71V32Z" fill="url(#product-stat-5)" />
+    <path d="M55 25V21Q55 19 58 19H70Q73 19 73 21V25Z" fill="url(#product-stat-6)" />
+    <path d="M35 11Q31 7 39 4Q43 2 44 7Q64 12 84 7Q85 2 89 4Q97 7 93 11Q64 20 35 11Z" fill="url(#product-stat-3)" />
+    <path d="M33 46C33 22 95 22 95 46V99C95 115 33 115 33 99Z" fill="url(#product-stat-3)" />
+    <path d="M33 46C33 22 95 22 95 46V99C95 115 33 115 33 99Z" fill="url(#product-stat-9)" opacity="0.26" />
+    <path d="M34 48C35 25 89 23 94 44C84 31 46 30 34 48Z" fill="var(--background)" opacity="0.57" />
+    <path d="M33 90C35 107 93 107 95 90V99C95 115 33 115 33 99Z" fill="var(--plus)" opacity="0.28" />
+</svg>

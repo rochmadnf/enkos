@@ -1,0 +1,47 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="product-stat-paper" x2="0.25" y2="1">
+            <stop offset="0" stop-color="var(--primary-disabled)" />
+            <stop offset="0.5" stop-color="var(--primary)" />
+            <stop offset="1" stop-color="var(--primary-active)" />
+        </linearGradient>
+        <linearGradient id="product-stat-edge" x2="0.25" y2="1">
+            <stop offset="0" stop-color="var(--primary-active)" />
+            <stop offset="1" stop-color="var(--plus)" />
+        </linearGradient>
+        <linearGradient id="product-stat-band" x2="0.25" y2="1">
+            <stop offset="0" stop-color="var(--background)" />
+            <stop offset="1" stop-color="var(--border-strong)" />
+        </linearGradient>
+        <linearGradient id="product-stat-coin">
+            <stop offset="0" stop-color="var(--warning)" />
+            <stop offset="0.333" stop-color="var(--background)" />
+            <stop offset="0.667" stop-color="var(--warning)" />
+            <stop offset="1" stop-color="var(--destructive)" />
+        </linearGradient>
+        <linearGradient id="product-stat-face" x2="0.25" y2="1">
+            <stop offset="0" stop-color="var(--background)" />
+            <stop offset="1" stop-color="var(--warning)" />
+        </linearGradient>
+        <linearGradient id="product-stat-stamp" x2="0.25" y2="1">
+            <stop offset="0" stop-color="var(--primary-disabled)" />
+            <stop offset="1" stop-color="var(--primary)" />
+        </linearGradient>
+    </defs>
+    <path d="M5 64L67 46L110 65V75Q110 79 104 81L49 100Q44 102 39 99L8 82Q5 80 5 76Z" fill="url(#product-stat-edge)" />
+    <path d="M8 61L65 42Q69 40 74 43L107 60Q114 64 106 68L48 88Q44 90 39 87L8 70Q1 65 8 61Z" fill="url(#product-stat-paper)" />
+    <path d="M5 51L67 33L110 52V62Q110 66 104 68L49 87Q44 89 39 86L8 69Q5 67 5 63Z" fill="url(#product-stat-edge)" />
+    <path d="M8 48L65 29Q69 27 74 30L107 47Q114 51 106 55L48 75Q44 77 39 74L8 57Q1 52 8 48Z" fill="url(#product-stat-paper)" />
+    <path d="M5 38L67 20L110 39V49Q110 53 104 55L49 74Q44 76 39 73L8 56Q5 54 5 50Z" fill="url(#product-stat-edge)" />
+    <path d="M8 35L65 16Q69 14 74 17L107 34Q114 38 106 42L48 62Q44 64 39 61L8 44Q1 39 8 35Z" fill="url(#product-stat-paper)" />
+    <path d="M20 39L69 22L96 36L46 54Z" fill="url(#product-stat-stamp)" />
+    <path d="M34 26L53 20L91 41L71 48Z" fill="url(#product-stat-band)" />
+    <path d="M71 48L91 41V79L71 86Z" fill="var(--border-strong)" />
+    <path d="M68 94H123V105C123 121 68 121 68 105Z" fill="url(#product-stat-coin)" />
+    <path d="M68 94C68 78 123 78 123 94C123 110 68 110 68 94Z" fill="url(#product-stat-face)" />
+    <path d="M68 80H123V91C123 107 68 107 68 91Z" fill="url(#product-stat-coin)" />
+    <path d="M68 80C68 64 123 64 123 80C123 96 68 96 68 80Z" fill="url(#product-stat-face)" />
+    <path d="M68 66H123V77C123 93 68 93 68 77Z" fill="url(#product-stat-coin)" />
+    <path d="M68 66C68 50 123 50 123 66C123 82 68 82 68 66Z" fill="url(#product-stat-face)" />
+    <path d="M78 66C78 57 113 57 113 66C113 75 78 75 78 66Z" fill="var(--warning)" />
+</svg>
