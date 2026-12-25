@@ -34,8 +34,10 @@ class SaveDeliveryRequest extends FormRequest
             'stops.*.lines' => FluentRule::array(label: 'Rincian muatan')->required()->min(1)->max(100),
             'stops.*.lines.*.id' => FluentRule::uuid('Identitas rincian')->required()->distinct(),
             'stops.*.lines.*.product_id' => FluentRule::uuid('Produk')->required()->exists('products', 'uuid'),
-            'stops.*.lines.*.kind' => FluentRule::string('Jenis muatan')->required()->in(['refill', 'new', 'storage']),
+            'stops.*.lines.*.kind' => FluentRule::string('Jenis muatan')->required()->in(['refill', 'new', 'storage', 'loan_return']),
             'stops.*.lines.*.condition' => FluentRule::string('Kondisi barang')->required()->in(['filled', 'empty', 'damaged']),
+            'stops.*.lines.*.loan_id' => FluentRule::uuid('Pinjaman tabung')->nullable(),
+            'stops.*.lines.*.loan_empty' => FluentRule::integer('Rencana kosong')->min(0)->max(1000000),
             'stops.*.lines.*.quantity' => FluentRule::integer('Jumlah barang')->required()->min(1)->max(1000000),
         ];
     }

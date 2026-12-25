@@ -32,6 +32,7 @@ class SaveDelivery
             }
             if ($delivery) {
                 $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+                abort_if(! $actor->hasRole('Owner') && $delivery->stops()->whereHas('lines', fn ($q) => $q->where('kind', 'loan_return'))->exists(), 403);
                 if ($delivery->departed_at) {
                     $this->invalid('delivery', 'Pengiriman yang sudah berangkat tidak dapat diubah.');
                 }
@@ -64,22 +65,24 @@ class SaveDelivery
                 }
                 $delivery->stops()->delete();
             }
+            $planned = [];
             foreach ($data['stops'] as $index => $row) {
                 $partner = empty($row['partner_id']) ? null : Partner::where('uuid', $row['partner_id'])->where('is_active', true)->lockForUpdate()->first();
                 $location = empty($row['location_id']) ? null : Location::where('uuid', $row['location_id'])->where('type', 'warehouse')->lockForUpdate()->first();
                 if (($partner === null) === ($location === null)) {
                     $this->invalid("stops.$index.partner_id", 'Pilih satu tujuan: Mitra atau gudang.');
                 }
-                if ($partner && empty($row['due_date'])) {
+                $requiresDueDate = $partner && collect($row['lines'])->contains(fn ($line) => $line['kind'] !== 'loan_return');
+                if ($requiresDueDate && empty($row['due_date'])) {
                     $this->invalid("stops.$index.due_date", 'Jatuh tempo wajib diisi untuk tagihan Mitra.');
                 }
-                if ($partner && $row['due_date'] < $data['departure_date']) {
+                if ($requiresDueDate && $row['due_date'] < $data['departure_date']) {
                     $this->invalid("stops.$index.due_date", 'Jatuh tempo tidak boleh sebelum keberangkatan.');
                 }
                 if (DeliveryStop::where('uuid', $row['id'])->exists()) {
                     $this->invalid("stops.$index.partner_id", 'Identitas tujuan sudah digunakan. Muat ulang formulir.');
                 }
-                $stop = $delivery->stops()->create(['uuid' => $row['id'], 'partner_id' => $partner?->id, 'location_id' => $location?->id, 'name' => ($partner ?? $location)->name, 'address' => ($partner ?? $location)->address, 'due_date' => $partner ? $row['due_date'] : null, 'position' => $index]);
+                $stop = $delivery->stops()->create(['uuid' => $row['id'], 'partner_id' => $partner?->id, 'location_id' => $location?->id, 'name' => ($partner ?? $location)->name, 'address' => ($partner ?? $location)->address, 'due_date' => $requiresDueDate ? $row['due_date'] : null, 'position' => $index]);
                 foreach ($row['lines'] as $i => $line) {
                     if (($partner && $line['kind'] === 'storage') || ($location && $line['kind'] !== 'storage') || ($partner && $line['condition'] !== 'filled')) {
                         $this->invalid("stops.$index.lines.$i.kind", 'Jenis dan kondisi barang tidak sesuai tujuan.');
@@ -88,7 +91,15 @@ class SaveDelivery
                         $this->invalid("stops.$index.lines.$i.product_id", 'Identitas rincian sudah digunakan. Muat ulang formulir.');
                     }
                     $product = Product::where('uuid', $line['product_id'])->lockForUpdate()->firstOrFail();
-                    $stop->lines()->create(['uuid' => $line['id'], 'product_id' => $product->id, 'kind' => $line['kind'], 'condition' => $line['condition'], 'quantity' => $line['quantity']]);
+                    $loan = $line['kind'] === 'loan_return';
+                    $empty = (int) ($line['loan_empty'] ?? 0);
+                    if ($empty > $line['quantity'] || (! $loan && $empty)) {
+                        $this->invalid("stops.$index.lines.$i.loan_empty", 'Jumlah kosong tidak sesuai rencana.');
+                    }
+                    $saved = $stop->lines()->create(['loan_uuid' => $loan ? ($line['loan_id'] ?? null) : null, 'loan_empty' => $empty, 'uuid' => $line['id'], 'product_id' => $product->id, 'kind' => $line['kind'], 'condition' => $line['condition'], 'quantity' => $line['quantity']]);
+                    if ($loan) {
+                        DeliveryLoans::check($delivery, $stop, $saved, $actor, $planned, "stops.$index.lines.$i.loan_id");
+                    }
                 }
             }
 
@@ -103,6 +114,9 @@ class SaveDelivery
             $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
             if ($delivery->departed_at) {
                 return;
+            }
+            if ($delivery->purchase_id !== $purchase?->id) {
+                $this->invalid('purchase_id', 'Sumber pengiriman berubah. Muat ulang rincian.');
             }
             if ($delivery->departure_date->isFuture()) {
                 $this->invalid('departure_date', 'Belum waktunya mengesahkan keberangkatan.');
@@ -122,15 +136,18 @@ class SaveDelivery
                     $this->invalid('stops', 'Mitra tidak aktif atau gudang tujuan berubah.');
                 }
             }
-            $lines = DeliveryLine::whereHas('stop', fn ($q) => $q->where('delivery_id', $delivery->id))->orderBy('id')->get();
+            $lines = DeliveryLine::with('stop')->whereHas('stop', fn ($q) => $q->where('delivery_id', $delivery->id))->orderBy('id')->get();
             $products = Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
             $prices = ProductPrice::latestPerProduct()->whereIn('product_prices.product_id', $products->pluck('id'))->orderBy('product_prices.product_id')->lockForUpdate()->get()->keyBy('product_id');
             if ($lines->isEmpty()) {
                 $this->invalid('stops', 'Isi minimal satu tujuan dan produk.');
             }
             $invoiceTotals = [];
+            $planned = [];
             foreach ($lines as $line) {
-                if ($line->kind !== 'storage') {
+                if ($line->kind === 'loan_return') {
+                    DeliveryLoans::check($delivery, $line->stop, $line, $actor, $planned, 'stops');
+                } elseif ($line->kind !== 'storage') {
                     $price = $prices->get($line->product_id);
                     if (! $price) {
                         $this->invalid('stops', 'Tetapkan harga aktif produk sebelum berangkat.');
@@ -144,14 +161,17 @@ class SaveDelivery
                     $invoiceTotals[$line->delivery_stop_id] = $currentTotal + $unit * $line->quantity;
                 }
                 if (! $purchase) {
-                    $this->allocate($delivery, $line, $actor, $delivery->origin_id, 'location', true);
+                    $this->allocate($delivery, $line, $actor, $delivery->origin_id, 'location', true, $line->quantity - $line->loan_empty, $line->condition);
+                    if ($line->loan_empty) {
+                        $this->allocate($delivery, $line, $actor, $delivery->origin_id, 'location', true, $line->loan_empty, 'empty');
+                    }
                 }
             }
             if ($purchase) {
                 foreach ($lines->groupBy('product_id') as $product => $rows) {
                     $planned = $purchase->lines()->where('product_id', $product)->get()->sum(fn ($l) => $l->empty + $l->damaged + $l->added);
                     if ($rows->contains(fn ($l) => $l->condition !== 'filled') || $rows->sum('quantity') > $planned) {
-                        $this->invalid('stops', 'Muatan gabungan harus barang isi dan tidak melebihi rencana penerimaan produk.');
+                        $this->invalid('stops', 'Muatan gabungan tidak sesuai kondisi atau melebihi rencana penerimaan produk.');
                     }
                 }
             }
@@ -159,29 +179,32 @@ class SaveDelivery
         }, attempts: 3);
     }
 
-    public function allocate(Delivery $delivery, DeliveryLine $line, User $actor, int $location, string $whereabouts, bool $move, ?int $quantity = null): void
+    public function allocate(Delivery $delivery, DeliveryLine $line, User $actor, int $location, string $whereabouts, bool $move, int $quantity, string $condition): void
     {
-        $remaining = $quantity ?? $line->quantity;
+        $remaining = $quantity;
         if ($remaining === 0) {
             return;
         }
-        $balances = StockBalance::with('batch')->where('location_id', $location)->where('whereabouts', $whereabouts)->where('condition', $line->condition)->where('quantity', '>', 0)
+        $balances = StockBalance::with('batch')->where('location_id', $location)->where('whereabouts', $whereabouts)->where('condition', $condition)->where('quantity', '>', 0)
             ->whereHas('batch', function ($q) use ($delivery, $line): void {
                 $q->where('product_id', $line->product_id);
+                if ($line->kind === 'loan_return') {
+                    $q->where(fn ($stock) => $stock->where(fn ($own) => $own->whereNull('cylinder_loan_id')->whereNull('owner_partner_id'))->orWhereIn('cylinder_loan_id', DB::table('cylinder_loans')->where('uuid', $line->loan_uuid)->select('id')));
+                }
                 if ($delivery->purchase_id) {
                     $q->whereHas('receipt.line', fn ($q) => $q->where('purchase_id', $delivery->purchase_id));
                 }
-            })->join('stock_batches', 'stock_batches.id', '=', 'stock_balances.stock_batch_id')->orderBy('stock_batches.received_date')->orderBy('stock_batches.id')->select('stock_balances.*')->lockForUpdate()->get();
+            })->join('stock_batches', 'stock_batches.id', '=', 'stock_balances.stock_batch_id')->when($line->kind === 'loan_return', fn ($query) => $query->orderByRaw('CASE WHEN stock_batches.cylinder_loan_id IS NULL THEN 1 ELSE 0 END'))->orderBy('stock_batches.received_date')->orderBy('stock_batches.id')->select('stock_balances.*')->lockForUpdate()->get();
         foreach ($balances as $balance) {
-            $reserved = $move ? 0 : (int) DB::table('delivery_allocations')->join('delivery_lines', 'delivery_lines.id', '=', 'delivery_allocations.delivery_line_id')->join('delivery_stops', 'delivery_stops.id', '=', 'delivery_lines.delivery_stop_id')->where('delivery_stops.delivery_id', $delivery->id)->where('stock_batch_id', $balance->stock_batch_id)->where('delivery_lines.condition', $line->condition)->selectRaw('COALESCE(SUM(delivery_allocations.quantity - consumed - returned), 0) as remaining')->value('remaining');
+            $reserved = $move ? 0 : (int) DB::table('delivery_allocations')->join('delivery_lines', 'delivery_lines.id', '=', 'delivery_allocations.delivery_line_id')->join('delivery_stops', 'delivery_stops.id', '=', 'delivery_lines.delivery_stop_id')->where('delivery_stops.delivery_id', $delivery->id)->where('stock_batch_id', $balance->stock_batch_id)->whereRaw('COALESCE(delivery_allocations.condition, delivery_lines.condition) = ?', [$condition])->selectRaw('COALESCE(SUM(delivery_allocations.quantity - consumed - returned), 0) as remaining')->value('remaining');
             $take = min($remaining, max(0, $balance->quantity - $reserved));
             if ($take === 0) {
                 continue;
             }
-            $allocation = $line->allocations()->create(['stock_batch_id' => $balance->stock_batch_id, 'quantity' => $take]);
+            $allocation = $line->allocations()->create(['stock_batch_id' => $balance->stock_batch_id, 'condition' => $condition, 'quantity' => $take]);
             if ($move) {
-                $this->move($delivery, $actor, $balance->stock_batch_id, $location, $line->condition, 'location', -$take, 'delivery_departure', 'out:'.$allocation->id);
-                $this->move($delivery, $actor, $balance->stock_batch_id, $delivery->truck_id, $line->condition, 'transit', $take, 'delivery_departure', 'transit:'.$allocation->id);
+                $this->move($delivery, $actor, $balance->stock_batch_id, $location, $condition, 'location', -$take, 'delivery_departure', 'out:'.$allocation->id);
+                $this->move($delivery, $actor, $balance->stock_batch_id, $delivery->truck_id, $condition, 'transit', $take, 'delivery_departure', 'transit:'.$allocation->id);
             }
             $remaining -= $take;
             if ($remaining === 0) {

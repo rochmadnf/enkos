@@ -91,6 +91,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::post('/deliveries/{delivery}/corrections/report', [DeliveryController::class, 'correctReport'])->name('deliveries.corrections.report');
         Route::post('/deliveries/{delivery}/corrections/receipt', [DeliveryController::class, 'correctReceipt'])->name('deliveries.corrections.receipt');
         Route::post('/deliveries/{delivery}/depart', [DeliveryController::class, 'depart'])->name('deliveries.depart')->can('deliveries.approve');
+        Route::post('/deliveries/{delivery}/loan-approval', [DeliveryController::class, 'approveLoan'])->name('deliveries.approveLoan');
         Route::post('/deliveries/{delivery}/recovery', [DeliveryController::class, 'recover'])->name('deliveries.recover');
         Route::put('/deliveries/{delivery}/return', [DeliveryController::class, 'saveReturn'])->name('deliveries.return');
     });

@@ -10,7 +10,7 @@ import { useValibotForm } from '@/hooks/use-valibot-form';
 import { focusFirstError, validate } from '@/lib/validation';
 import { validateDeliveryReport, type OfflineDeliveryInput, type OfflineDeliveryTask } from '@/lib/delivery-offline';
 import { RecoverySchema, CorrectionSchema } from '@/schemas/delivery';
-import { conditions, kinds } from './components';
+import { conditions, kinds, loanPlan } from './components';
 export function ReportEditor({
     task,
     stop,
@@ -28,7 +28,7 @@ export function ReportEditor({
         recipient: string;
         occurred_at: string;
         note: string;
-        lines: { line_id: string; received: number; returned_empty: number }[];
+        lines: { line_id: string; received: number; returned_empty: number; loan_empty?: number }[];
     };
     onSave: (input: OfflineDeliveryInput, reason: string) => Promise<void>;
     onClose: () => void;
@@ -42,7 +42,16 @@ export function ReportEditor({
         recovery_reason: recovery || correction ? '' : 'Laporan supir',
         lines: stop.lines.map((l) => ({
             line_id: l.id,
-            received: String(initial?.lines.find((row) => row.line_id === l.id)?.received ?? l.quantity),
+            received: String(
+                initial?.lines.find((row) => row.line_id === l.id)?.received ?? l.quantity - (l.loan_empty ?? 0),
+            ),
+            ...(l.kind === 'loan_return'
+                ? {
+                      loan_empty: String(
+                          initial?.lines.find((row) => row.line_id === l.id)?.loan_empty ?? l.loan_empty ?? 0,
+                      ),
+                  }
+                : {}),
             returned_empty: String(
                 initial?.lines.find((row) => row.line_id === l.id)?.returned_empty ??
                     (l.kind === 'refill' ? l.quantity : 0),
@@ -52,7 +61,7 @@ export function ReportEditor({
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
     const errors = form.errors as Record<string, string | undefined>;
-    const setLine = (i: number, key: 'received' | 'returned_empty', value: string) =>
+    const setLine = (i: number, key: 'received' | 'returned_empty' | 'loan_empty', value: string) =>
         form.setData(
             'lines',
             form.data.lines.map((l, j) => (j === i ? { ...l, [key]: value } : l)),
@@ -82,12 +91,19 @@ export function ReportEditor({
                         const fields: Record<string, string> = {};
                         check.data.lines.forEach((row, i) => {
                             const plan = stop.lines.find((line) => line.id === row.line_id);
-                            if (!plan || row.received > plan.quantity)
+                            const quantity = row.received + (row.loan_empty ?? 0);
+                            if (!plan || quantity > plan.quantity)
                                 fields[`lines.${i}.received`] = 'Jumlah diterima melebihi rencana tugas.';
+                            if (plan?.kind === 'loan_return' && task.combined === false) {
+                                if ((row.loan_empty ?? 0) > (plan.loan_empty ?? 0))
+                                    fields[`lines.${i}.loan_empty`] = 'Jumlah tabung kosong melebihi muatan tugas.';
+                                if (row.received > plan.quantity - (plan.loan_empty ?? 0))
+                                    fields[`lines.${i}.received`] = 'Jumlah tabung isi melebihi muatan tugas.';
+                            }
                             if (plan && row.returned_empty !== (plan.kind === 'refill' ? row.received : 0))
                                 fields[`lines.${i}.returned_empty`] =
                                     'Tabung kosong wajib sesuai refill dengan ukuran yang sama.';
-                            if (plan && row.received < plan.quantity && !check.data.note.trim())
+                            if (plan && quantity < plan.quantity && !check.data.note.trim())
                                 fields.note = 'Catatan sisa barang wajib diisi.';
                         });
                         if (Object.keys(fields).length) {
@@ -135,19 +151,32 @@ export function ReportEditor({
                             <div key={l.id} className="flex flex-col gap-4 rounded-md border border-border p-4">
                                 <p className="type-title-md">
                                     {l.product} · {kinds[l.kind]}
-                                    {l.condition ? ` · ${conditions[l.condition]}` : ''}
+                                    {l.kind !== 'loan_return' && l.condition ? ` · ${conditions[l.condition]}` : ''}
                                 </p>
-                                <p className="type-body-sm">Rencana {l.quantity} tabung</p>
+                                <p className="type-body-sm">
+                                    {l.kind === 'loan_return' ? loanPlan(l) : `Rencana ${l.quantity} tabung`}
+                                </p>
                                 <div className="grid gap-4 md:grid-cols-2">
                                     <QuantityField
                                         id={`lines.${i}.received`}
                                         name={`lines.${i}.received`}
-                                        label="Jumlah diterima"
+                                        label={l.kind === 'loan_return' ? 'Pengembalian isi' : 'Jumlah diterima'}
                                         value={form.data.lines[i].received}
                                         onValueChange={(value) => setLine(i, 'received', value)}
                                         error={errors[`lines.${i}.received`]}
                                         required
                                     />
+                                    {l.kind === 'loan_return' && (
+                                        <QuantityField
+                                            id={`lines.${i}.loan_empty`}
+                                            name={`lines.${i}.loan_empty`}
+                                            label="Pengembalian kosong"
+                                            value={form.data.lines[i].loan_empty ?? ''}
+                                            onValueChange={(value) => setLine(i, 'loan_empty', value)}
+                                            error={errors[`lines.${i}.loan_empty`]}
+                                            required
+                                        />
+                                    )}
                                     {l.kind === 'refill' && (
                                         <QuantityField
                                             id={`lines.${i}.returned_empty`}

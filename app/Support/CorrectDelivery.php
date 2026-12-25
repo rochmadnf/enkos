@@ -36,7 +36,7 @@ class CorrectDelivery
             }
             $this->reports->validate($delivery, $stop, $payload);
             DeliveryCorrection::create(['submission_id' => $data['submission_id'], 'delivery_id' => $delivery->id, 'delivery_report_id' => $report->id, 'before_payload' => $report->payload, 'after_payload' => $payload, 'reason' => $data['reason'], 'created_by' => $actor->id]);
-            $report->update(['payload' => $payload, 'occurred_at' => CarbonImmutable::parse($payload['occurred_at'])->setTimezone(config('app.timezone')), 'status' => 'waiting_receipt', 'message' => 'Laporan dikoreksi owner; menunggu penerimaan.']);
+            $report->update(['payload' => $payload, 'occurred_at' => CarbonImmutable::parse($payload['occurred_at'])->setTimezone(config('app.timezone')), 'status' => 'waiting_receipt', 'approval_token' => null, 'message' => 'Laporan dikoreksi owner; menunggu penerimaan.']);
             if (! $delivery->purchase_id || $delivery->purchase->received_at) {
                 $this->process($delivery, $report, $actor);
             }

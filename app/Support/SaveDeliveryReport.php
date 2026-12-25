@@ -11,6 +11,7 @@ use App\Models\MasterData\StockBatch;
 use App\Models\MasterData\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SaveDeliveryReport
@@ -53,7 +54,7 @@ class SaveDeliveryReport
                 try {
                     DB::transaction(fn () => $this->process($delivery, $report, $actor));
                 } catch (ValidationException $e) {
-                    $report->refresh()->update(['status' => 'conflict', 'message' => 'Penerimaan aktual tidak mencukupi laporan. Tinjau selisih bersama supir; tagihan belum dibentuk.']);
+                    $report->refresh()->update(['status' => 'conflict', 'message' => 'Periksa stok aktual dan sisa pinjaman bersama supir. Laporan belum diproses.']);
                 }
             }
 
@@ -64,7 +65,7 @@ class SaveDeliveryReport
     /** @param array<string,mixed> $data @return array<string,mixed> */
     public function payload(array $data): array
     {
-        $lines = array_map(fn ($l) => ['line_id' => $l['line_id'], 'received' => (int) $l['received'], 'returned_empty' => (int) $l['returned_empty']], $data['lines']);
+        $lines = array_map(fn ($l) => ['line_id' => $l['line_id'], 'received' => (int) $l['received'], 'returned_empty' => (int) $l['returned_empty'], ...(isset($l['loan_empty']) ? ['loan_empty' => (int) $l['loan_empty']] : [])], $data['lines']);
         usort($lines, fn ($a, $b) => strcmp($a['line_id'], $b['line_id']));
 
         return ['task_id' => $data['task_id'], 'stop_id' => $data['stop_id'], 'revision' => (int) $data['revision'], 'occurred_at' => $data['occurred_at'], 'recipient' => trim($data['recipient']), 'note' => trim($data['note'] ?? ''), 'lines' => $lines];
@@ -86,49 +87,110 @@ class SaveDeliveryReport
         }
         foreach ($data['lines'] as $i => $row) {
             $line = $lines->get($row['line_id']);
-            if (! $line || $row['received'] > $line->quantity) {
+            $quantity = $row['received'] + ($row['loan_empty'] ?? 0);
+            if (! $line || $quantity > $line->quantity) {
                 $this->invalid("lines.$i.received", 'Jumlah diterima melebihi rencana tujuan.');
+            }
+            if (isset($row['loan_empty']) !== ($line->kind === 'loan_return')) {
+                $this->invalid("lines.$i.loan_empty", 'Jumlah kosong harus diisi khusus untuk pengembalian pinjaman.');
+            }
+            if (! $delivery->purchase_id && $line->kind === 'loan_return') {
+                if ($row['loan_empty'] > $line->loan_empty) {
+                    $this->invalid("lines.$i.loan_empty", 'Jumlah tabung kosong melebihi muatan tugas.');
+                }
+                if ($row['received'] > $line->quantity - $line->loan_empty) {
+                    $this->invalid("lines.$i.received", 'Jumlah tabung isi melebihi muatan tugas.');
+                }
             }
             if ($row['returned_empty'] !== ($line->kind === 'refill' ? $row['received'] : 0)) {
                 $this->invalid("lines.$i.returned_empty", 'Tabung kosong wajib sesuai jumlah refill dengan ukuran yang sama.');
             }
-            if ($row['received'] < $line->quantity && $data['note'] === '') {
+            if ($quantity < $line->quantity && $data['note'] === '') {
                 $this->invalid('note', 'Catatan sisa barang wajib diisi.');
             }
         }
     }
 
-    public function process(Delivery $delivery, DeliveryReport $report, User $actor): void
+    /** @param array{stop_id:string,approval_token:string,due_date:string} $data */
+    public function approve(Delivery $delivery, User $actor, array $data): void
+    {
+        abort_unless($actor->hasRole('Owner'), 403);
+        DB::transaction(function () use ($delivery, $actor, $data): void {
+            $purchase = $delivery->purchase_id ? Purchase::whereKey($delivery->purchase_id)->lockForUpdate()->firstOrFail() : null;
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            $report = $delivery->stops()->where('uuid', $data['stop_id'])->firstOrFail()->report()->lockForUpdate()->firstOrFail();
+            if ($report->approval_token !== $data['approval_token']) {
+                $this->invalid('approval_token', 'Laporan berubah. Muat ulang dan periksa kembali sebelum mengesahkan.');
+            }
+            if ($report->status === 'accepted') {
+                if ($report->loan_due_date !== $data['due_date']) {
+                    $this->invalid('due_date', 'Laporan sudah disahkan dengan jatuh tempo berbeda.');
+                }
+
+                return;
+            }
+            if ($report->status !== 'waiting_owner' || $delivery->returned_at || ($purchase && ! $purchase->received_at)) {
+                $this->invalid('approval_token', 'Laporan belum dapat disahkan.');
+            }
+            if ($data['due_date'] < $report->occurred_at->format('Y-m-d')) {
+                $this->invalid('due_date', 'Jatuh tempo tidak boleh sebelum tanggal pengembalian.');
+            }
+            $this->process($delivery, $report, $actor, $data['due_date']);
+        }, attempts: 3);
+    }
+
+    public function process(Delivery $delivery, DeliveryReport $report, User $actor, ?string $dueDate = null): void
     {
         if ($report->status === 'accepted') {
             return;
         }
+        if (DeliveryLoans::needsApproval($report)) {
+            if ($dueDate === null) {
+                $report->update(['status' => 'waiting_owner', 'approval_token' => (string) Str::uuid(), 'message' => 'Laporan diterima. Menunggu pengesahan Owner.']);
+
+                return;
+            }
+            abort_unless($actor->hasRole('Owner'), 403);
+        }
         $stop = $report->stop;
         $total = 0;
         foreach ($report->payload['lines'] as $row) {
-            $line = $stop->lines()->where('uuid', $row['line_id'])->firstOrFail();
-            if ($delivery->purchase_id && ! $line->allocations()->exists()) {
-                $this->stock->allocate($delivery, $line, $actor, $delivery->truck_id, 'transit', false, $row['received']);
+            $line = $stop->lines->firstWhere('uuid', $row['line_id']);
+            $remaining = [$line->condition => $row['received']];
+            if ($line->kind === 'loan_return') {
+                $remaining['empty'] = $row['loan_empty'];
             }
-            $remaining = $row['received'];
+            if ($delivery->purchase_id && ! $line->allocations()->exists()) {
+                foreach ($remaining as $condition => $quantity) {
+                    $this->stock->allocate($delivery, $line, $actor, $delivery->truck_id, 'transit', false, $quantity, $condition);
+                }
+            }
             foreach ($line->allocations()->orderBy('id')->lockForUpdate()->get() as $allocation) {
-                $take = min($remaining, $allocation->quantity - $allocation->consumed - $allocation->returned);
+                $condition = $allocation->condition ?? $line->condition;
+                $take = min($remaining[$condition], $allocation->quantity - $allocation->consumed - $allocation->returned);
                 if ($take === 0) {
                     continue;
                 }
                 $date = $report->occurred_at->format('Y-m-d');
-                $this->stock->move($delivery, $actor, $allocation->stock_batch_id, $delivery->truck_id, $line->condition, 'transit', -$take, 'delivery_handover', 'report:'.$report->id.':'.$allocation->id.':out', $date);
+                $this->stock->move($delivery, $actor, $allocation->stock_batch_id, $delivery->truck_id, $condition, 'transit', -$take, 'delivery_handover', 'report:'.$report->id.':'.$allocation->id.':out', $date);
                 if ($line->kind === 'storage') {
                     $this->stock->move($delivery, $actor, $allocation->stock_batch_id, $stop->location_id, $line->condition, 'location', $take, 'delivery_storage', 'report:'.$report->id.':'.$allocation->id.':in', $date);
                 }
                 $allocation->update(['consumed' => $allocation->consumed + $take]);
-                $remaining -= $take;
-                if ($remaining === 0) {
+                $remaining[$condition] -= $take;
+                if (array_sum($remaining) === 0) {
                     break;
                 }
             }
-            if ($remaining > 0) {
+            if (array_sum($remaining) > 0) {
                 $this->invalid('lines', 'Penerimaan aktual belum mencukupi laporan penyerahan. Owner perlu meninjau selisih.');
+            }
+            if ($line->kind === 'loan_return') {
+                if ($row['received'] + $row['loan_empty'] > 0) {
+                    CylinderLoans::settle($line->loan_uuid, $delivery->truck_id, $row['received'], $row['loan_empty'], $report->occurred_at->format('Y-m-d'), $dueDate, $actor->id, 'delivery:'.$report->id.':'.$line->id, $line->id);
+                }
+
+                continue;
             }
             if ($row['returned_empty'] > 0) {
                 $batch = StockBatch::create(['code' => 'TK-'.$report->id.'-'.$line->id, 'delivery_report_id' => $report->id, 'product_id' => $line->product_id, 'received_date' => $report->occurred_at->format('Y-m-d'), 'filled' => 0, 'empty' => $row['returned_empty'], 'damaged' => 0, 'filled_capital' => 0, 'empty_capital' => null, 'damaged_capital' => 0]);
@@ -142,7 +204,7 @@ class SaveDeliveryReport
             $sale = Sale::create(['delivery_report_id' => $report->id, 'partner_id' => $stop->partner_id, 'delivered_at' => $report->occurred_at, 'due_date' => $stop->due_date, 'total' => $total]);
             foreach ($report->payload['lines'] as $row) {
                 $line = $stop->lines()->where('uuid', $row['line_id'])->firstOrFail();
-                if ($row['received'] === 0 || $line->kind === 'storage') {
+                if ($row['received'] === 0 || in_array($line->kind, ['storage', 'loan_return'], true)) {
                     continue;
                 }
                 $sold = $sale->lines()->create(['delivery_line_id' => $line->id, 'product_id' => $line->product_id, 'product_name' => $line->product->name, 'size' => $line->product->size, 'kind' => $line->kind, 'quantity' => $row['received'], 'unit_price' => $line->unit_price, 'product_price_id' => $line->product_price_id]);
@@ -151,6 +213,7 @@ class SaveDeliveryReport
                 }
             }
         }
+        $report->forceFill(['loan_due_date' => $dueDate]);
         $report->update(['status' => 'accepted', 'processed_at' => now(), 'message' => null]);
     }
 
@@ -165,7 +228,7 @@ class SaveDeliveryReport
                 try {
                     DB::transaction(fn () => $this->process($delivery, $report, $actor));
                 } catch (ValidationException $e) {
-                    $report->refresh()->update(['status' => 'conflict', 'message' => 'Penerimaan aktual tidak mencukupi laporan. Tinjau selisih bersama supir; tagihan belum dibentuk.']);
+                    $report->refresh()->update(['status' => 'conflict', 'message' => 'Periksa stok aktual dan sisa pinjaman bersama supir. Laporan belum diproses.']);
                 }
             }
         }

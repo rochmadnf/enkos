@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'delivery_stop_id', 'product_id', 'kind', 'condition', 'quantity', 'product_price_id', 'unit_price'])]
+#[Fillable(['uuid', 'loan_uuid', 'loan_empty', 'delivery_stop_id', 'product_id', 'kind', 'condition', 'quantity', 'product_price_id', 'unit_price'])]
 class DeliveryLine extends Model
 {
     use HasUuids;

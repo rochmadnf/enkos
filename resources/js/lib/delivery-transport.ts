@@ -6,7 +6,7 @@ const ServerReportSchema = v.object({
     task_id: v.pipe(v.string(), v.uuid()),
     stop_id: v.pipe(v.string(), v.uuid()),
     submission_id: v.pipe(v.string(), v.uuid()),
-    status: v.picklist(['accepted', 'waiting_receipt', 'conflict']),
+    status: v.picklist(['accepted', 'waiting_receipt', 'waiting_owner', 'conflict']),
     message: v.string(),
     payload: v.optional(v.unknown()),
 });

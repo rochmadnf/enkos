@@ -80,6 +80,20 @@ describe('driver report contract', () => {
         expect(() => validateDeliveryReport(task, { ...report, ...change })).toThrow();
     });
 
+    it('validates total loan returns offline without storing financial or loan choices', () => {
+        const loanTask = structuredClone(task);
+        loanTask.stops[0].lines[0].kind = 'loan_return';
+        const line = { line_id: lineId, received: 30, loan_empty: 20, returned_empty: 0 };
+        const data = { ...report, lines: [{ ...line, loan_id: lineId, price: 1000 }] };
+        expect(validateDeliveryReport(loanTask, data).lines).toEqual([line]);
+        expect(() => validateDeliveryReport({ ...loanTask, combined: false }, data)).toThrow('melebihi muatan');
+        expect(() => validateDeliveryReport(loanTask, { ...report, lines: [{ ...line, loan_empty: 21 }] })).toThrow(
+            'melebihi rencana',
+        );
+        expect(() => validateDeliveryReport(loanTask, { ...report, lines: [{ ...line, loan_empty: 19 }] })).toThrow(
+            'Catatan sisa',
+        );
+    });
     it('allows new cylinders without empty returns', () => {
         const newTask = structuredClone(task);
         newTask.stops[0].lines[0].kind = 'new';

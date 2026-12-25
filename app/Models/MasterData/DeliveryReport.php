@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['submission_id', 'delivery_stop_id', 'revision', 'payload', 'status', 'occurred_at', 'processed_at', 'created_by', 'recovery_reason', 'message'])]
+#[Fillable(['submission_id', 'delivery_stop_id', 'revision', 'payload', 'status', 'occurred_at', 'processed_at', 'created_by', 'recovery_reason', 'approval_token', 'message'])]
 class DeliveryReport extends Model
 {
     use HasUuids;

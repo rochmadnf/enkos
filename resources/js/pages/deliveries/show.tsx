@@ -15,7 +15,8 @@ import { index, show, edit, depart, recover } from '@/routes/deliveries';
 import { returnMethod as returnStock } from '@/routes/deliveries';
 import type { AppLayoutProps } from '@/types/ui';
 import type { Choice, DeliveryRecord, Remaining } from './types';
-import { Back, Remote, Confirmation, kinds, conditions, money } from './components';
+import { LoanApproval } from './loan-return';
+import { Back, Remote, Confirmation, kinds, conditions, money, loanPlan } from './components';
 import { ReportEditor } from './report-editor';
 function Returns({ record, remaining }: { record: DeliveryRecord; remaining: Remaining[] }) {
     const { auth } = usePage().props;
@@ -201,6 +202,11 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
     const [correcting, setCorrecting] = useState<string | null>(null);
     const [receiptId, setReceiptId] = useState<string | null>(null);
     const correctionIds = useRef<Record<string, string>>({});
+    const lineLabel = (lines: DeliveryRecord['stops'][number]['lines'], id: string) => {
+        const line = lines.find((item) => item.id === id);
+        return [line?.product.label, line?.loan?.name].filter(Boolean).join(' · ');
+    };
+    const mayEdit = !record.stops.some((s) => s.lines.some((l) => l.kind === 'loan_return')) || record.can_plan_loans;
     const task: OfflineDeliveryTask = {
         ...record,
         stops: record.stops.map((s) => ({
@@ -211,6 +217,9 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                 id: l.id,
                 product: l.product.label,
                 kind: l.kind,
+                loan_empty: l.loan_empty,
+                loan_condition: l.loan_condition,
+                loan_date: l.loan_date,
                 condition: l.condition,
                 quantity: l.quantity,
             })),
@@ -239,7 +248,7 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                 )}
                 {!record.departed && (
                     <div className="flex flex-wrap gap-4">
-                        {auth.can['deliveries.update'] && (
+                        {mayEdit && auth.can['deliveries.update'] && (
                             <Button
                                 variant="warning"
                                 appearance="solid"
@@ -249,7 +258,7 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                                 Ubah
                             </Button>
                         )}
-                        {auth.can['deliveries.approve'] && (
+                        {mayEdit && auth.can['deliveries.approve'] && (
                             <Button variant="success" appearance="solid" onClick={() => setConfirm(true)}>
                                 Sahkan keberangkatan
                             </Button>
@@ -270,6 +279,7 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                                 {s.report
                                     ? ({
                                           accepted: 'Sudah diproses',
+                                          waiting_owner: 'Menunggu pengesahan Owner',
                                           waiting_receipt: 'Di server · menunggu penerimaan',
                                           conflict: 'Konflik · perlu pemeriksaan',
                                       }[s.report.status] ?? s.report.status)
@@ -285,17 +295,24 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                             {s.lines.map((l) => (
                                 <div key={l.id} className="type-body-sm">
                                     <p>
-                                        {l.product.label} · {kinds[l.kind]} · {conditions[l.condition]} · {l.quantity}{' '}
-                                        tabung
+                                        {l.product.label} · {kinds[l.kind]} ·{' '}
+                                        {l.kind === 'loan_return'
+                                            ? loanPlan(l)
+                                            : `${conditions[l.condition]} · ${l.quantity} tabung`}
                                     </p>
+                                    {l.loan?.price && (
+                                        <p>
+                                            Harga kesepakatan {money(l.loan.price)} · Sisa {l.loan.remaining} tabung
+                                        </p>
+                                    )}
                                     {l.unit_price !== undefined && (
                                         <p>
                                             Harga {record.departed ? 'terkunci' : 'aktif'}:{' '}
                                             {l.unit_price === null ? 'Belum tersedia' : money(l.unit_price)}
                                         </p>
                                     )}
-                                    {l.batches.map((b) => (
-                                        <p key={b.code}>
+                                    {l.batches.map((b, i) => (
+                                        <p key={`${b.code}-${i}`}>
                                             Batch Stok ({b.code}): {b.quantity} pcs
                                         </p>
                                     ))}
@@ -309,9 +326,20 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                                     </p>
                                     {s.report.lines.map((l) => (
                                         <p key={l.line_id} className="type-body-sm">
-                                            Diterima {l.received} · Kosong kembali {l.returned_empty}
+                                            {lineLabel(s.lines, l.line_id)} ·{' '}
+                                            {l.loan_empty !== undefined
+                                                ? `Dikembalikan ${l.received} isi dan ${l.loan_empty} kosong`
+                                                : `Diterima ${l.received} · Kosong kembali ${l.returned_empty}`}
                                         </p>
                                     ))}
+                                    {s.report.approval_token && (
+                                        <LoanApproval
+                                            key={s.report.approval_token}
+                                            deliveryId={record.id}
+                                            stop={s}
+                                            token={s.report.approval_token}
+                                        />
+                                    )}
                                     {s.report.recovery_reason && (
                                         <p className="type-body-sm">Alasan pemulihan: {s.report.recovery_reason}</p>
                                     )}
@@ -336,7 +364,10 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                                             </p>
                                             {conflict.payload.lines.map((line) => (
                                                 <p key={line.line_id}>
-                                                    Diterima {line.received} · Kosong kembali {line.returned_empty}
+                                                    {lineLabel(s.lines, line.line_id)} ·{' '}
+                                                    {line.loan_empty !== undefined
+                                                        ? `Dikembalikan ${line.received} isi dan ${line.loan_empty} kosong`
+                                                        : `Diterima ${line.received} · Kosong kembali ${line.returned_empty}`}
                                                 </p>
                                             ))}
                                         </div>
@@ -460,17 +491,35 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
                                     )}
                                     {Array.isArray(c.after.lines) &&
                                         c.after.lines.map(
-                                            (line: { line_id: string; received: number; returned_empty: number }) => {
+                                            (line: {
+                                                line_id: string;
+                                                received: number;
+                                                returned_empty: number;
+                                                loan_empty?: number;
+                                            }) => {
                                                 const before = Array.isArray(c.before.lines)
                                                     ? (c.before.lines.find(
                                                           (row: { line_id: string }) => row.line_id === line.line_id,
-                                                      ) as { received: number; returned_empty: number } | undefined)
+                                                      ) as
+                                                          | {
+                                                                received: number;
+                                                                returned_empty: number;
+                                                                loan_empty?: number;
+                                                            }
+                                                          | undefined)
                                                     : undefined;
                                                 const product =
                                                     record.stops
                                                         .flatMap((stop) => stop.lines)
                                                         .find((row) => row.id === line.line_id)?.product.label ??
                                                     'Produk';
+                                                if (line.loan_empty !== undefined)
+                                                    return (
+                                                        <p key={line.line_id} className="type-body-sm">
+                                                            {product} · Isi {before?.received ?? '—'} → {line.received}{' '}
+                                                            · Kosong {before?.loan_empty ?? '—'} → {line.loan_empty}
+                                                        </p>
+                                                    );
                                                 return (
                                                     <p key={line.line_id} className="type-body-sm">
                                                         {product} · Diterima {before?.received ?? '—'} → {line.received}{' '}

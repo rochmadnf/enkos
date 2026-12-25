@@ -10,12 +10,15 @@ import { focusFirstError, validate } from '@/lib/validation';
 import { DeliverySchema } from '@/schemas/delivery';
 import { index, show, store, update } from '@/routes/deliveries';
 import type { AppLayoutProps } from '@/types/ui';
-import type { Choice, DeliveryRecord } from './types';
+import { LoanPicker } from './loan-return';
+import type { Choice, DeliveryRecord, LoanChoice } from './types';
 import { Back, DateField, Fixed, Remote, Notice, kinds, conditions, localDate } from './components';
 const blankLine = () => ({
     id: crypto.randomUUID(),
     product_id: '',
-    kind: 'refill' as 'refill' | 'new' | 'storage',
+    kind: 'refill' as 'refill' | 'new' | 'storage' | 'loan_return',
+    loan_id: null as string | null,
+    loan_empty: '0',
     condition: 'filled' as 'filled' | 'empty' | 'damaged',
     quantity: '1',
 });
@@ -29,9 +32,13 @@ const blankStop = () => ({
 export default function DeliveryForm({
     record,
     submissionId,
+    canPlanLoans,
+    loansBlocked,
 }: {
     record: DeliveryRecord | null;
     submissionId: string;
+    canPlanLoans: boolean;
+    loansBlocked?: boolean;
 }) {
     const { form, bind, submit } = useValibotForm(DeliverySchema, {
         submission_id: submissionId,
@@ -51,7 +58,9 @@ export default function DeliveryForm({
                 product_id: l.product.id,
                 kind: l.kind,
                 condition: l.condition,
-                quantity: String(l.quantity),
+                quantity: String(l.quantity - (l.loan_empty ?? 0)),
+                loan_id: l.loan?.id ?? null,
+                loan_empty: String(l.loan_empty ?? 0),
             })),
         })) ?? [blankStop()],
     });
@@ -68,6 +77,14 @@ export default function DeliveryForm({
         }
         return map;
     });
+    const [loans, setLoans] = useState<Record<string, LoanChoice | null>>(() =>
+        Object.fromEntries(record?.stops.flatMap((s) => s.lines.map((l) => [l.id, l.loan ?? null])) ?? []),
+    );
+    const clearLoans = () =>
+        form.setData(
+            'stops',
+            form.data.stops.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l, loan_id: null })) })),
+        );
     const [failure, setFailure] = useState('');
     const errors = form.errors as Record<string, string | undefined>;
     const select = (key: string, o: Choice | null) => setSelected((p) => ({ ...p, [key]: o }));
@@ -92,8 +109,9 @@ export default function DeliveryForm({
                 <Back href={record ? show(record.id) : index()} />
                 <h1 className="type-display-lg">{record ? 'Ubah pengiriman' : 'Siapkan pengiriman'}</h1>
                 <Notice>
-                    Harga aktif dan jatuh tempo dikunci saat owner mengesahkan keberangkatan. Pengiriman gabungan
-                    memakai supir, truk dan tanggal pembelian yang sama.
+                    Harga jual dan jatuh tempo penjualan dikunci saat Owner mengesahkan keberangkatan. Untuk pinjaman,
+                    Owner menentukan jatuh tempo saat mengesahkan tagihan. Pengiriman gabungan memakai supir, truk dan
+                    tanggal pembelian yang sama.
                 </Notice>
                 <form
                     noValidate
@@ -107,11 +125,20 @@ export default function DeliveryForm({
                         form.data.stops.forEach((s, i) => {
                             if (!s.partner_id && !s.location_id)
                                 extra[`stops.${i}.partner_id`] = 'Pilih Mitra atau gudang tujuan.';
-                            if (s.partner_id && !/^\d{4}-\d{2}-\d{2}$/.test(s.due_date))
+                            if (
+                                s.partner_id &&
+                                s.lines.some((l) => l.kind !== 'loan_return') &&
+                                !/^\d{4}-\d{2}-\d{2}$/.test(s.due_date)
+                            )
                                 extra[`stops.${i}.due_date`] = 'Jatuh tempo wajib diisi.';
                         });
                         form.data.stops.forEach((s, i) => {
-                            if (s.partner_id && s.due_date && s.due_date < form.data.departure_date)
+                            if (
+                                s.partner_id &&
+                                s.lines.some((l) => l.kind !== 'loan_return') &&
+                                s.due_date &&
+                                s.due_date < form.data.departure_date
+                            )
                                 extra[`stops.${i}.due_date`] = 'Jatuh tempo tidak boleh sebelum keberangkatan.';
                         });
                         if (!parsed.success || Object.keys(extra).length) {
@@ -130,7 +157,7 @@ export default function DeliveryForm({
                                     `stops.${i}.location_id`,
                                     `stops.${i}.due_date`,
                                     ...stop.lines.flatMap((_, j) =>
-                                        ['product_id', 'kind', 'condition', 'quantity'].map(
+                                        ['product_id', 'kind', 'condition', 'loan_id', 'quantity', 'loan_empty'].map(
                                             (field) => `stops.${i}.lines.${j}.${field}`,
                                         ),
                                     ),
@@ -151,6 +178,12 @@ export default function DeliveryForm({
                         });
                     }}
                 >
+                    {loansBlocked && (
+                        <p role="status" className="type-body-sm">
+                            Lengkapi harga seluruh pinjaman lama di Produk → Pinjaman Tabung sebelum merencanakan
+                            pengembalian.
+                        </p>
+                    )}
                     {failure && (
                         <p role="alert" className="type-body-sm text-destructive">
                             {failure}
@@ -168,6 +201,7 @@ export default function DeliveryForm({
                                     value={form.data.purchase_id !== null ? 'purchase' : 'location'}
                                     items={{ location: 'Stok penyimpanan', purchase: 'Penerimaan Pertamina' }}
                                     onChange={(s) => {
+                                        clearLoans();
                                         form.setData('purchase_id', s === 'purchase' ? '' : null);
                                         form.setData('origin_id', null);
                                         select('purchase_id', null);
@@ -182,6 +216,7 @@ export default function DeliveryForm({
                                         value={selected.purchase_id}
                                         error={errors.purchase_id}
                                         onChange={(o) => {
+                                            clearLoans();
                                             select('purchase_id', o);
                                             form.setData('purchase_id', o?.id ?? '');
                                         }}
@@ -252,6 +287,8 @@ export default function DeliveryForm({
                                                         ...l,
                                                         kind: value === 'warehouse' ? 'storage' : 'refill',
                                                         condition: 'filled',
+                                                        loan_id: null,
+                                                        loan_empty: '0',
                                                     })),
                                                 });
                                                 select(`${s.id}.target`, null);
@@ -269,11 +306,14 @@ export default function DeliveryForm({
                                                     i,
                                                     s.lines[0]?.kind === 'storage'
                                                         ? { location_id: o?.id ?? null }
-                                                        : { partner_id: o?.id ?? null },
+                                                        : {
+                                                              partner_id: o?.id ?? null,
+                                                              lines: s.lines.map((l) => ({ ...l, loan_id: null })),
+                                                          },
                                                 );
                                             }}
                                         />
-                                        {s.lines[0]?.kind !== 'storage' && (
+                                        {s.lines.some((l) => l.kind === 'refill' || l.kind === 'new') && (
                                             <DateField
                                                 id={`stops.${i}.due_date`}
                                                 title="Jatuh tempo tagihan"
@@ -296,7 +336,7 @@ export default function DeliveryForm({
                                                 error={errors[`stops.${i}.lines.${j}.product_id`]}
                                                 onChange={(o) => {
                                                     select(l.id, o);
-                                                    changeLine(i, j, { product_id: o?.id ?? '' });
+                                                    changeLine(i, j, { product_id: o?.id ?? '', loan_id: null });
                                                 }}
                                             />
                                             <Fixed
@@ -306,10 +346,37 @@ export default function DeliveryForm({
                                                 items={
                                                     s.lines[0]?.kind === 'storage'
                                                         ? { storage: 'Penyimpanan' }
-                                                        : { refill: kinds.refill, new: kinds.new }
+                                                        : {
+                                                              refill: kinds.refill,
+                                                              new: kinds.new,
+                                                              ...(canPlanLoans && !loansBlocked
+                                                                  ? { loan_return: kinds.loan_return }
+                                                                  : {}),
+                                                          }
                                                 }
-                                                onChange={(value) => changeLine(i, j, { kind: value as typeof l.kind })}
+                                                error={errors[`stops.${i}.lines.${j}.kind`]}
+                                                onChange={(value) =>
+                                                    changeLine(i, j, {
+                                                        kind: value as typeof l.kind,
+                                                        loan_id: null,
+                                                        loan_empty: '0',
+                                                    })
+                                                }
                                             />
+                                            {l.kind === 'loan_return' && (
+                                                <LoanPicker
+                                                    id={`stops.${i}.lines.${j}.loan_id`}
+                                                    partner={s.partner_id}
+                                                    product={l.product_id}
+                                                    purchase={form.data.purchase_id}
+                                                    value={l.loan_id ? loans[l.id] : null}
+                                                    error={errors[`stops.${i}.lines.${j}.loan_id`]}
+                                                    onChange={(o) => {
+                                                        setLoans((previous) => ({ ...previous, [l.id]: o }));
+                                                        changeLine(i, j, { loan_id: o?.id ?? null });
+                                                    }}
+                                                />
+                                            )}
                                             {l.kind === 'storage' && (
                                                 <Fixed
                                                     id={`stops.${i}.lines.${j}.condition`}
@@ -324,12 +391,23 @@ export default function DeliveryForm({
                                             <QuantityField
                                                 id={`stops.${i}.lines.${j}.quantity`}
                                                 name={`stops.${i}.lines.${j}.quantity`}
-                                                label="Jumlah tabung"
+                                                label={l.kind === 'loan_return' ? 'Rencana isi' : 'Jumlah tabung'}
                                                 value={l.quantity}
                                                 required
                                                 error={errors[`stops.${i}.lines.${j}.quantity`]}
                                                 onValueChange={(value) => changeLine(i, j, { quantity: value })}
                                             />
+                                            {l.kind === 'loan_return' && (
+                                                <QuantityField
+                                                    id={`stops.${i}.lines.${j}.loan_empty`}
+                                                    name={`stops.${i}.lines.${j}.loan_empty`}
+                                                    label="Rencana kosong"
+                                                    value={l.loan_empty}
+                                                    required
+                                                    error={errors[`stops.${i}.lines.${j}.loan_empty`]}
+                                                    onValueChange={(value) => changeLine(i, j, { loan_empty: value })}
+                                                />
+                                            )}
                                             <Button
                                                 type="button"
                                                 variant="destructive"

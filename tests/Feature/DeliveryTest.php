@@ -21,6 +21,7 @@ use App\Support\SaveOpeningStock;
 use App\Support\SavePurchase;
 use App\Support\SavePurchaseReceipt;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -327,4 +328,126 @@ it('preserves source capital rounding already assigned to sibling free replaceme
     expect($active->sum('filled'))->toBe(2);
     expect($active->sum('damaged'))->toBe(1);
     expect($active->pluck('source_batch_id')->unique())->toHaveCount(1);
+});
+
+function deliveryLoanSetup(string $condition): array
+{
+    $setup = deliverySetup();
+    $uuid = (string) Str::uuid();
+    DB::table('cylinder_loans')->insert([
+        'uuid' => $uuid, 'partner_id' => $setup['partner']->id, 'product_id' => $setup['product']->id,
+        'location_id' => $setup['origin']->id, 'condition' => $condition, 'quantity' => 5, 'remaining' => 5,
+        'loan_date' => '2026-12-01', 'price' => 150000,
+    ]);
+    $stop = &$setup['payload']['stops'][0];
+    $stop['due_date'] = null;
+    $stop['lines'][0]['kind'] = 'loan_return';
+    $stop['lines'][0]['loan_id'] = $uuid;
+    $stop['lines'][0]['loan_empty'] = 0;
+
+    return $setup;
+}
+
+it('limits loan planning to the owner and rechecks the remaining quantity on departure', function () {
+    $s = deliveryLoanSetup('filled');
+    $cashier = User::factory()->create();
+    $cashier->syncRoles('Kasir');
+    $this->actingAs($cashier)->post(route('deliveries.store'), $s['payload'])->assertForbidden();
+    $this->flushSession();
+    $this->actingAs($s['owner'])->post(route('deliveries.store'), $s['payload'])->assertRedirect()->assertSessionHasNoErrors();
+    $delivery = Delivery::sole();
+    DB::table('cylinder_loans')->update(['remaining' => 4]);
+    $this->post(route('deliveries.depart', $delivery))->assertInvalid('stops');
+    expect($delivery->refresh()->departed_at)->toBeNull();
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(0);
+});
+
+it('settles a same-condition return once and omits financial and loan selection data on driver devices', function () {
+    $s = deliveryLoanSetup('filled');
+    $delivery = deliveryStart($s);
+    $this->actingAs($s['user'])->getJson(route('driver.data'))->assertOk()
+        ->assertJsonPath('tasks.0.stops.0.lines.0.loan_date', '2026-12-01')
+        ->assertJsonPath('tasks.0.stops.0.lines.0.loan_condition', 'filled')
+        ->assertJsonMissingPath('tasks.0.stops.0.lines.0.loan')
+        ->assertJsonMissingPath('tasks.0.stops.0.lines.0.price');
+    $data = deliveryReportPayload($delivery);
+    $data['lines'][0]['returned_empty'] = 0;
+    $data['lines'][0]['loan_empty'] = 1;
+    $this->postJson(route('driver.reports', $delivery), $data)->assertJsonValidationErrors('lines.0.received');
+    $data['lines'][0]['received'] = 4;
+    $this->postJson(route('driver.reports', $delivery), $data)->assertJsonValidationErrors('lines.0.loan_empty');
+    $data['lines'][0]['received'] = 5;
+    $data['lines'][0]['loan_empty'] = 0;
+    $this->postJson(route('driver.reports', $delivery), $data)->assertJsonPath('status', 'accepted');
+    $this->postJson(route('driver.reports', $delivery), $data)->assertJsonPath('status', 'accepted');
+    $this->assertDatabaseCount('cylinder_returns', 1);
+    $this->assertDatabaseHas('cylinder_loans', ['remaining' => 0]);
+    $this->assertDatabaseCount('sales', 0);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(0);
+});
+
+it('requires current owner approval for a mixed loan return and posts only the actual price difference once', function () {
+    $s = deliveryLoanSetup('empty');
+    $batch = StockBatch::firstOrFail();
+    StockBalance::create(['stock_batch_id' => $batch->id, 'location_id' => $s['origin']->id, 'whereabouts' => 'location', 'condition' => 'empty', 'quantity' => 2]);
+    $s['payload']['stops'][0]['lines'][0]['loan_empty'] = 2;
+    $delivery = deliveryStart($s);
+    $data = deliveryReportPayload($delivery);
+    $data['lines'][0] = ['line_id' => $data['lines'][0]['line_id'], 'received' => 3, 'loan_empty' => 2, 'returned_empty' => 0];
+    $this->actingAs($s['user'])->postJson(route('driver.reports', $delivery), $data)->assertJsonPath('status', 'waiting_owner');
+    $this->assertDatabaseCount('cylinder_returns', 0);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(5);
+    $report = DeliveryReport::sole();
+    $approval = ['stop_id' => $data['stop_id'], 'approval_token' => $report->approval_token, 'due_date' => '2026-12-29'];
+    $cashier = User::factory()->create();
+    $cashier->syncRoles('Kasir');
+    $this->flushSession();
+    $this->actingAs($cashier)->post(route('deliveries.approveLoan', $delivery), $approval)->assertForbidden();
+    $this->flushSession();
+    $this->actingAs($s['owner'])->get(route('deliveries.show', $delivery))->assertInertia(fn (Assert $page) => $page->where('record.stops.0.report.approval_token', $report->approval_token)->where('record.stops.0.lines.0.loan.price', 150000));
+    $this->put(route('deliveries.return', $delivery), ['entries' => [], 'approve' => true])->assertInvalid('entries');
+    $this->post(route('deliveries.approveLoan', $delivery), [...$approval, 'due_date' => '2026-12-21'])->assertInvalid('due_date');
+    $data['lines'][0]['received'] = 2;
+    $this->post(route('deliveries.corrections.report', $delivery), [...$data, 'submission_id' => (string) Str::uuid(), 'reason' => 'Penyesuaian bukti', 'note' => 'Satu isi tersisa'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post(route('deliveries.approveLoan', $delivery), $approval)->assertInvalid('approval_token');
+    $approval['approval_token'] = $report->refresh()->approval_token;
+    $this->post(route('deliveries.approveLoan', $delivery), $approval)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post(route('deliveries.approveLoan', $delivery), $approval)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post(route('deliveries.approveLoan', $delivery), [...$approval, 'due_date' => '2026-12-30'])->assertInvalid('due_date');
+    $this->assertDatabaseHas('cylinder_loans', ['remaining' => 1]);
+    $this->assertDatabaseCount('cylinder_returns', 1);
+    $this->assertDatabaseHas('cylinder_returns', ['filled' => 2, 'empty' => 2]);
+    expect(Sale::sole()->total)->toBe(300000);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(1);
+    expect($report->refresh()->status)->toBe('accepted');
+});
+
+it('links a draft purchase loan and waits for its actual receipt before owner approval', function () {
+    $s = deliverySetup();
+    $purchase = app(SavePurchase::class)->draft(null, $s['owner'], [
+        'submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => LetterClassification::factory()->create()->uuid,
+        'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid,
+        'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'source' => 'new_loan', 'partner_id' => $s['partner']->uuid, 'price' => 125000, 'empty' => 5, 'damaged' => 0, 'added' => 0, 'capital' => 500000]],
+    ]);
+    $loan = DB::table('cylinder_loans')->where('purchase_id', $purchase->id)->sole();
+    $s['payload']['purchase_id'] = $purchase->uuid;
+    $s['payload']['origin_id'] = null;
+    $s['payload']['stops'][0]['lines'][0]['kind'] = 'loan_return';
+    $s['payload']['stops'][0]['lines'][0]['loan_id'] = $loan->uuid;
+    $delivery = app(SaveDelivery::class)->draft(null, $s['owner'], $s['payload']);
+    app(SavePurchase::class)->depart($purchase, $s['owner']);
+    app(SaveDelivery::class)->depart($delivery, $s['owner']);
+    $data = deliveryReportPayload($delivery);
+    $data['lines'][0]['returned_empty'] = 0;
+    $data['lines'][0]['loan_empty'] = 0;
+    $this->actingAs($s['user'])->postJson(route('driver.reports', $delivery), $data)->assertJsonPath('status', 'waiting_receipt');
+    $receipt = ['receipt_date' => '2026-12-22', 'receipt_note' => '', 'approve' => true, 'entries' => [['id' => (string) Str::uuid(), 'line_id' => $purchase->lines()->sole()->uuid, 'location_id' => $s['origin']->uuid, 'kind' => 'refill', 'filled' => 5, 'empty' => 0, 'damaged' => 0, 'filled_capital' => 500000, 'empty_capital' => 0, 'damaged_capital' => 0]]];
+    $this->flushSession();
+    $this->actingAs($s['owner'])->put(route('purchases.receipt.update', $purchase), $receipt)->assertRedirect()->assertSessionHasNoErrors();
+    $report = DeliveryReport::sole();
+    expect($report->status)->toBe('waiting_owner');
+    $this->assertDatabaseCount('sales', 0);
+    $this->post(route('deliveries.approveLoan', $delivery), ['stop_id' => $data['stop_id'], 'approval_token' => $report->approval_token, 'due_date' => '2026-12-23'])->assertRedirect()->assertSessionHasNoErrors();
+    expect(Sale::sole()->total)->toBe(625000);
+    expect((int) StockBalance::where('whereabouts', 'transit')->sum('quantity'))->toBe(0);
 });

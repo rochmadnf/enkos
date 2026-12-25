@@ -5,7 +5,12 @@ import { Select } from '@/components/ui/select';
 import { options } from '@/routes/deliveries';
 import type { Choice } from './types';
 export { Back, DateField, Notice, Confirmation, money, localDate, formatDate } from '@/pages/purchases/components';
-export const kinds = { refill: 'Refill', new: 'Tabung + gas', storage: 'Penyimpanan' };
+export const kinds = {
+    refill: 'Refill',
+    new: 'Tabung + gas',
+    storage: 'Penyimpanan',
+    loan_return: 'Pengembalian pinjaman',
+};
 export const conditions = { filled: 'Isi', empty: 'Kosong', damaged: 'Bocor' };
 export function Remote({
     id,
@@ -79,4 +84,13 @@ export function Fixed({
             {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
         </Field>
     );
+}
+
+export function loanPlan(line: {
+    quantity: number;
+    loan_empty?: number;
+    loan_date?: string;
+    loan_condition?: 'filled' | 'empty';
+}) {
+    return `Pinjaman ${line.loan_date ?? 'tidak tersedia'} · ${line.loan_condition ? conditions[line.loan_condition] : '—'} · Rencana ${line.quantity - (line.loan_empty ?? 0)} isi dan ${line.loan_empty ?? 0} kosong`;
 }

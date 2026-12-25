@@ -29,6 +29,7 @@ class SaveDeliveryReportRequest extends FormRequest
             'recovery_reason' => FluentRule::string('Alasan pemulihan')->requiredIf($this->routeIs('deliveries.recover'))->prohibitedIf(! $this->routeIs('deliveries.recover'))->max(2000),
             'lines' => FluentRule::array(label: 'Rincian penyerahan')->required()->min(1)->max(100),
             'lines.*.line_id' => FluentRule::uuid('Rincian tujuan')->required()->distinct(),
+            'lines.*.loan_empty' => FluentRule::integer('Pengembalian kosong')->min(0)->max(1000000),
             'lines.*.received' => FluentRule::integer('Jumlah diterima')->required()->min(0)->max(1000000),
             'lines.*.returned_empty' => FluentRule::integer('Tabung kosong kembali')->required()->min(0)->max(1000000),
         ];

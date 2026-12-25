@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['delivery_line_id', 'stock_batch_id', 'quantity', 'consumed', 'returned'])]
+#[Fillable(['delivery_line_id', 'stock_batch_id', 'condition', 'quantity', 'consumed', 'returned'])]
 class DeliveryAllocation extends Model
 {
     public function line(): BelongsTo

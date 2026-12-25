@@ -15,7 +15,10 @@ const Revision = v.pipe(
 const TaskLine = v.object({
     id: Identifier,
     product: v.string(),
-    kind: v.picklist(['refill', 'new', 'storage']),
+    kind: v.picklist(['refill', 'new', 'storage', 'loan_return']),
+    loan_empty: v.optional(Count),
+    loan_date: v.optional(v.string()),
+    loan_condition: v.optional(v.picklist(['filled', 'empty'])),
     condition: v.optional(v.picklist(['filled', 'empty', 'damaged'])),
     quantity: Count,
 });
@@ -24,6 +27,7 @@ const TaskSchema = v.object({
     revision: Revision,
     number: v.string(),
     completed: v.optional(v.boolean()),
+    combined: v.optional(v.boolean()),
     driver: v.string(),
     truck: v.string(),
     stops: v.array(
@@ -31,7 +35,7 @@ const TaskSchema = v.object({
             id: Identifier,
             name: v.string(),
             address: v.string(),
-            report_status: v.optional(v.picklist(['accepted', 'waiting_receipt', 'conflict'])),
+            report_status: v.optional(v.picklist(['accepted', 'waiting_receipt', 'waiting_owner', 'conflict'])),
             report_message: v.optional(v.string()),
             lines: v.array(TaskLine),
         }),
@@ -57,7 +61,7 @@ const ReportSchema = v.object(
         lines: v.pipe(
             v.array(
                 v.object(
-                    { line_id: Identifier, received: Count, returned_empty: Count },
+                    { line_id: Identifier, received: Count, returned_empty: Count, loan_empty: v.optional(Count) },
                     'Rincian penyerahan tidak valid.',
                 ),
                 'Rincian penyerahan wajib berupa daftar.',
@@ -70,7 +74,7 @@ const ReportSchema = v.object(
 
 export type OfflineDeliveryTask = v.InferOutput<typeof TaskSchema>;
 export type OfflineDeliveryInput = v.InferOutput<typeof ReportSchema>;
-export type DeliveryQueueStatus = 'pending' | 'accepted' | 'waiting_receipt' | 'conflict' | 'invalid';
+export type DeliveryQueueStatus = 'pending' | 'accepted' | 'waiting_receipt' | 'waiting_owner' | 'conflict' | 'invalid';
 export type OfflineDeliveryReport = {
     id: string;
     submission_id: string;
@@ -79,7 +83,15 @@ export type OfflineDeliveryReport = {
     message: string;
 };
 const SyncResultSchema = v.object({
-    status: v.picklist(['accepted', 'waiting_receipt', 'conflict', 'invalid', 'authentication_required', 'retry']),
+    status: v.picklist([
+        'accepted',
+        'waiting_receipt',
+        'waiting_owner',
+        'conflict',
+        'invalid',
+        'authentication_required',
+        'retry',
+    ]),
     message: v.string(),
 });
 export type DeliverySyncResult = v.InferOutput<typeof SyncResultSchema>;
@@ -105,11 +117,21 @@ export function validateDeliveryReport(task: OfflineDeliveryTask, input: unknown
     }
     for (const row of report.lines) {
         const line = stop.lines.find((l) => l.id === row.line_id);
-        if (!line || row.received > line.quantity) throw new Error('Jumlah diterima melebihi rencana tugas.');
+        const quantity = row.received + (row.loan_empty ?? 0);
+        if (!line || quantity > line.quantity) throw new Error('Jumlah diterima melebihi rencana tugas.');
+        if ((row.loan_empty !== undefined) !== (line.kind === 'loan_return'))
+            throw new Error('Jumlah kosong harus diisi khusus untuk pengembalian pinjaman.');
+        if (
+            task.combined === false &&
+            line.kind === 'loan_return' &&
+            ((row.loan_empty ?? 0) > (line.loan_empty ?? 0) || row.received > line.quantity - (line.loan_empty ?? 0))
+        ) {
+            throw new Error('Jumlah isi atau kosong melebihi muatan tugas.');
+        }
         if (row.returned_empty !== (line.kind === 'refill' ? row.received : 0)) {
             throw new Error('Tabung kosong wajib sesuai jumlah refill dengan ukuran yang sama.');
         }
-        if (row.received < line.quantity && !report.note) throw new Error('Catatan sisa barang wajib diisi.');
+        if (quantity < line.quantity && !report.note) throw new Error('Catatan sisa barang wajib diisi.');
     }
     return report;
 }

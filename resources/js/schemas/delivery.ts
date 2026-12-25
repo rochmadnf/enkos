@@ -25,13 +25,29 @@ export const DeliverySchema = v.pipe(
                     due_date: v.string(),
                     lines: v.pipe(
                         v.array(
-                            v.object({
-                                id: id('Identitas rincian'),
-                                product_id: id('Produk'),
-                                kind: v.picklist(['refill', 'new', 'storage']),
-                                condition: v.picklist(['filled', 'empty', 'damaged']),
-                                quantity: deliveryCount('Jumlah barang', 1),
-                            }),
+                            v.pipe(
+                                v.object({
+                                    id: id('Identitas rincian'),
+                                    loan_id: v.nullable(id('Pinjaman tabung')),
+                                    loan_empty: deliveryCount('Rencana kosong'),
+                                    product_id: id('Produk'),
+                                    kind: v.picklist(['refill', 'new', 'storage', 'loan_return']),
+                                    condition: v.picklist(['filled', 'empty', 'damaged']),
+                                    quantity: deliveryCount('Jumlah barang'),
+                                }),
+                                v.forward(
+                                    v.check((l) => l.kind !== 'loan_return' || !!l.loan_id, 'Pilih pinjaman tabung.'),
+                                    ['loan_id'],
+                                ),
+                                v.transform((l) => ({ ...l, quantity: l.quantity + l.loan_empty })),
+                                v.forward(
+                                    v.check(
+                                        (l) => l.quantity > 0 && l.quantity <= 1000000,
+                                        'Jumlah tabung harus antara 1 dan 1.000.000.',
+                                    ),
+                                    ['quantity'],
+                                ),
+                            ),
                         ),
                         v.minLength(1, 'Tambahkan minimal satu produk.'),
                     ),
@@ -71,6 +87,7 @@ export const DeliveryReportFormSchema = v.object({
             line_id: id('Rincian'),
             received: deliveryCount('Jumlah diterima'),
             returned_empty: deliveryCount('Tabung kosong kembali'),
+            loan_empty: v.optional(deliveryCount('Pengembalian kosong')),
         }),
     ),
 });
@@ -127,4 +144,10 @@ export const ReceiptCorrectionSchema = v.object({
         v.check((s) => Number(s) <= 999999999999, 'Total modal terlalu besar.'),
         v.transform(Number),
     ),
+});
+
+export const DeliveryLoanApprovalSchema = v.object({
+    stop_id: id('Tujuan'),
+    approval_token: id('Versi laporan'),
+    due_date: v.pipe(v.string(), v.isoDate('Jatuh tempo wajib diisi.')),
 });

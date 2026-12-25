@@ -27,8 +27,9 @@ class SaveDeliveryReturn
             if ($quantity <= 0 || $delivery->purchase_id) {
                 continue;
             }
-            $key = $allocation->batch->uuid.':'.$allocation->line->condition;
-            $positions[$key] ??= ['batch' => $allocation->batch, 'condition' => $allocation->line->condition, 'quantity' => 0];
+            $condition = $allocation->condition ?? $allocation->line->condition;
+            $key = $allocation->batch->uuid.':'.$condition;
+            $positions[$key] ??= ['batch' => $allocation->batch, 'condition' => $condition, 'quantity' => 0];
             $positions[$key]['quantity'] += $quantity;
         }
         $reports = DeliveryReport::whereHas('stop', fn ($q) => $q->where('delivery_id', $delivery->id))->pluck('id');
@@ -90,7 +91,7 @@ class SaveDeliveryReturn
                     }
                     $batch = $source;
                     if ($condition !== $row['condition']) {
-                        $batch = StockBatch::create(['code' => 'KR-'.$delivery->id.'-'.$i.'-'.$condition, 'source_batch_id' => $source->id, 'product_id' => $source->product_id, 'received_date' => $source->received_date, 'filled' => 0, 'empty' => 0, 'damaged' => 0, $condition => $row[$condition], 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 0, $condition.'_capital' => null]);
+                        $batch = StockBatch::create(['code' => 'KR-'.$delivery->id.'-'.$i.'-'.$condition, 'source_batch_id' => $source->id, 'cylinder_loan_id' => $source->cylinder_loan_id, 'owner_partner_id' => $source->owner_partner_id, 'product_id' => $source->product_id, 'received_date' => $source->received_date, 'filled' => 0, 'empty' => 0, 'damaged' => 0, $condition => $row[$condition], 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 0, $condition.'_capital' => null]);
                     }
                     $this->stock->move($delivery, $actor, $batch->id, $location->id, $condition, 'location', (int) $row[$condition], 'delivery_return', 'return:'.$i.':'.$condition, now()->format('Y-m-d'));
                 }

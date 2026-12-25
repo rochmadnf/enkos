@@ -14,9 +14,10 @@ import { refreshDeliveryTasks, deliveryTransport } from '@/lib/delivery-transpor
 import { isDeliveryAccount, type DeliveryAccount } from '@/lib/delivery-session';
 import { offline, worker } from '@/routes/driver';
 import { ReportEditor } from './report-editor';
-import { kinds, conditions } from './components';
+import { kinds, conditions, loanPlan } from './components';
 const labels = {
     pending: 'Tersimpan di perangkat',
+    waiting_owner: 'Menunggu pengesahan Owner',
     waiting_receipt: 'Diterima server · menunggu penerimaan',
     accepted: 'Sudah diproses server',
     conflict: 'Konflik · hubungi owner',
@@ -256,8 +257,9 @@ export function DriverWorkspace({ account }: { account: DeliveryAccount }) {
                                         {stop.lines.map((l) => (
                                             <p key={l.id} className="type-body-sm">
                                                 {l.product} · {kinds[l.kind]}
-                                                {l.condition ? ` · ${conditions[l.condition]}` : ''} · {l.quantity}{' '}
-                                                tabung
+                                                {l.kind === 'loan_return'
+                                                    ? ' · ' + loanPlan(l)
+                                                    : ` · ${l.condition ? conditions[l.condition] + ' · ' : ''}${l.quantity} tabung`}
                                             </p>
                                         ))}
                                         {report ? (
