@@ -120,6 +120,16 @@ function previewPage(url: string): Page {
         },
     };
     const n = unapproved ? 0 : matching.length;
+    const keyword = params.get('keyword') ?? '';
+    const listProducts = Array.from({ length: 6 }, (_, index) => ({
+        id: index === 0 ? productId : choices[index].id,
+        name: index === 0 ? 'Bright Gas 12 kg' : `Produk ${index + 1}`,
+        size: '12',
+        size_locked: index === 0,
+        can_delete: index !== 0,
+        stock: index === 0 ? (location_id ? [40, 10, 2, 5] : [80, 15, 5, 10]) : [0, 0, 0, 0],
+        loans: index === 0 ? { borrowed: location_id ? 12 : 20, lent: location_id ? 6 : 15 } : { borrowed: 0, lent: 0 },
+    })).filter((product) => product.name.toLowerCase().includes(keyword.toLowerCase()));
     return {
         component: 'products/index',
         url,
@@ -163,6 +173,7 @@ function previewPage(url: string): Page {
                 can_delete: false,
                 stock: [10 * n, 3 * n, n, 3 * n],
             },
+            loanSummary: { borrowed: { filled: 4 * n, empty: 2 * n }, lent: { filled: 10 * n, empty: 5 * n } },
             loanTotals: { stock: [10 * n, 5 * n, 4 * n, 2 * n], ...(!cashier ? { capital: String(1500000 * n) } : {}) },
             totals: tab === 'transit' ? [2 * n, n, 0] : [10 * n, 3 * n, n, 3 * n],
             [tab === 'stock'
@@ -174,6 +185,23 @@ function previewPage(url: string): Page {
                     : tab === 'batch'
                       ? 'batchRows'
                       : 'movements']: collection,
+            ...(params.get('view') === 'list'
+                ? {
+                      record: undefined,
+                      filters: { keyword, page, per_page, location_id },
+                      resources: {
+                          data: listProducts.slice((page - 1) * per_page, page * per_page),
+                          meta: {
+                              current_page: page,
+                              last_page: Math.max(1, Math.ceil(listProducts.length / per_page)),
+                              total: listProducts.length,
+                              per_page,
+                              from: listProducts.length ? (page - 1) * per_page + 1 : null,
+                              to: listProducts.length ? Math.min(page * per_page, listProducts.length) : null,
+                          },
+                      },
+                  }
+                : {}),
         },
     } satisfies Page;
 }

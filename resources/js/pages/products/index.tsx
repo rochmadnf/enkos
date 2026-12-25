@@ -1,4 +1,6 @@
 import { BatchSummary } from './batch-summary';
+import { LoanSummaryCard } from './loan-summary-card';
+import { StockIllustration, type ProductStatIllustrationKind } from '@/components/product-stat-illustration';
 import { ProductPriceHistory } from '@/components/product-price-history';
 import type { PriceRecord } from '@/lib/product-price-history';
 import { filterDecimal } from '@/lib/input-filters';
@@ -6,7 +8,6 @@ import { CurrencyField } from '@/components/currency-field';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
 import { ConfirmAction } from '@/components/confirm-action';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { IconTile } from '@/components/ui/icon-tile';
 import {
     DropdownMenu,
     DropdownMenuTrigger,
@@ -24,13 +25,8 @@ import {
     PackageIcon,
     PackageAddIcon,
     PackageOpenIcon,
-    GasPipeIcon,
-    DropletOffIcon,
-    DeliveryTruck01Icon,
     PencilEdit01Icon,
     Delete02Icon,
-    AlertCircleIcon,
-    InformationCircleIcon,
     MoreVerticalIcon,
     HistoryIcon,
     Money01Icon,
@@ -73,6 +69,7 @@ type Product = {
     size: string;
     can_delete: boolean;
     stock: Quantities;
+    loans?: { borrowed: number; lent: number };
     prices?: Prices | null;
     size_locked: boolean;
 };
@@ -96,6 +93,11 @@ type Batch = {
 };
 type Position = { id: string; label: string; stock: number[] };
 type Paginated<T> = { data: T[]; meta: PaginationMeta };
+type LoanSummary = {
+    borrowed: { filled: number; empty: number };
+    lent: { filled: number; empty: number };
+};
+const emptyLoanSummary: LoanSummary = { borrowed: { filled: 0, empty: 0 }, lent: { filled: 0, empty: 0 } };
 type Props = {
     record?: Product;
     resources?: { data: Product[]; meta: PaginationMeta };
@@ -114,6 +116,7 @@ type Props = {
     transitRows?: Paginated<Position>;
     loanRows?: Paginated<LoanPosition>;
     loanTotals?: LoanTotals;
+    loanSummary?: LoanSummary;
     batchRows?: Paginated<Batch>;
     movements?: Paginated<{
         id: number;
@@ -129,10 +132,17 @@ type Props = {
     priceHistoryTimeZone?: string;
     openingApproved?: boolean;
 };
-const stockIcons = [GasPipeIcon, DropletOffIcon, AlertCircleIcon, DeliveryTruck01Icon];
 const stockTileColors = ['bg-success', 'bg-foreground', 'bg-destructive', 'bg-info'];
 const labels = ['Isi', 'Kosong', 'Bocor', 'Perjalanan'];
-const movementConditions: Record<string, number> = { isi: 0, kosong: 1, bocor: 2 };
+const loanLabels = [
+    { field: 'borrowed', label: 'Dipinjam dari Mitra' },
+    { field: 'lent', label: 'Dipinjam Mitra' },
+] as const;
+const movementConditions: Record<string, ProductStatIllustrationKind> = {
+    isi: 'filled',
+    kosong: 'empty',
+    bocor: 'damaged',
+};
 const money = (value: number | string) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
         Number(value),
@@ -143,17 +153,19 @@ const locationRoute = (query: { keyword?: string; page?: number }) => locations.
 const NameSchema = ProductSchema;
 const PriceSchema = ProductPriceSchema;
 
-function StockTiles({ stock }: { stock: Quantities }) {
+function StockTiles({ stock, loanSummary }: { stock: Quantities; loanSummary: LoanSummary }) {
+    const stockTotal = total(stock);
+    const stockLabels = ['Isi', 'Kosong', 'Bocor', 'Dalam perjalanan'];
+    const illustrations = ['filled', 'empty', 'damaged', 'transit'] as const;
+    const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
     return (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {labels.map((label, index) => (
+            {stockLabels.map((label, index) => (
                 <Card key={label}>
                     <CardContent className="gap-2">
                         <p className="type-body-sm text-muted-foreground">{label}</p>
                         <div className="flex items-center gap-4">
-                            <IconTile className={stockTileColors[index]} aria-hidden="true">
-                                <HugeiconsIcon icon={stockIcons[index]} />
-                            </IconTile>
+                            <StockIllustration kind={illustrations[index]} />
                             <div className="min-w-0">
                                 <p className="type-display-lg break-all tabular-nums">{quantity(stock[index])}</p>
                                 <p className="type-body-sm text-muted-foreground">tabung</p>
@@ -162,6 +174,39 @@ function StockTiles({ stock }: { stock: Quantities }) {
                     </CardContent>
                 </Card>
             ))}
+            <LoanSummaryCard label="Dipinjam dari Mitra" balance={loanSummary.borrowed} illustration="borrowed" />
+            <LoanSummaryCard label="Dipinjam Mitra" balance={loanSummary.lent} illustration="lent" />
+            <Card className="col-span-2">
+                <CardContent className="gap-2">
+                    <p className="type-body-sm text-muted-foreground">Total stok</p>
+                    <p className="flex flex-wrap items-baseline gap-2">
+                        <span className="type-display-lg tabular-nums">{quantity(stockTotal)}</span>
+                        <span className="type-body-sm text-muted-foreground">tabung</span>
+                    </p>
+                    <div
+                        role="group"
+                        aria-label="Komposisi total stok"
+                        className="flex h-8 gap-0.5 rounded-md bg-muted"
+                    >
+                        {stock.map((count, index) => {
+                            if (count <= 0 || stockTotal <= 0) return null;
+                            const description = `${stockLabels[index]}: ${quantity(count)} tabung (${percent.format((count / stockTotal) * 100)}%)`;
+                            return (
+                                <Tooltip key={stockLabels[index]}>
+                                    <TooltipTrigger
+                                        render={<span />}
+                                        tabIndex={0}
+                                        aria-label={description}
+                                        className={`basis-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${stockTileColors[index]}`}
+                                        style={{ flexGrow: count }}
+                                    />
+                                    <TooltipContent>{description}</TooltipContent>
+                                </Tooltip>
+                            );
+                        })}
+                    </div>
+                </CardContent>
+            </Card>
         </div>
     );
 }
@@ -351,6 +396,7 @@ export default function Products({
     transitRows,
     loanRows,
     loanTotals = { stock: [0, 0, 0, 0] },
+    loanSummary = emptyLoanSummary,
     batchRows: batchPage,
     movements: movementPage,
     priceHistory = [],
@@ -423,6 +469,14 @@ export default function Products({
                     header: label,
                     meta: { className: 'text-right tabular-nums' },
                     cell: ({ row }) => quantity(row.original.stock[index]),
+                }),
+            ),
+            ...loanLabels.map(({ field, label }) =>
+                productHelper.display({
+                    id: field,
+                    header: label,
+                    meta: { className: 'text-right tabular-nums' },
+                    cell: ({ row }) => quantity(row.original.loans?.[field] ?? 0),
                 }),
             ),
             productHelper.display({
@@ -694,26 +748,7 @@ export default function Products({
                         </div>
                     )}
                 </div>
-                {stock && (
-                    <>
-                        <StockTiles stock={stock} />
-                        <div
-                            role="status"
-                            className="flex items-start gap-4 rounded-md border-l-4 border-info bg-info/10 p-4 type-body-sm text-foreground"
-                        >
-                            <HugeiconsIcon
-                                icon={InformationCircleIcon}
-                                className="size-5 shrink-0 text-info"
-                                aria-hidden="true"
-                            />
-                            <p>
-                                Total tercatat:{' '}
-                                <span className="type-caption text-foreground">{quantity(total(stock))} tabung</span>.
-                                Barang dalam perjalanan dihitung terpisah dari stok di lokasi.
-                            </p>
-                        </div>
-                    </>
-                )}
+                {stock && <StockTiles stock={stock} loanSummary={loanSummary} />}
                 <div className="flex flex-col gap-4">
                     {!product && (
                         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -759,6 +794,16 @@ export default function Products({
                                                     <div key={index} className="flex justify-between gap-2">
                                                         <dt className="text-muted-foreground">{labels[index]}</dt>
                                                         <dd className="type-caption tabular-nums">{quantity(count)}</dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
+                                            <dl className="flex flex-col gap-3">
+                                                {loanLabels.map(({ field, label }) => (
+                                                    <div key={field} className="flex items-start justify-between gap-4">
+                                                        <dt className="text-muted-foreground">{label}</dt>
+                                                        <dd className="shrink-0 type-caption tabular-nums">
+                                                            {quantity(item.loans?.[field] ?? 0)}
+                                                        </dd>
                                                     </div>
                                                 ))}
                                             </dl>
@@ -888,7 +933,7 @@ export default function Products({
                                                     cashier={cashier}
                                                     canViewPrices={can('products.prices.view')}
                                                     title={
-                                                        <CardTitle className="type-title-sm break-words">
+                                                        <CardTitle className="type-title-sm wrap-break-word">
                                                             {product.name}
                                                         </CardTitle>
                                                     }
@@ -898,7 +943,7 @@ export default function Products({
                                                             className={`${detailClass} h-auto justify-start p-0 whitespace-normal text-muted-foreground`}
                                                             onClick={() => setBatch(item.id)}
                                                         >
-                                                            <span className="text-left type-caption-sm break-words">
+                                                            <span className="text-left type-caption-sm wrap-break-word">
                                                                 {rowNumber}. Batch {item.code}, stok tabung
                                                             </span>
                                                         </Button>
@@ -930,16 +975,9 @@ export default function Products({
                                             className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
                                         >
                                             <ItemMedia className="col-start-1 row-start-1 self-center">
-                                                <IconTile
-                                                    className={
-                                                        stockTileColors[movementConditions[event.condition] ?? 0]
-                                                    }
-                                                    aria-hidden="true"
-                                                >
-                                                    <HugeiconsIcon
-                                                        icon={stockIcons[movementConditions[event.condition] ?? 0]}
-                                                    />
-                                                </IconTile>
+                                                <StockIllustration
+                                                    kind={movementConditions[event.condition] ?? 'filled'}
+                                                />
                                             </ItemMedia>
                                             <ItemContent className="col-start-2 row-start-1 min-w-0 self-center">
                                                 <ItemTitle className="flex-wrap type-title-sm">
@@ -1097,9 +1135,9 @@ export default function Products({
                             cashier={cashier}
                             canViewPrices={can('products.prices.view')}
                             inDialog
-                            title={<DialogTitle className="type-title-sm break-words">{product?.name}</DialogTitle>}
+                            title={<DialogTitle className="type-title-sm wrap-break-word">{product?.name}</DialogTitle>}
                             description={
-                                <DialogDescription className="mt-1 type-caption-sm break-words">
+                                <DialogDescription className="mt-1 type-caption-sm wrap-break-word">
                                     Batch {selectedBatch.code}, stok tabung
                                 </DialogDescription>
                             }

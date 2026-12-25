@@ -1,5 +1,7 @@
+import { StockIllustration } from '@/components/product-stat-illustration';
 import { Select } from '@/components/ui/select';
 import { changeOpeningStockMode, isLoanMode, openingStockModes, summarizeOpeningStock } from '@/lib/opening-stock';
+import { terbilangRupiah } from '@/lib/terbilang';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { RequiredMark } from '@/components/required-mark';
 import { useRef, useState } from 'react';
@@ -9,10 +11,6 @@ import {
     Add01Icon,
     ArrowLeft01Icon,
     Delete02Icon,
-    GasPipeIcon,
-    DropletOffIcon,
-    AlertCircleIcon,
-    Money01Icon,
     InformationCircleIcon,
     Cancel01Icon,
     FloppyDiskIcon,
@@ -23,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Frame, FrameHeader, FrameTitle, FramePanel } from '@/components/ui/frame';
-import { IconTile } from '@/components/ui/icon-tile';
+import { LoanSummaryCard } from './loan-summary-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -158,6 +156,7 @@ export default function OpeningStock({ product, document }: Props) {
             )
         );
     }, 0);
+    const capitalInWords = terbilangRupiah(capital);
     const editEntry = (i: number, key: 'location_id' | 'received_date', value: string) => {
         form.setData(
             'entries',
@@ -721,89 +720,55 @@ export default function OpeningStock({ product, document }: Props) {
                         <h2 id="opening-stock-summary" className="type-title-md">
                             Ringkasan seluruh batch
                         </h2>
-                        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                            {[
-                                {
-                                    label: 'Isi',
-                                    icon: GasPipeIcon,
-                                    color: 'bg-success',
-                                    value: totals[0].toLocaleString('id-ID'),
-                                    unit: 'tabung',
-                                },
-                                {
-                                    label: 'Kosong',
-                                    icon: DropletOffIcon,
-                                    color: 'bg-foreground',
-                                    value: totals[1].toLocaleString('id-ID'),
-                                    unit: 'tabung',
-                                },
-                                {
-                                    label: 'Bocor',
-                                    icon: AlertCircleIcon,
-                                    color: 'bg-destructive',
-                                    value: totals[2].toLocaleString('id-ID'),
-                                    unit: 'tabung',
-                                },
-                                {
-                                    label: 'Total modal',
-                                    icon: Money01Icon,
-                                    color: 'bg-info',
-                                    value: money(capital),
-                                    unit: null,
-                                },
-                            ].map((item) => (
-                                <Card key={item.label}>
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {conditions.map(([kind, label], index) => (
+                                <Card key={kind}>
                                     <CardContent className="gap-2">
-                                        <p className="type-body-sm text-muted-foreground">{item.label}</p>
+                                        <p className="type-body-sm text-muted-foreground">{label}</p>
                                         <div className="flex items-center gap-4">
-                                            <IconTile className={item.color} aria-hidden="true">
-                                                <HugeiconsIcon icon={item.icon} />
-                                            </IconTile>
+                                            <StockIllustration kind={kind} />
                                             <div className="min-w-0">
-                                                <p className="type-display-lg break-all tabular-nums">{item.value}</p>
-                                                {item.unit && (
-                                                    <p className="type-body-sm text-muted-foreground">{item.unit}</p>
-                                                )}
+                                                <p className="type-display-lg break-all tabular-nums">
+                                                    {totals[index].toLocaleString('id-ID')}
+                                                </p>
+                                                <p className="type-body-sm text-muted-foreground">tabung</p>
                                             </div>
                                         </div>
                                     </CardContent>
                                 </Card>
                             ))}
+                            <LoanSummaryCard
+                                label="Dipinjam dari Mitra"
+                                illustration="borrowed"
+                                balance={{ filled: summary.borrowed[0], empty: summary.borrowed[1] }}
+                            />
+                            <LoanSummaryCard
+                                label="Dipinjam Mitra"
+                                illustration="lent"
+                                balance={{ filled: summary.lent[0], empty: summary.lent[1] }}
+                            />
+                            <Card className="min-w-0">
+                                <CardContent className="@container flex-1 gap-2">
+                                    <p className="type-body-sm text-muted-foreground">Total modal</p>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                        <StockIllustration kind="capital" size="lg" />
+                                        <p
+                                            className={`max-w-full text-left type-display-xl wrap-break-word tabular-nums ${capital >= 1_000_000_000 ? '@max-[15rem]:type-title-md @max-[8rem]:type-caption' : '@max-[15rem]:type-display-sm @max-[8rem]:type-title-md'}`}
+                                        >
+                                            {money(capital).replace('\u00a0', ' ')}
+                                        </p>
+                                    </div>
+                                    {capitalInWords && (
+                                        <p className="type-body-sm text-muted-foreground italic">{capitalInWords}</p>
+                                    )}
+                                </CardContent>
+                            </Card>
                         </div>
-                        {hasLoans && (
-                            <div className="grid gap-4 md:grid-cols-2">
-                                {[
-                                    {
-                                        title: 'Dipinjam Mitra',
-                                        counts: summary.lent,
-                                        capital: summary.capitalAtPartners,
-                                    },
-                                    { title: 'Dipinjam dari Mitra', counts: summary.borrowed, capital: null },
-                                ].map((item) => (
-                                    <Card key={item.title}>
-                                        <CardContent className="gap-2">
-                                            <h3 className="type-title-md">{item.title}</h3>
-                                            <p className="type-body-sm">
-                                                Isi {item.counts[0].toLocaleString('id-ID')} · Kosong{' '}
-                                                {item.counts[1].toLocaleString('id-ID')} tabung
-                                            </p>
-                                            {item.capital !== null && (
-                                                <p className="type-body-sm">Modal di mitra: {money(item.capital)}</p>
-                                            )}
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                                <p className="type-body-sm">
-                                    Modal usaha di lokasi: {money(summary.capitalAtLocation)}
-                                </p>
-                                <p className="type-body-sm">Total aset usaha: {money(summary.totalCapital)}</p>
-                                {Object.entries(summary.errors).map(([path, message]) => (
-                                    <p key={path} role="alert" className="type-body-sm text-destructive">
-                                        {message}
-                                    </p>
-                                ))}
-                            </div>
-                        )}
+                        {Object.entries(summary.errors).map(([path, message]) => (
+                            <p key={path} role="alert" className="type-body-sm text-destructive">
+                                {message}
+                            </p>
+                        ))}
                     </section>
                     <Alert
                         variant="info"

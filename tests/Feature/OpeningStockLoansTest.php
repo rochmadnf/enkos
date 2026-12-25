@@ -148,7 +148,10 @@ it('filters and paginates the report while totals cover every matching partner',
     ]];
     $this->post(route('products.opening-stock.approve', $this->product), $data)->assertSessionHasNoErrors();
     $this->get(route('products.show', [$this->product, 'tab' => 'loans', 'per_page' => 5]))->assertInertia(fn (Assert $page) => $page
-        ->has('loanRows.data', 5)->where('loanRows.meta.total', 7)->where('loanTotals.stock', [0, 0, 7, 12]));
+        ->has('loanRows.data', 5)->where('loanRows.meta.total', 7)->where('loanTotals.stock', [0, 0, 7, 12])
+        ->where('loanSummary.borrowed', ['filled' => 7, 'empty' => 12]));
+    $this->get(route('products.show', [$this->product, 'tab' => 'loans', 'page' => 2, 'per_page' => 5]))->assertInertia(fn (Assert $page) => $page
+        ->has('loanRows.data', 2)->where('loanSummary.borrowed', ['filled' => 7, 'empty' => 12]));
     $this->get(route('products.show', [$this->product, 'tab' => 'loans', 'keyword' => 'MIT-001', 'location_id' => $this->location->uuid]))->assertInertia(fn (Assert $page) => $page
         ->has('loanRows.data', 1)->where('loanRows.data.0.label', 'Mitra Aman')->where('loanTotals.stock', [0, 0, 3, 0]));
 });
@@ -163,7 +166,10 @@ it('protects capital and opening actions but permits the stock report with produ
     $viewer->givePermissionTo('products.view');
     $this->flushSession();
     $this->actingAs($viewer)->get(route('products.show', [$this->product, 'tab' => 'loans']))->assertInertia(fn (Assert $page) => $page
-        ->has('loanRows.data', 1)->missing('loanRows.data.0.capital')->missing('loanTotals.capital'));
+        ->has('loanRows.data', 1)->missing('loanRows.data.0.capital')->missing('loanTotals.capital')
+        ->where('loanSummary', ['borrowed' => ['filled' => 3, 'empty' => 0], 'lent' => ['filled' => 0, 'empty' => 0]]));
+    $this->get(route('products.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('resources.data.0.loans', ['borrowed' => 3, 'lent' => 0])->missing('resources.data.0.capital'));
     $this->put(route('products.opening-stock.update', $this->product), $data)->assertForbidden();
     $this->post(route('products.opening-stock.approve', $this->product), $data)->assertForbidden();
     $this->get(route('products.opening-stock.partners'))->assertForbidden();
@@ -171,6 +177,7 @@ it('protects capital and opening actions but permits the stock report with produ
     $withoutAccess = User::factory()->create();
     $withoutAccess->syncRoles([]);
     $this->actingAs($withoutAccess);
+    $this->get(route('products.index'))->assertForbidden();
     $this->get(route('products.show', [$this->product, 'tab' => 'loans']))->assertForbidden();
 });
 
@@ -227,3 +234,118 @@ it('continues to require purchase capital and disallows a loan partner on a purc
     }
     $this->assertDatabaseCount('opening_stocks', 0);
 })->with([['refill', false], ['new', false], ['new', true]]);
+
+it('keeps the product loan summary independent of the active tab and report search', function (string $tab) {
+    $second = Location::factory()->create();
+    $data = ['opening_date' => '2026-12-25', 'entries' => [
+        loanOpeningEntry($this->location, [
+            loanOpeningDetail('new', 'filled', 30, capital: 100000),
+            loanOpeningDetail('new', 'empty', 10, capital: 100000),
+            loanOpeningDetail('borrow', 'filled', 20, $this->partner),
+            loanOpeningDetail('borrow', 'empty', 4, $this->partner),
+            loanOpeningDetail('lend', 'filled', 5, $this->partner),
+            loanOpeningDetail('lend', 'empty', 2, $this->partner),
+        ]),
+        loanOpeningEntry($second, [loanOpeningDetail('borrow', 'filled', 7, $this->partner)]),
+    ]];
+    $this->post(route('products.opening-stock.approve', $this->product), $data)->assertSessionHasNoErrors();
+    $otherProduct = Product::factory()->create();
+    $this->post(route('products.opening-stock.approve', $otherProduct), [
+        'opening_date' => '2026-12-25',
+        'entries' => [loanOpeningEntry($this->location, [loanOpeningDetail('borrow', 'filled', 99, $this->partner)])],
+    ])->assertSessionHasNoErrors();
+    $locationFilter = $tab === 'stock' ? ['location_ids' => [$this->location->uuid]] : ['location_id' => $this->location->uuid];
+
+    $this->get(route('products.show', [$this->product, 'tab' => $tab, 'keyword' => 'no matching partner', ...$locationFilter]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('loanSummary', ['borrowed' => ['filled' => 20, 'empty' => 4], 'lent' => ['filled' => 5, 'empty' => 2]])
+        ->where('record.stock', [45, 12, 0, 0]));
+})->with(['stock', 'transit', 'loans', 'batch', 'history']);
+
+it('combines selected locations in the loan summary without counting drafts', function () {
+    $second = Location::factory()->create();
+    $excluded = Location::factory()->create();
+    $data = ['opening_date' => '2026-12-25', 'entries' => [
+        loanOpeningEntry($this->location, [loanOpeningDetail('borrow', 'filled', 3, $this->partner)]),
+        loanOpeningEntry($second, [loanOpeningDetail('borrow', 'empty', 4, $this->partner)]),
+        loanOpeningEntry($excluded, [loanOpeningDetail('borrow', 'filled', 99, $this->partner)]),
+    ]];
+    $this->put(route('products.opening-stock.update', $this->product), $data)->assertSessionHasNoErrors();
+    $this->get(route('products.show', $this->product))->assertInertia(fn (Assert $page) => $page
+        ->where('loanSummary', ['borrowed' => ['filled' => 0, 'empty' => 0], 'lent' => ['filled' => 0, 'empty' => 0]]));
+    $this->post(route('products.opening-stock.approve', $this->product), $data)->assertSessionHasNoErrors();
+
+    $this->get(route('products.show', [$this->product, 'location_ids' => [$this->location->uuid, $second->uuid]]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('loanSummary', ['borrowed' => ['filled' => 3, 'empty' => 4], 'lent' => ['filled' => 0, 'empty' => 0]]));
+});
+
+it('lists loan quantities separately for each product using only approved balances and the selected location', function (bool $filtered, int $borrowed, array $stock) {
+    $this->product->update(['name' => 'Produk A']);
+    $secondLocation = Location::factory()->create();
+    $this->post(route('products.opening-stock.approve', $this->product), [
+        'opening_date' => '2026-12-25',
+        'entries' => [
+            loanOpeningEntry($this->location, [
+                loanOpeningDetail('new', 'filled', 100, capital: 100000),
+                loanOpeningDetail('new', 'empty', 20, capital: 100000),
+                loanOpeningDetail('borrow', 'filled', 16, $this->partner),
+                loanOpeningDetail('borrow', 'empty', 4, $this->partner),
+                loanOpeningDetail('lend', 'filled', 10, $this->partner),
+                loanOpeningDetail('lend', 'empty', 5, $this->partner),
+            ]),
+            loanOpeningEntry($secondLocation, [
+                loanOpeningDetail('borrow', 'filled', 7, $this->partner),
+                loanOpeningDetail('borrow', 'empty', 3, $this->partner),
+            ]),
+        ],
+    ])->assertSessionHasNoErrors();
+    $otherProduct = Product::factory()->create(['name' => 'Produk B']);
+    $this->post(route('products.opening-stock.approve', $otherProduct), [
+        'opening_date' => '2026-12-25',
+        'entries' => [loanOpeningEntry($this->location, [loanOpeningDetail('borrow', 'filled', 3, $this->partner)])],
+    ])->assertSessionHasNoErrors();
+    $draftProduct = Product::factory()->create(['name' => 'Produk C']);
+    $this->put(route('products.opening-stock.update', $draftProduct), [
+        'opening_date' => '2026-12-25',
+        'entries' => [loanOpeningEntry($this->location, [loanOpeningDetail('borrow', 'filled', 99, $this->partner)])],
+    ])->assertSessionHasNoErrors();
+    Product::factory()->create(['name' => 'Produk D']);
+
+    $this->get(route('products.index', $filtered ? ['location_id' => $this->location->uuid] : []))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('resources.data', 4)
+        ->where('resources.data.0.id', $this->product->uuid)
+        ->where('resources.data.0.loans', ['borrowed' => $borrowed, 'lent' => 15])
+        ->where('resources.data.0.stock', $stock)
+        ->where('resources.data.1.id', $otherProduct->uuid)
+        ->where('resources.data.1.loans', ['borrowed' => 3, 'lent' => 0])
+        ->where('resources.data.2.id', $draftProduct->uuid)
+        ->where('resources.data.2.loans', ['borrowed' => 0, 'lent' => 0])
+        ->where('resources.data.3.loans', ['borrowed' => 0, 'lent' => 0]));
+})->with([
+    'all locations' => [false, 30, [113, 22, 0, 0]],
+    'selected location' => [true, 20, [106, 19, 0, 0]],
+]);
+
+it('retains each product loan balance through list pagination and product search', function () {
+    $this->product->update(['name' => 'Produk Z']);
+    Product::factory()->count(5)->sequence(fn ($sequence) => ['name' => sprintf('Produk %02d', $sequence->index)])->create();
+    $this->post(route('products.opening-stock.approve', $this->product), [
+        'opening_date' => '2026-12-25',
+        'entries' => [loanOpeningEntry($this->location, [
+            loanOpeningDetail('borrow', 'filled', 3, $this->partner),
+            loanOpeningDetail('borrow', 'empty', 2, $this->partner),
+        ])],
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('products.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('resources.data', 5)->where('resources.meta.total', 6)
+        ->where('resources.data.0.loans', ['borrowed' => 0, 'lent' => 0]));
+    $this->get(route('products.index', ['page' => 2]))->assertInertia(fn (Assert $page) => $page
+        ->has('resources.data', 1)->where('resources.data.0.id', $this->product->uuid)
+        ->where('resources.data.0.loans', ['borrowed' => 5, 'lent' => 0]));
+    $this->get(route('products.index', ['keyword' => 'Produk Z']))->assertInertia(fn (Assert $page) => $page
+        ->has('resources.data', 1)->where('resources.data.0.id', $this->product->uuid)
+        ->where('resources.data.0.loans', ['borrowed' => 5, 'lent' => 0]));
+});

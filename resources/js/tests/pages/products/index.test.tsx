@@ -127,7 +127,7 @@ it('shows the applied location count without an external selection badge or clea
     expect(html).toContain('Filter lokasi (2)');
     expect(html).not.toContain('Gudang tersimpan');
     expect(html).not.toContain('Bersihkan filter');
-    expect(html).toContain('border-l-4 border-info bg-info/10');
+    expect(html).toContain('Total stok');
 });
 
 it('renders a full-filter footer before pagination and a separate transit tab', () => {
@@ -290,4 +290,94 @@ it('keeps the location filter indicator on the product list without an external 
     expect(html).toContain('value="Bright"');
     expect(html).not.toContain('Gudang tersimpan');
     expect(html).not.toContain('Bersihkan filter');
+});
+
+it.each(['stock', 'transit', 'loans', 'batch', 'history'])(
+    'shows seven summary cards above the %s tab without adding loans to physical stock',
+    (tab) => {
+        const html = renderToStaticMarkup(
+            <Products
+                record={{ ...record, stock: [80, 15, 5, 10] }}
+                loanSummary={{ borrowed: { filled: 16, empty: 4 }, lent: { filled: 10, empty: 5 } }}
+                loanTotals={{ stock: [0, 0, 0, 0] }}
+                filters={{ tab, keyword: 'Mitra', page: 2 }}
+                selectedLocation={null}
+            />,
+        );
+        const summary = html.slice(html.indexOf('grid grid-cols-2'), html.indexOf('data-slot="tabs"'));
+
+        expect(summary.match(/data-slot="card"/g)).toHaveLength(7);
+        expect(summary).toContain('Dipinjam dari Mitra');
+        expect(summary).toContain('Dipinjam Mitra');
+        expect(summary).toMatch(/>20<\/span>/);
+        expect(summary).toMatch(/>15<\/span>/);
+        expect(summary).toContain('aria-label="Dipinjam dari Mitra"');
+        expect(summary).toContain('data-product-stat="borrowed"');
+        expect(summary).toContain('aria-valuetext="16 isi dari 20 tabung"');
+        expect(summary).toContain('aria-label="Dipinjam Mitra"');
+        expect(summary).toContain('data-product-stat="lent"');
+        expect(summary).toContain('aria-valuetext="10 isi dari 15 tabung"');
+        expect(summary).toMatch(/Total stok<\/p><p[^>]*><span[^>]*>110<\/span>/);
+        expect(summary).toContain('aria-label="Isi: 80 tabung (72,7%)"');
+        expect(summary).toContain('aria-label="Kosong: 15 tabung (13,6%)"');
+        expect(summary).toContain('aria-label="Bocor: 5 tabung (4,5%)"');
+        expect(summary).toContain('aria-label="Dalam perjalanan: 10 tabung (9,1%)"');
+        expect(summary.match(/tabindex="0"/g)).toHaveLength(4);
+        expect(summary).toContain('flex-grow:80');
+        expect(html).not.toContain('Total tercatat');
+    },
+);
+
+it.each([
+    { stock: [0, 0, 0, 0] as [number, number, number, number], segments: 0 },
+    { stock: [1, 0, 0, 0] as [number, number, number, number], segments: 1 },
+])('omits zero segments and renders a neutral track for $segments positive segments', ({ stock, segments }) => {
+    const html = renderToStaticMarkup(<Products record={{ ...record, stock }} filters={{}} selectedLocation={null} />);
+    const bar = html.match(/<div role="group" aria-label="Komposisi total stok"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
+
+    expect(bar.match(/data-slot="tooltip-trigger"/g) ?? []).toHaveLength(segments);
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('Infinity');
+    if (segments) expect(bar).toContain('Isi: 1 tabung (100%)');
+    else expect(bar).toBe('');
+});
+
+it('shows both loan directions before the physical stock total in the product list and mobile cards', () => {
+    state.url = '/products';
+    const meta = { current_page: 1, last_page: 1, per_page: 5, total: 1, from: 1, to: 1 };
+
+    const html = renderToStaticMarkup(
+        <Products
+            resources={{ data: [{ ...record, stock: [80, 15, 5, 10], loans: { borrowed: 20, lent: 15 } }], meta }}
+            filters={{}}
+            selectedLocation={null}
+        />,
+    );
+    const body = html.match(/<tbody[^>]*>(.*?)<\/tbody>/)?.[1] ?? '';
+    const cells = [...body.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((cell) => cell[1].replace(/<[^>]*>/g, ''));
+
+    expect(cells).toEqual(['1.', record.name, '80', '15', '5', '10', '20', '15', '110']);
+    expect(html.indexOf('Perjalanan')).toBeLessThan(html.indexOf('Dipinjam dari Mitra'));
+    expect(html.indexOf('Dipinjam dari Mitra')).toBeLessThan(html.indexOf('Dipinjam Mitra'));
+    expect(html.indexOf('Dipinjam Mitra')).toBeLessThan(html.indexOf('>Total<'));
+    expect(html).toMatch(/Dipinjam dari Mitra<\/dt><dd[^>]*>20<\/dd>/);
+    expect(html).toMatch(/Dipinjam Mitra<\/dt><dd[^>]*>15<\/dd>/);
+    expect(html).toContain('Total 110 tabung');
+});
+
+it('shows zero loan quantities for a product without approved loan stock', () => {
+    state.url = '/products';
+    const meta = { current_page: 1, last_page: 1, per_page: 5, total: 1, from: 1, to: 1 };
+
+    const html = renderToStaticMarkup(
+        <Products
+            resources={{ data: [{ ...record, loans: { borrowed: 0, lent: 0 } }], meta }}
+            filters={{}}
+            selectedLocation={null}
+        />,
+    );
+
+    expect(html).toMatch(/Dipinjam dari Mitra<\/dt><dd[^>]*>0<\/dd>/);
+    expect(html).toMatch(/Dipinjam Mitra<\/dt><dd[^>]*>0<\/dd>/);
+    expect(html).not.toContain('undefined');
 });

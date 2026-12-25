@@ -41,9 +41,24 @@ class ProductController extends Controller
     public function index(ProductListingRequest $request): Response
     {
         $filters = $request->safe()->only(['keyword', 'location_id', 'page', 'per_page']);
-        $query = $this->query($filters['location_id'] ?? null)->orderBy('name')->orderBy('id');
+        $location = $filters['location_id'] ?? null;
+        $loans = OpeningStockDetail::query()
+            ->join('opening_stock_entries', 'opening_stock_entries.id', '=', 'opening_stock_details.opening_stock_entry_id')
+            ->join('opening_stocks', 'opening_stocks.id', '=', 'opening_stock_entries.opening_stock_id')
+            ->whereNotNull('opening_stocks.approved_at')
+            ->whereIn('opening_stock_details.purchase_mode', ['borrow', 'lend'])
+            ->whereIn('opening_stock_details.condition', ['filled', 'empty'])
+            ->when($location, fn (Builder $query) => $query->whereIn('opening_stock_entries.location_id', Location::where('uuid', $location)->select('id')))
+            ->select('opening_stocks.product_id')
+            ->selectRaw('SUM(CASE WHEN opening_stock_details.purchase_mode = ? THEN opening_stock_details.quantity ELSE 0 END) as borrowed_quantity', ['borrow'])
+            ->selectRaw('SUM(CASE WHEN opening_stock_details.purchase_mode = ? THEN opening_stock_details.quantity ELSE 0 END) as lent_quantity', ['lend'])
+            ->groupBy('opening_stocks.product_id');
+        $query = $this->query($location)
+            ->leftJoinSub($loans, 'product_loans', 'product_loans.product_id', '=', 'products.id')
+            ->addSelect(DB::raw('COALESCE(product_loans.borrowed_quantity, 0) as borrowed_quantity'), DB::raw('COALESCE(product_loans.lent_quantity, 0) as lent_quantity'))
+            ->orderBy('products.name')->orderBy('products.id');
         if (($keyword = $filters['keyword'] ?? '') !== '') {
-            $query->where('name', 'like', '%'.$keyword.'%');
+            $query->where('products.name', 'like', '%'.$keyword.'%');
         }
 
         return inertia('products/index', ['resources' => ProductResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)), 'filters' => $filters, 'selectedLocation' => $this->selectedLocation($filters['location_id'] ?? null)]);
@@ -123,6 +138,7 @@ class ProductController extends Controller
         $balances = StockBalance::query()->whereHas('batch', fn (Builder $query) => $query->where('product_id', $product->id))
             ->when($locationIds, fn (Builder $query) => $query->whereHas('location', fn (Builder $query) => $query->whereIn('uuid', $locationIds)));
         $props = ['record' => ProductResource::make($record), 'filters' => $filters,
+            'loanSummary' => $this->loanSummary($product, $locationIds),
             'selectedLocation' => $this->selectedLocation($tab === 'stock' ? null : $location),
             'selectedLocations' => Location::whereIn('uuid', $locationIds)->orderBy('name')->orderBy('id')->get()->map(fn (Location $location): array => ['id' => $location->uuid, 'name' => $location->name]),
         ];
@@ -283,7 +299,21 @@ class ProductController extends Controller
         };
     }
 
-    private function loanQuery(Product $product, ?string $location, string $keyword, bool $showCapital): Builder
+    /** @return array{borrowed:array{filled:int,empty:int},lent:array{filled:int,empty:int}} */
+    private function loanSummary(Product $product, array $locationIds): array
+    {
+        $fields = ['borrowed_filled', 'borrowed_empty', 'lent_filled', 'lent_empty'];
+        $summary = DB::query()->fromSub($this->loanQuery($product, $locationIds, '', false)->toBase(), 'loan_summary')
+            ->selectRaw(implode(', ', array_map(fn (string $field): string => "COALESCE(SUM($field), 0) as $field", $fields)))
+            ->first();
+
+        return [
+            'borrowed' => ['filled' => (int) $summary->borrowed_filled, 'empty' => (int) $summary->borrowed_empty],
+            'lent' => ['filled' => (int) $summary->lent_filled, 'empty' => (int) $summary->lent_empty],
+        ];
+    }
+
+    private function loanQuery(Product $product, string|array|null $location, string $keyword, bool $showCapital): Builder
     {
         $query = OpeningStockDetail::query()
             ->join('opening_stock_entries', 'opening_stock_entries.id', '=', 'opening_stock_details.opening_stock_entry_id')
@@ -291,7 +321,7 @@ class ProductController extends Controller
             ->join('partners', 'partners.id', '=', 'opening_stock_details.partner_id')
             ->where('opening_stocks.product_id', $product->id)->whereNotNull('opening_stocks.approved_at')
             ->whereIn('opening_stock_details.purchase_mode', ['borrow', 'lend'])
-            ->when($location, fn (Builder $query) => $query->whereIn('opening_stock_entries.location_id', Location::where('uuid', $location)->select('id')))
+            ->when($location, fn (Builder $query) => $query->whereIn('opening_stock_entries.location_id', Location::whereIn('uuid', (array) $location)->select('id')))
             ->when($keyword !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('partners.name', 'like', '%'.$keyword.'%')->orWhere('partners.code', 'like', '%'.$keyword.'%')))
             ->select(['partners.id', 'partners.uuid', 'partners.name'])
             ->groupBy('partners.id', 'partners.uuid', 'partners.name');

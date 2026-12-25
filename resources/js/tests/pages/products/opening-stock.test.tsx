@@ -58,6 +58,10 @@ describe('opening stock form', () => {
         expect(summary).toContain('>6</p>');
         expect(summary).toContain('>2</p>');
         expect(summary).toContain('2.300.000');
+        expect(summary).toContain('Dua juta tiga ratus ribu rupiah');
+        expect(summary.match(/aria-valuetext="0 isi dari 0 tabung"/g)).toHaveLength(2);
+        expect(summary).toContain('aria-label="Dipinjam dari Mitra"');
+        expect(summary).toContain('aria-label="Dipinjam Mitra"');
         expect(html).toContain('Hapus Batch 2');
         expect(html).toContain('Draf belum menambah stok tersedia. Setelah disahkan, saldo awal terkunci.');
     });
@@ -71,6 +75,7 @@ describe('opening stock form', () => {
         expect(html).not.toContain('Hapus Batch');
         expect(html).not.toContain('Simpan draf');
         expect(html).toContain('Saldo awal sudah disahkan dan tidak dapat diubah lagi.');
+        expect(html).toContain('Dua juta tiga ratus ribu rupiah');
         expect(html).toMatch(
             /disabled=""[^>]*aria-label="Tambah jumlah isi batch 1 rincian 1"|aria-label="Tambah jumlah isi batch 1 rincian 1"[^>]*disabled=""/,
         );
@@ -80,6 +85,7 @@ describe('opening stock form', () => {
 it('starts with one frame and one detail and leaves mode and condition unselected', () => {
     const html = renderToStaticMarkup(<OpeningStock product={product} document={null} />);
     expect(html).toContain('Batch 1');
+    expect(html).toContain('Nol rupiah');
     expect(html).toContain('Rincian stok 1');
     expect(html).toContain('Jenis transaksi');
     expect(html).toContain('Modal per unit');
@@ -101,6 +107,7 @@ it('preserves legacy approved capital and does not invent the purchase mode or u
     );
     const summary = html.slice(html.indexOf('<section'));
     expect(summary).toContain('1.400.000');
+    expect(summary).toContain('Satu juta empat ratus ribu rupiah');
     expect(html).toContain('Belum tercatat');
     expect(html).not.toContain('Tambah rincian stok');
     expect(html).not.toContain('Hapus Rincian');
@@ -171,7 +178,21 @@ it('shows partner selection and excludes loan capital inputs while summarizing n
     expect(html).not.toContain('id="entries.0.details.1.unit_capital"');
     expect(html).not.toContain('id="entries.0.details.2.unit_capital"');
     expect(html).toContain('>110</p>');
-    expect(html).toContain('9.000.000');
-    expect(html).toContain('1.000.000');
-    expect(html).toContain('10.000.000');
+    expect(html).toMatch(/aria-label="Dipinjam dari Mitra".*?aria-valuetext="20 isi dari 20 tabung"/s);
+    expect(html).toMatch(/aria-label="Dipinjam Mitra".*?aria-valuetext="10 isi dari 10 tabung"/s);
+    const summary = html.split('id="opening-stock-summary"')[1].split('</section>')[0];
+    expect(summary).toContain('10.000.000');
+    expect(summary).toContain('Sepuluh juta rupiah');
+    expect(summary).not.toContain('Modal usaha di lokasi');
+    expect(summary).not.toContain('Modal di mitra');
+    expect(summary).not.toContain('Total aset usaha');
+});
+
+it('keeps the loan warning visible below the cards when owned stock is insufficient', () => {
+    const loan = { ...entry.details[0], purchase_mode: 'lend', unit_capital: null, total_capital: null };
+    const html = renderToStaticMarkup(
+        <OpeningStock product={product} document={{ ...draft, entries: [{ ...entry, details: [loan] }] }} />,
+    );
+
+    expect(html).toMatch(/role="alert"[^>]*>Stok milik usaha pada lokasi dan kondisi ini tidak mencukupi/);
 });
