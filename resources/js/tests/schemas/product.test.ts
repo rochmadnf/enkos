@@ -4,12 +4,7 @@ import { OpeningStockSchema, ProductPriceSchema, ProductSchema } from '@/schemas
 const entry = {
     location_id: '019b5e44-1234-7123-8123-123456789abc',
     received_date: '2026-12-01',
-    filled: '10',
-    empty: '0',
-    damaged: '0',
-    filled_capital: '1000000',
-    empty_capital: '0',
-    damaged_capital: '0',
+    details: [{ purchase_mode: 'refill', condition: 'filled', quantity: '10', unit_capital: '100000' }],
 };
 describe('product validation', () => {
     it('trims names and requires positive numeric cylinder sizes', () => {
@@ -33,7 +28,7 @@ describe('product validation', () => {
         expect(
             validate(OpeningStockSchema, {
                 opening_date: '2026-12-22',
-                entries: [entry, { ...entry, filled_capital: '0' }],
+                entries: [entry, { ...entry, details: [{ ...entry.details[0], unit_capital: '0' }] }],
             }).success,
         ).toBe(true);
     });
@@ -41,10 +36,10 @@ describe('product validation', () => {
         ['invalid location', { location_id: '' }],
         ['invalid date', { received_date: '2026-02-30' }],
         ['future receipt', { received_date: '2026-12-23' }],
-        ['fraction count', { filled: '1.5' }],
-        ['negative capital', { filled_capital: '-1' }],
-        ['capital without quantity', { empty_capital: '100' }],
-        ['empty batch', { filled: '0', filled_capital: '0' }],
+        ['fraction count', { details: [{ ...entry.details[0], quantity: '1.5' }] }],
+        ['negative capital', { details: [{ ...entry.details[0], unit_capital: '-1' }] }],
+        ['capital without quantity', { details: [{ ...entry.details[0], quantity: '0' }] }],
+        ['empty batch', { details: [] }],
     ])('rejects %s before submitting', (_, change) => {
         expect(
             validate(OpeningStockSchema, { opening_date: '2026-12-22', entries: [{ ...entry, ...change }] }).success,
@@ -53,11 +48,11 @@ describe('product validation', () => {
     it('gives a field path for the first invalid batch count', () => {
         const result = validate(OpeningStockSchema, {
             opening_date: '2026-12-22',
-            entries: [{ ...entry, filled: '0', filled_capital: '0' }],
+            entries: [{ ...entry, details: [{ ...entry.details[0], quantity: '0' }] }],
         });
         expect(result).toMatchObject({
             success: false,
-            errors: { 'entries.0.filled': 'Minimal satu kondisi dalam batch harus berjumlah lebih dari nol.' },
+            errors: { 'entries.0.details.0.quantity': 'Jumlah minimal 1.' },
         });
     });
 });
@@ -77,5 +72,57 @@ describe('dynamic cylinder sizes', () => {
     });
     it.each(['0', '0,000', '-3', 'besar', '1e3', '', '12345678901'])('rejects invalid size %s', (size) => {
         expect(validate(ProductSchema, { name: 'Ukuran salah', size }).success).toBe(false);
+    });
+});
+
+describe('opening stock details', () => {
+    it('accepts mixed modes and repeated conditions with different unit capital', () => {
+        const result = validate(OpeningStockSchema, {
+            opening_date: '2026-12-25',
+            entries: [
+                {
+                    ...entry,
+                    details: [
+                        entry.details[0],
+                        { purchase_mode: 'new', condition: 'filled', quantity: '5', unit_capital: '170000' },
+                        { purchase_mode: 'refill', condition: 'filled', quantity: '3', unit_capital: '25000' },
+                    ],
+                },
+            ],
+        });
+        expect(result.success).toBe(true);
+    });
+    it.each([
+        ['missing mode', { purchase_mode: '' }],
+        ['unknown mode', { purchase_mode: 'replacement' }],
+        ['missing condition', { condition: '' }],
+        ['unknown condition', { condition: 'other' }],
+        ['missing capital', { unit_capital: '' }],
+        ['fractional capital', { unit_capital: '0.5' }],
+        ['product overflow', { quantity: '1000000000', unit_capital: '999999999999' }],
+    ])('rejects %s', (_, changes) => {
+        expect(
+            validate(OpeningStockSchema, {
+                opening_date: '2026-12-25',
+                entries: [{ ...entry, details: [{ ...entry.details[0], ...changes }] }],
+            }).success,
+        ).toBe(false);
+    });
+    it.each([
+        [
+            { ...entry.details[0], quantity: '1000000000', unit_capital: '0' },
+            { ...entry.details[0], quantity: '1', unit_capital: '0' },
+        ],
+        [
+            { ...entry.details[0], quantity: '1', unit_capital: '999999999999' },
+            { ...entry.details[0], quantity: '1', unit_capital: '1' },
+        ],
+    ])('rejects aggregate overflow within the same condition', (...details) => {
+        expect(
+            validate(OpeningStockSchema, { opening_date: '2026-12-25', entries: [{ ...entry, details }] }),
+        ).toMatchObject({
+            success: false,
+            errors: { 'entries.0.details': expect.any(String) },
+        });
     });
 });

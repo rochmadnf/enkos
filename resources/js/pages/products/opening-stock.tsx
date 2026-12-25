@@ -20,6 +20,7 @@ import { Frame, FrameHeader, FrameTitle, FramePanel } from '@/components/ui/fram
 import { IconTile } from '@/components/ui/icon-tile';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { CurrencyInput } from '@/components/currency-input';
 import { DatePickerInput } from '@/components/date-picker-input';
 import { SearchableCombobox } from '@/components/searchable-combobox';
@@ -40,20 +41,20 @@ import { edit, update, approve } from '@/routes/products/opening-stock';
 import type { AppLayoutProps } from '@/types/ui';
 
 type Option = { id: string; name: string };
+type Detail = {
+    purchase_mode: string;
+    condition: string;
+    quantity: string;
+    unit_capital: string;
+};
 type Entry = {
     location_id: string;
     received_date: string;
-    filled: string;
-    empty: string;
-    damaged: string;
-    filled_capital: string;
-    empty_capital: string;
-    damaged_capital: string;
+    details: Detail[];
 };
-type SavedEntry = Omit<
-    Entry,
-    'filled' | 'empty' | 'damaged' | 'filled_capital' | 'empty_capital' | 'damaged_capital'
-> & {
+type SavedEntry = {
+    location_id: string;
+    received_date: string;
     location: Option;
     filled: number;
     empty: number;
@@ -61,6 +62,13 @@ type SavedEntry = Omit<
     filled_capital: number;
     empty_capital: number;
     damaged_capital: number;
+    details?: {
+        purchase_mode: string;
+        condition: string;
+        quantity: number;
+        unit_capital: number;
+        total_capital: number;
+    }[];
 };
 type Props = {
     product: { id: string; name: string };
@@ -72,32 +80,38 @@ const conditions = [
     ['damaged', 'Bocor'],
 ] as const;
 const locationRoute = (query: { keyword?: string; page?: number }) => locations.url({ query });
-const blank = (): Entry => ({
-    location_id: '',
-    received_date: '',
-    filled: '0',
-    empty: '0',
-    damaged: '0',
-    filled_capital: '0',
-    empty_capital: '0',
-    damaged_capital: '0',
-});
+const blankDetail = (): Detail => ({ purchase_mode: '', condition: '', quantity: '1', unit_capital: '' });
+const blank = (): Entry => ({ location_id: '', received_date: '', details: [blankDetail()] });
 const money = (value: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
 export default function OpeningStock({ product, document }: Props) {
-    const initialEntries = document?.entries.map(
-        (row) =>
-            Object.fromEntries(
-                Object.entries(row)
-                    .filter(([key]) => key !== 'location')
-                    .map(([key, value]) => [key, typeof value === 'object' ? '' : String(value)]),
-            ) as Entry,
-    ) ?? [blank()];
+    const initialEntries: Entry[] = document?.entries.map((row) => ({
+        location_id: row.location_id,
+        received_date: row.received_date,
+        details: row.details?.length
+            ? row.details.map((detail) => ({
+                  purchase_mode: detail.purchase_mode,
+                  condition: detail.condition,
+                  quantity: String(detail.quantity),
+                  unit_capital: String(detail.unit_capital),
+              }))
+            : conditions
+                  .filter(([key]) => row[key] > 0)
+                  .map(([key]) => ({
+                      purchase_mode: '',
+                      condition: key,
+                      quantity: String(row[key]),
+                      unit_capital: '',
+                  })),
+    })) ?? [blank()];
     const { form, submit } = useValibotForm(OpeningStockSchema, {
         opening_date: document?.opening_date ?? '',
         entries: initialEntries,
     });
     const [selected, setSelected] = useState<(Option | null)[]>(document?.entries.map((row) => row.location) ?? [null]);
+    const [legacyEntries, setLegacyEntries] = useState<(SavedEntry | null)[]>(
+        document?.entries.map((entry) => (entry.details?.length ? null : entry)) ?? [null],
+    );
     const [confirm, setConfirm] = useState(false);
     const [approving, setApproving] = useState(false);
     const [failure, setFailure] = useState('');
@@ -106,17 +120,50 @@ export default function OpeningStock({ product, document }: Props) {
     const locked = !!document?.approved_at;
     const busy = form.processing || approving;
     const errors = form.errors as Record<string, string | undefined>;
-    const totals = conditions.map(([key]) => form.data.entries.reduce((sum, row) => sum + Number(row[key] || 0), 0));
-    const capital = form.data.entries.reduce(
-        (sum, row) => sum + conditions.reduce((subtotal, [key]) => subtotal + Number(row[`${key}_capital`] || 0), 0),
-        0,
+    const totals = conditions.map(([key]) =>
+        form.data.entries.reduce(
+            (sum, row) =>
+                sum +
+                row.details
+                    .filter((detail) => detail.condition === key)
+                    .reduce((subtotal, detail) => subtotal + Number(detail.quantity || 0), 0),
+            0,
+        ),
     );
-    const editEntry = (i: number, key: keyof Entry, value: string) => {
+    const capital = form.data.entries.reduce((sum, row, index) => {
+        const saved = document?.entries[index];
+        if (locked && saved && !saved.details?.length) {
+            return sum + saved.filled_capital + saved.empty_capital + saved.damaged_capital;
+        }
+        return (
+            sum +
+            row.details.reduce(
+                (subtotal, detail) => subtotal + Number(detail.quantity || 0) * Number(detail.unit_capital || 0),
+                0,
+            )
+        );
+    }, 0);
+    const editEntry = (i: number, key: 'location_id' | 'received_date', value: string) => {
         form.setData(
             'entries',
             form.data.entries.map((row, index) => (index === i ? { ...row, [key]: value } : row)),
         );
         form.clearErrors();
+    };
+    const changeDetails = (i: number, details: Detail[]) => {
+        form.setData(
+            'entries',
+            form.data.entries.map((row, index) => (index === i ? { ...row, details } : row)),
+        );
+        form.clearErrors();
+    };
+    const editDetail = (i: number, detailIndex: number, key: keyof Detail, value: string) => {
+        changeDetails(
+            i,
+            form.data.entries[i].details.map((detail, index) =>
+                index === detailIndex ? { ...detail, [key]: value } : detail,
+            ),
+        );
     };
     const networkError = () => {
         setFailure('Koneksi gagal. Isian Anda tetap tersedia; silakan coba lagi.');
@@ -134,6 +181,7 @@ export default function OpeningStock({ product, document }: Props) {
                 preserveScroll: true,
                 onNetworkError: networkError,
                 onError: () => setConfirm(false),
+                onSuccess: () => setLegacyEntries([]),
                 onFinish: () => {
                     pending.current = false;
                     setApproving(false);
@@ -213,7 +261,7 @@ export default function OpeningStock({ product, document }: Props) {
                                         <Button
                                             type="button"
                                             variant="destructive"
-                                            aria-label={`Hapus batch ${i + 1}`}
+                                            aria-label={`Hapus Batch ${i + 1}`}
                                             disabled={busy}
                                             onClick={() => {
                                                 form.setData(
@@ -221,11 +269,12 @@ export default function OpeningStock({ product, document }: Props) {
                                                     form.data.entries.filter((_, index) => index !== i),
                                                 );
                                                 setSelected(selected.filter((_, index) => index !== i));
+                                                setLegacyEntries(legacyEntries.filter((_, index) => index !== i));
                                                 form.clearErrors();
                                             }}
                                         >
                                             <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
-                                            Hapus
+                                            Hapus Batch {i + 1}
                                         </Button>
                                     )}
                                 </FrameHeader>
@@ -287,59 +336,231 @@ export default function OpeningStock({ product, document }: Props) {
                                     </div>
                                 </FramePanel>
                                 <FramePanel className="flex flex-col gap-4">
-                                    <div className="hidden grid-cols-3 gap-4 type-caption md:grid">
-                                        <span>Kondisi</span>
-                                        <span>Jumlah</span>
-                                        <span>Total modal</span>
+                                    {legacyEntries[i] && (
+                                        <Alert variant="info">
+                                            <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+                                            <AlertDescription>
+                                                Mode pembelian data lama belum tercatat.
+                                                {!locked &&
+                                                    ' Lengkapi mode pembelian dan modal per unit setiap rincian sebelum menyimpan atau mengesahkan.'}{' '}
+                                                Acuan modal lama:{' '}
+                                                {conditions
+                                                    .map(
+                                                        ([key, label]) =>
+                                                            `${label} ${money(legacyEntries[i]![`${key}_capital`])}`,
+                                                    )
+                                                    .join(', ')}
+                                                .
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+                                    <div
+                                        id={`entries.${i}.details`}
+                                        tabIndex={-1}
+                                        className="flex flex-col gap-4 outline-none"
+                                    >
+                                        {errors[`entries.${i}.details`] && (
+                                            <FieldError>{errors[`entries.${i}.details`]}</FieldError>
+                                        )}
+                                        {row.details.map((detail, detailIndex) => {
+                                            const prefix = `entries.${i}.details.${detailIndex}`;
+                                            const legacy = legacyEntries[i];
+                                            const legacyCondition = conditions.find(
+                                                ([key]) => key === detail.condition,
+                                            )?.[0];
+                                            const legacyTotal =
+                                                locked && legacy && !legacy.details?.length && legacyCondition
+                                                    ? legacy[`${legacyCondition}_capital`]
+                                                    : null;
+                                            return (
+                                                <Frame key={detailIndex} stacked>
+                                                    <FrameHeader className="flex-row flex-wrap items-center justify-between gap-4">
+                                                        <FrameTitle>Rincian stok {detailIndex + 1}</FrameTitle>
+                                                        {!locked && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="destructive"
+                                                                disabled={busy}
+                                                                aria-label={`Hapus Rincian ${detailIndex + 1} Batch ${i + 1}`}
+                                                                onClick={() =>
+                                                                    changeDetails(
+                                                                        i,
+                                                                        row.details.filter(
+                                                                            (_, index) => index !== detailIndex,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                            >
+                                                                <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                                                                Hapus Rincian {detailIndex + 1}
+                                                            </Button>
+                                                        )}
+                                                    </FrameHeader>
+                                                    <FramePanel className="flex flex-col gap-4">
+                                                        <div className="grid gap-4 md:grid-cols-2">
+                                                            {(
+                                                                [
+                                                                    [
+                                                                        'purchase_mode',
+                                                                        'Mode pembelian',
+                                                                        [
+                                                                            ['refill', 'Refill'],
+                                                                            ['new', 'Tabung + gas'],
+                                                                        ],
+                                                                    ],
+                                                                    ['condition', 'Kondisi', conditions],
+                                                                ] as const
+                                                            ).map(([field, label, options]) => (
+                                                                <Field key={field} className="gap-2">
+                                                                    <FieldLabel id={`${prefix}.${field}-label`}>
+                                                                        {label}
+                                                                    </FieldLabel>
+                                                                    {locked && !detail[field] ? (
+                                                                        <p className="type-body-md">Belum tercatat</p>
+                                                                    ) : (
+                                                                        <RadioGroup
+                                                                            id={`${prefix}.${field}`}
+                                                                            name={`${prefix}.${field}`}
+                                                                            aria-labelledby={`${prefix}.${field}-label`}
+                                                                            tabIndex={-1}
+                                                                            className="flex flex-wrap gap-4 focus-visible:outline-2 focus-visible:outline-foreground"
+                                                                            aria-invalid={
+                                                                                !!errors[`${prefix}.${field}`]
+                                                                            }
+                                                                            aria-describedby={
+                                                                                errors[`${prefix}.${field}`]
+                                                                                    ? `${prefix}.${field}-error`
+                                                                                    : undefined
+                                                                            }
+                                                                            value={detail[field]}
+                                                                            disabled={locked || busy}
+                                                                            onValueChange={(value) =>
+                                                                                editDetail(
+                                                                                    i,
+                                                                                    detailIndex,
+                                                                                    field,
+                                                                                    String(value),
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            {options.map(([value, optionLabel]) => (
+                                                                                <FieldLabel
+                                                                                    key={value}
+                                                                                    htmlFor={`${prefix}.${field}.${value}`}
+                                                                                    className="flex min-h-11 items-center gap-2 px-2"
+                                                                                >
+                                                                                    <RadioGroupItem
+                                                                                        id={`${prefix}.${field}.${value}`}
+                                                                                        value={value}
+                                                                                    />
+                                                                                    {optionLabel}
+                                                                                </FieldLabel>
+                                                                            ))}
+                                                                        </RadioGroup>
+                                                                    )}
+                                                                    {errors[`${prefix}.${field}`] && (
+                                                                        <FieldError id={`${prefix}.${field}-error`}>
+                                                                            {errors[`${prefix}.${field}`]}
+                                                                        </FieldError>
+                                                                    )}
+                                                                </Field>
+                                                            ))}
+                                                        </div>
+                                                        <div className="grid gap-4 md:grid-cols-2">
+                                                            <Field className="gap-2">
+                                                                <FieldLabel htmlFor={`${prefix}.quantity`}>
+                                                                    Jumlah
+                                                                </FieldLabel>
+                                                                <QuantityStepper
+                                                                    id={`${prefix}.quantity`}
+                                                                    name={`${prefix}.quantity`}
+                                                                    value={detail.quantity}
+                                                                    min={1}
+                                                                    max={1000000000}
+                                                                    label={`Jumlah ${conditions.find(([key]) => key === detail.condition)?.[1].toLowerCase() ?? 'tabung'} batch ${i + 1} rincian ${detailIndex + 1}`}
+                                                                    disabled={locked || busy}
+                                                                    required
+                                                                    aria-invalid={!!errors[`${prefix}.quantity`]}
+                                                                    aria-describedby={
+                                                                        errors[`${prefix}.quantity`]
+                                                                            ? `${prefix}.quantity-error`
+                                                                            : undefined
+                                                                    }
+                                                                    onValueChange={(value) =>
+                                                                        editDetail(i, detailIndex, 'quantity', value)
+                                                                    }
+                                                                />
+                                                                {errors[`${prefix}.quantity`] && (
+                                                                    <FieldError id={`${prefix}.quantity-error`}>
+                                                                        {errors[`${prefix}.quantity`]}
+                                                                    </FieldError>
+                                                                )}
+                                                            </Field>
+                                                            <Field className="gap-2">
+                                                                <FieldLabel htmlFor={`${prefix}.unit_capital`}>
+                                                                    Modal per unit
+                                                                </FieldLabel>
+                                                                {legacyTotal !== null ? (
+                                                                    <p className="type-body-md">Belum tercatat</p>
+                                                                ) : (
+                                                                    <CurrencyInput
+                                                                        id={`${prefix}.unit_capital`}
+                                                                        name={`${prefix}.unit_capital`}
+                                                                        value={detail.unit_capital}
+                                                                        disabled={locked || busy}
+                                                                        required
+                                                                        aria-invalid={
+                                                                            !!errors[`${prefix}.unit_capital`]
+                                                                        }
+                                                                        aria-describedby={
+                                                                            errors[`${prefix}.unit_capital`]
+                                                                                ? `${prefix}.unit_capital-error`
+                                                                                : undefined
+                                                                        }
+                                                                        onValueChange={(value) =>
+                                                                            editDetail(
+                                                                                i,
+                                                                                detailIndex,
+                                                                                'unit_capital',
+                                                                                value,
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                )}
+                                                                {errors[`${prefix}.unit_capital`] && (
+                                                                    <FieldError id={`${prefix}.unit_capital-error`}>
+                                                                        {errors[`${prefix}.unit_capital`]}
+                                                                    </FieldError>
+                                                                )}
+                                                            </Field>
+                                                        </div>
+                                                        <p className="type-body-sm">
+                                                            Total modal:{' '}
+                                                            <span className="type-caption tabular-nums">
+                                                                {money(
+                                                                    legacyTotal ??
+                                                                        Number(detail.quantity || 0) *
+                                                                            Number(detail.unit_capital || 0),
+                                                                )}
+                                                            </span>
+                                                        </p>
+                                                    </FramePanel>
+                                                </Frame>
+                                            );
+                                        })}
                                     </div>
-                                    {conditions.map(([key, label]) => (
-                                        <fieldset key={key} className="grid gap-4 md:grid-cols-3 md:items-start">
-                                            <legend className="mb-2 type-caption md:sr-only">{label}</legend>
-                                            <p className="hidden py-3 type-caption md:block">{label}</p>
-                                            {([key, `${key}_capital`] as const).map((field) => {
-                                                const inputProps = {
-                                                    id: `entries.${i}.${field}`,
-                                                    name: `entries.${i}.${field}`,
-                                                    value: row[field],
-                                                    disabled: locked || busy,
-                                                    required: true,
-                                                    'aria-invalid': !!errors[`entries.${i}.${field}`],
-                                                    'aria-describedby': errors[`entries.${i}.${field}`]
-                                                        ? `entries.${i}.${field}-error`
-                                                        : undefined,
-                                                };
-                                                return (
-                                                    <Field key={field} className="gap-2">
-                                                        <FieldLabel
-                                                            htmlFor={`entries.${i}.${field}`}
-                                                            className="md:sr-only"
-                                                        >
-                                                            {field === key ? 'Jumlah' : 'Total modal'}{' '}
-                                                            {label.toLowerCase()}
-                                                        </FieldLabel>
-                                                        {field === key ? (
-                                                            <QuantityStepper
-                                                                {...inputProps}
-                                                                label={`Jumlah ${label.toLowerCase()} batch ${i + 1}`}
-                                                                max={1000000000}
-                                                                onValueChange={(value) => editEntry(i, field, value)}
-                                                            />
-                                                        ) : (
-                                                            <CurrencyInput
-                                                                {...inputProps}
-                                                                onValueChange={(value) => editEntry(i, field, value)}
-                                                            />
-                                                        )}
-                                                        {errors[`entries.${i}.${field}`] && (
-                                                            <FieldError id={`entries.${i}.${field}-error`}>
-                                                                {errors[`entries.${i}.${field}`]}
-                                                            </FieldError>
-                                                        )}
-                                                    </Field>
-                                                );
-                                            })}
-                                        </fieldset>
-                                    ))}
+                                    {!locked && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="w-full"
+                                            disabled={busy || row.details.length >= 100}
+                                            onClick={() => changeDetails(i, [...row.details, blankDetail()])}
+                                        >
+                                            <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+                                            Tambah rincian stok
+                                        </Button>
+                                    )}
                                 </FramePanel>
                             </Frame>
                         ))}
@@ -353,6 +574,7 @@ export default function OpeningStock({ product, document }: Props) {
                             onClick={() => {
                                 form.setData('entries', [...form.data.entries, blank()]);
                                 setSelected([...selected, null]);
+                                setLegacyEntries([...legacyEntries, null]);
                             }}
                         >
                             <HugeiconsIcon icon={Add01Icon} />

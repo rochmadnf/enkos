@@ -26,8 +26,24 @@ const entry = {
     filled_capital: 1200000,
     empty_capital: 200000,
     damaged_capital: 0,
+    details: [
+        { purchase_mode: 'refill', condition: 'filled', quantity: 12, unit_capital: 100000, total_capital: 1200000 },
+        { purchase_mode: 'new', condition: 'empty', quantity: 3, unit_capital: 100000, total_capital: 300000 },
+        { purchase_mode: 'refill', condition: 'damaged', quantity: 1, unit_capital: 0, total_capital: 0 },
+    ],
 };
-const draft = { opening_date: '2026-12-25', approved_at: null, entries: [entry, { ...entry, filled: 5 }] };
+const draft = {
+    opening_date: '2026-12-25',
+    approved_at: null,
+    entries: [
+        entry,
+        {
+            ...entry,
+            filled: 5,
+            details: [{ ...entry.details[0], quantity: 5, total_capital: 500000 }, entry.details[1], entry.details[2]],
+        },
+    ],
+};
 
 beforeEach(() => {
     state.busy = false;
@@ -41,8 +57,8 @@ describe('opening stock form', () => {
         expect(summary).toContain('>17</p>');
         expect(summary).toContain('>6</p>');
         expect(summary).toContain('>2</p>');
-        expect(summary).toContain('2.800.000');
-        expect(html).toContain('Hapus batch 2');
+        expect(summary).toContain('2.300.000');
+        expect(html).toContain('Hapus Batch 2');
         expect(html).toContain('Draf belum menambah stok tersedia. Setelah disahkan, saldo awal terkunci.');
     });
 
@@ -52,11 +68,57 @@ describe('opening stock form', () => {
         );
 
         expect(html).not.toContain('Tambah batch');
-        expect(html).not.toContain('Hapus batch');
+        expect(html).not.toContain('Hapus Batch');
         expect(html).not.toContain('Simpan draf');
         expect(html).toContain('Saldo awal sudah disahkan dan tidak dapat diubah lagi.');
         expect(html).toMatch(
-            /disabled=""[^>]*aria-label="Tambah jumlah isi batch 1"|aria-label="Tambah jumlah isi batch 1"[^>]*disabled=""/,
+            /disabled=""[^>]*aria-label="Tambah jumlah isi batch 1 rincian 1"|aria-label="Tambah jumlah isi batch 1 rincian 1"[^>]*disabled=""/,
         );
     });
+});
+
+it('starts with one frame and one detail and leaves mode and condition unselected', () => {
+    const html = renderToStaticMarkup(<OpeningStock product={product} document={null} />);
+    expect(html).toContain('Batch 1');
+    expect(html).toContain('Rincian stok 1');
+    expect(html).toContain('Mode pembelian');
+    expect(html).toContain('Modal per unit');
+    expect(html).toContain('Tambah rincian stok');
+    expect(html).not.toContain('aria-checked="true"');
+    expect(html).not.toContain('Total modal kosong');
+});
+
+it('preserves legacy approved capital and does not invent the purchase mode or unit capital', () => {
+    const html = renderToStaticMarkup(
+        <OpeningStock
+            product={product}
+            document={{
+                opening_date: '2026-12-25',
+                approved_at: '2026-12-25T00:00:00Z',
+                entries: [{ ...entry, details: [] }],
+            }}
+        />,
+    );
+    const summary = html.slice(html.indexOf('<section'));
+    expect(summary).toContain('1.400.000');
+    expect(html).toContain('Belum tercatat');
+    expect(html).not.toContain('Tambah rincian stok');
+    expect(html).not.toContain('Hapus Rincian');
+});
+
+it('shows original totals as a reference when a legacy draft needs mode and unit capital', () => {
+    const html = renderToStaticMarkup(
+        <OpeningStock
+            product={product}
+            document={{
+                opening_date: '2026-12-25',
+                approved_at: null,
+                entries: [{ ...entry, details: [] }],
+            }}
+        />,
+    );
+    expect(html).toContain('Lengkapi mode pembelian dan modal per unit');
+    expect(html).toContain('Acuan modal lama:');
+    expect(html).toContain('1.200.000');
+    expect(html).not.toContain('aria-checked="true" aria-label="Refill"');
 });

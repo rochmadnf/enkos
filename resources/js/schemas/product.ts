@@ -57,42 +57,66 @@ const count = (label: string) =>
         rupiah(label),
         v.check((value) => Number(value) <= 1000000000, `${label} maksimal 1.000.000.000.`),
     );
-type OpeningEntry = {
-    location_id: string;
-    received_date: string;
-    filled: string;
-    empty: string;
-    damaged: string;
-    filled_capital: string;
-    empty_capital: string;
-    damaged_capital: string;
-};
+export const OpeningStockDetailSchema = v.pipe(
+    v.object({
+        purchase_mode: v.pipe(
+            v.string(),
+            v.check((value) => ['refill', 'new'].includes(value), 'Mode pembelian wajib dipilih.'),
+        ),
+        condition: v.pipe(
+            v.string(),
+            v.check((value) => ['filled', 'empty', 'damaged'].includes(value), 'Kondisi wajib dipilih.'),
+        ),
+        quantity: v.pipe(
+            count('Jumlah'),
+            v.check((value) => Number(value) >= 1, 'Jumlah minimal 1.'),
+        ),
+        unit_capital: rupiah('Modal per unit'),
+    }),
+    v.forward(
+        v.check(
+            (detail) => Number(detail.quantity) * Number(detail.unit_capital) <= 999999999999,
+            'Total modal rincian maksimal Rp999.999.999.999.',
+        ),
+        ['unit_capital'],
+    ),
+);
 const EntrySchema = v.pipe(
     v.object({
         location_id: v.pipe(v.string(), v.uuid('Lokasi wajib dipilih.')),
         received_date: date('Tanggal penerimaan asal'),
-        filled: count('Jumlah isi'),
-        empty: count('Jumlah kosong'),
-        damaged: count('Jumlah bocor'),
-        filled_capital: rupiah('Total modal isi'),
-        empty_capital: rupiah('Total modal kosong'),
-        damaged_capital: rupiah('Total modal bocor'),
+        details: v.pipe(
+            v.array(OpeningStockDetailSchema),
+            v.minLength(1, 'Minimal satu rincian stok wajib diisi.'),
+            v.maxLength(100, 'Maksimal 100 rincian stok per batch.'),
+        ),
     }),
     v.forward(
         v.check(
-            (entry: OpeningEntry) => Number(entry.filled) + Number(entry.empty) + Number(entry.damaged) > 0,
-            'Minimal satu kondisi dalam batch harus berjumlah lebih dari nol.',
+            (entry) =>
+                ['filled', 'empty', 'damaged'].every(
+                    (condition) =>
+                        entry.details
+                            .filter((detail) => detail.condition === condition)
+                            .reduce((sum, detail) => sum + Number(detail.quantity), 0) <= 1000000000,
+                ),
+            'Jumlah per kondisi dalam batch maksimal 1.000.000.000.',
         ),
-        ['filled'],
+        ['details'],
     ),
-    ...(['filled', 'empty', 'damaged'] as const).map((key) =>
-        v.forward(
-            v.check(
-                (entry: OpeningEntry) => Number(entry[key]) !== 0 || Number(entry[`${key}_capital`]) === 0,
-                'Total modal harus nol ketika jumlah tabung nol.',
-            ),
-            [`${key}_capital` as const],
+    v.forward(
+        v.check(
+            (entry) =>
+                ['filled', 'empty', 'damaged'].every(
+                    (condition) =>
+                        entry.details
+                            .filter((detail) => detail.condition === condition)
+                            .reduce((sum, detail) => sum + Number(detail.quantity) * Number(detail.unit_capital), 0) <=
+                        999999999999,
+                ),
+            'Total modal per kondisi dalam batch maksimal Rp999.999.999.999.',
         ),
+        ['details'],
     ),
 );
 export const OpeningStockSchema = v.pipe(
@@ -106,8 +130,7 @@ export const OpeningStockSchema = v.pipe(
     }),
     v.forward(
         v.check(
-            (data: { opening_date: string; entries: OpeningEntry[] }) =>
-                data.entries.every((entry) => entry.received_date <= data.opening_date),
+            (data) => data.entries.every((entry) => entry.received_date <= data.opening_date),
             'Tanggal penerimaan asal tidak boleh melewati tanggal saldo awal.',
         ),
         ['opening_date'],

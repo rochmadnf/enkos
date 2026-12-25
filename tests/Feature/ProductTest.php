@@ -112,7 +112,7 @@ it('does not treat equivalent legacy decimal notation as a change to a locked si
     $actor->syncRoles('Owner');
     $product = Product::factory()->create(['size' => '5,5']);
     $location = Location::factory()->create();
-    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'filled' => 1, 'empty' => 0, 'damaged' => 0, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 0]]];
+    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'details' => [['purchase_mode' => 'refill', 'condition' => 'filled', 'quantity' => 1, 'unit_capital' => 0]]]]];
     $this->actingAs($actor)->put(route('products.opening-stock.update', $product), $data)->assertRedirect();
     $this->put(route('products.update', $product), ['name' => $product->name, 'size' => '5.50'])->assertRedirect();
     expect($product->fresh()->size)->toBe('5.5');
@@ -124,7 +124,7 @@ it('deletes a product together with its prices and draft without leaving related
     $actor->syncRoles('Owner');
     $product = Product::factory()->create();
     $location = Location::factory()->create();
-    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'filled' => 1, 'empty' => 0, 'damaged' => 0, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 0]]];
+    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'details' => [['purchase_mode' => 'refill', 'condition' => 'filled', 'quantity' => 1, 'unit_capital' => 0]]]]];
     $this->actingAs($actor)->put(route('products.prices.update', $product), ['refill_base' => 100, 'refill_retail' => 200, 'full_base' => 300, 'full_retail' => 400])->assertRedirect();
     $this->put(route('products.opening-stock.update', $product), $data)->assertRedirect();
     $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('record.can_delete', true));
@@ -150,7 +150,7 @@ it('deletes an unused product but refuses one with stock history even after stoc
     $unused = Product::factory()->create();
     $product = Product::factory()->create();
     $location = Location::factory()->create();
-    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'filled' => 1, 'empty' => 0, 'damaged' => 0, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 0]]];
+    $data = ['opening_date' => '2026-12-22', 'entries' => [['location_id' => $location->uuid, 'received_date' => '2026-12-01', 'details' => [['purchase_mode' => 'refill', 'condition' => 'filled', 'quantity' => 1, 'unit_capital' => 0]]]]];
     $this->actingAs($actor)->delete(route('products.destroy', $unused))->assertRedirect();
     $this->assertModelMissing($unused);
     $this->post(route('products.opening-stock.approve', $product), $data)->assertRedirect();
@@ -158,6 +158,6 @@ it('deletes an unused product but refuses one with stock history even after stoc
     $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('record.can_delete', false)->where('record.stock', [0, 0, 0, 0]));
     $this->delete(route('products.destroy', $product))->assertInvalid('product');
     $this->assertModelExists($product);
-    $this->assertDatabaseCount('stock_batches',1);
-    $this->assertDatabaseCount('stock_movements',1);
+    $this->assertDatabaseCount('stock_batches', 1);
+    $this->assertDatabaseCount('stock_movements', 1);
 });
