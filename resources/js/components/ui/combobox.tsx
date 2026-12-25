@@ -3,8 +3,49 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { cn } from 'cn';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { Button } from '@/components/ui/button';
 
 const Combobox = ComboboxPrimitive.Root;
+const ComboboxValue = ComboboxPrimitive.Value;
+const ComboboxInputGroup = ComboboxPrimitive.InputGroup;
+
+function ComboboxChips({ className, ...props }: ComboboxPrimitive.Chips.Props) {
+    return (
+        <ComboboxPrimitive.Chips
+            data-slot="combobox-chips"
+            className={cn('flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1 p-1', className)}
+            {...props}
+        />
+    );
+}
+
+function ComboboxChip({ children, removeLabel, ...props }: ComboboxPrimitive.Chip.Props & { removeLabel: string }) {
+    return (
+        <ComboboxPrimitive.Chip
+            data-slot="combobox-chip"
+            className="flex max-w-full min-w-0 items-center gap-1 rounded-full bg-secondary pl-3 type-body-sm text-secondary-foreground"
+            {...props}
+        >
+            <span className="min-w-0 break-words">{children}</span>
+            <ComboboxPrimitive.ChipRemove aria-label={removeLabel} render={<Button variant="ghost" size="icon-sm" />}>
+                <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+            </ComboboxPrimitive.ChipRemove>
+        </ComboboxPrimitive.Chip>
+    );
+}
+
+function ComboboxChipsInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
+    return (
+        <ComboboxPrimitive.Input
+            data-slot="combobox-chips-input"
+            className={cn(
+                'min-h-9 min-w-16 flex-1 bg-transparent px-2 type-body-md outline-none disabled:cursor-not-allowed max-md:min-h-11 pointer-coarse:min-h-11',
+                className,
+            )}
+            {...props}
+        />
+    );
+}
 
 function ComboboxTrigger({ children, ...props }: ComboboxPrimitive.Trigger.Props) {
     return (
@@ -131,6 +172,11 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
 
 export {
     Combobox,
+    ComboboxValue,
+    ComboboxInputGroup,
+    ComboboxChips,
+    ComboboxChip,
+    ComboboxChipsInput,
     ComboboxTrigger,
     ComboboxClear,
     ComboboxInput,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
     Combobox,
     ComboboxContent,
@@ -6,11 +6,19 @@ import {
     ComboboxItem,
     ComboboxList,
     ComboboxEmpty,
+    ComboboxValue,
+    ComboboxInputGroup,
+    ComboboxChips,
+    ComboboxChip,
+    ComboboxChipsInput,
+    ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { loadRemoteOptions, type OptionPage, type OptionRoute } from '@/lib/remote-options';
 
-export function SearchableCombobox<T extends { id: number | string }>({
+export function SearchableCombobox<T extends { id: number | string }, Multiple extends boolean = false>({
+    multiple,
     id,
     label,
     value,
@@ -24,8 +32,9 @@ export function SearchableCombobox<T extends { id: number | string }>({
 }: {
     id: string;
     label: string;
-    value: T | null;
-    onChange: (value: T | null) => void;
+    multiple?: Multiple;
+    value: ComponentProps<typeof Combobox<T, Multiple>>['value'];
+    onChange: NonNullable<ComponentProps<typeof Combobox<T, Multiple>>['onValueChange']>;
     getLabel: (item: T) => string;
     options?: T[];
     route?: OptionRoute;
@@ -40,6 +49,7 @@ export function SearchableCombobox<T extends { id: number | string }>({
     const [result, setResult] = useState<OptionPage<T> | null>(null);
     const [loading, setLoading] = useState(false);
     const [failure, setFailure] = useState('');
+    const anchor = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!open || !route) return;
         const controller = new AbortController();
@@ -68,7 +78,8 @@ export function SearchableCombobox<T extends { id: number | string }>({
     }, [keyword, page, open, retry, route]);
     const items = route ? (result?.data ?? []) : options;
     return (
-        <Combobox<T>
+        <Combobox<T, Multiple>
+            multiple={multiple}
             items={items}
             value={value}
             itemToStringLabel={getLabel}
@@ -89,21 +100,64 @@ export function SearchableCombobox<T extends { id: number | string }>({
                     setPage(1);
                 }
             }}
-            onValueChange={onChange}
+            onValueChange={(next, details) => {
+                if (multiple && details.reason === 'escape-key') {
+                    details.cancel();
+                    details.allowPropagation();
+                    return;
+                }
+                onChange(next, details);
+            }}
         >
-            <ComboboxInput
-                id={id}
-                name={id}
-                aria-label={label}
-                aria-invalid={invalid}
-                aria-describedby={describedBy}
-                placeholder={`Cari ${label.toLocaleLowerCase('id')}`}
-                disabled={disabled}
-                showClear={!!value}
-                triggerLabel={`Buka pilihan ${label.toLocaleLowerCase('id')}`}
-                clearLabel={`Hapus pilihan ${label.toLocaleLowerCase('id')}`}
-            />
-            <ComboboxContent>
+            {multiple ? (
+                <ComboboxInputGroup
+                    ref={anchor}
+                    render={<InputGroup className="h-auto min-h-11" />}
+                    data-disabled={disabled || undefined}
+                >
+                    <ComboboxChips>
+                        <ComboboxValue>
+                            {(selected: T[]) =>
+                                selected.map((item) => (
+                                    <ComboboxChip key={item.id} removeLabel={`Hapus ${getLabel(item)}`}>
+                                        {getLabel(item)}
+                                    </ComboboxChip>
+                                ))
+                            }
+                        </ComboboxValue>
+                        <ComboboxChipsInput
+                            id={id}
+                            name={id}
+                            aria-label={label}
+                            aria-invalid={invalid}
+                            aria-describedby={describedBy}
+                            placeholder={`Cari ${label.toLocaleLowerCase('id')}`}
+                            disabled={disabled}
+                        />
+                    </ComboboxChips>
+                    <InputGroupAddon align="inline-end">
+                        <InputGroupButton
+                            render={<ComboboxTrigger />}
+                            disabled={disabled}
+                            aria-label={`Buka pilihan ${label.toLocaleLowerCase('id')}`}
+                        />
+                    </InputGroupAddon>
+                </ComboboxInputGroup>
+            ) : (
+                <ComboboxInput
+                    id={id}
+                    name={id}
+                    aria-label={label}
+                    aria-invalid={invalid}
+                    aria-describedby={describedBy}
+                    placeholder={`Cari ${label.toLocaleLowerCase('id')}`}
+                    disabled={disabled}
+                    showClear={!multiple && !!value}
+                    triggerLabel={`Buka pilihan ${label.toLocaleLowerCase('id')}`}
+                    clearLabel={`Hapus pilihan ${label.toLocaleLowerCase('id')}`}
+                />
+            )}
+            <ComboboxContent anchor={multiple ? anchor : undefined}>
                 {route && loading && (
                     <p role="status" className="p-3 type-body-sm text-muted-foreground">
                         Memuat pilihan…
