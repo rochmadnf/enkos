@@ -40,7 +40,6 @@ const products = {
 };
 const purchase: ComponentProps<typeof Purchases>['resources']['data'][number] = {
     id: product.id,
-    reference: 'Pesanan Pertamina',
     order_date: '2026-12-25',
     departure_date: '2026-12-25',
     classification: { id: 'class', name: 'Kelas', code: 'A' },

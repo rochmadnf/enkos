@@ -23,7 +23,6 @@ export type ReceiptEntry = {
 };
 export type PurchaseRecord = {
     id: string;
-    reference: string | null;
     order_date: string;
     departure_date: string;
     classification: Option & { code: string };

@@ -87,9 +87,7 @@ export default function PurchaseShow({ record: p }: { record: PurchaseRecord }) 
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                     <div className="min-w-0">
                         <h1 className="type-display-lg break-words">{p.number ?? 'Draf pembelian'}</h1>
-                        <p className="mt-2 type-body-sm text-muted-foreground">
-                            Pertamina · {p.reference ?? 'Tanpa referensi pesanan'}
-                        </p>
+                        <p className="mt-2 type-body-sm text-muted-foreground">Pertamina</p>
                     </div>
                     <PurchaseStatus record={p} />
                 </div>

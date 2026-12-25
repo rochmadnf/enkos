@@ -101,7 +101,6 @@ it('uses batch code buttons and withholds capital cells and values without permi
 it('keeps purchase details, dates and discrepancy status in the numbered table and mobile rows', () => {
     const record: ComponentProps<typeof Purchases>['resources']['data'][number] = {
         id: product.id,
-        reference: 'Referensi',
         order_date: '2026-12-25',
         departure_date: '2026-12-25',
         classification: { id: 'class', name: 'Kelas', code: 'A' },
@@ -125,6 +124,8 @@ it('keeps purchase details, dates and discrepancy status in the numbered table a
     );
     expect(html).toContain('tabular-nums">6.</td>');
     expect(html).toContain('6. PO-001');
+    expect(html).toContain('Cari nomor surat jalan');
+    expect(html).not.toContain('Tanpa referensi');
     expect(html).toContain('Menunggu pengesahan');
     expect(html).toContain('Selisih');
     expect(html).toContain(`/purchases/${product.id}`);

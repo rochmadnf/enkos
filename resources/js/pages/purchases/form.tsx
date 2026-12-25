@@ -3,31 +3,22 @@ import { CurrencyField } from '@/components/currency-field';
 import { useRef, useState } from 'react';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon } from '@hugeicons/core-free-icons';
+import { Add01Icon, HelpCircleIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Field, FieldLabel, FieldError } from '@/components/ui/field';
+import { Frame, FrameHeader, FrameTitle, FramePanel } from '@/components/ui/frame';
+import { Field, FieldError } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-import { FormField } from '@/components/form-field';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { validate, focusFirstError } from '@/lib/validation';
 import { PurchaseSchema } from '@/schemas/purchase';
 import { index, create, show, edit, store, update } from '@/routes/purchases';
 import type { AppLayoutProps } from '@/types/ui';
 import type { Option, PurchaseRecord } from './types';
-import {
-    Back,
-    DateField,
-    RemoteChoice,
-    Notice,
-    Confirmation,
-    money,
-    quantity,
-    localDate,
-    suggested,
-} from './components';
+import { Back, DateField, RemoteChoice, Confirmation, money, quantity, localDate, suggested } from './components';
 const blank = () => ({
     id: crypto.randomUUID(),
     product_id: '',
@@ -47,9 +38,8 @@ export default function PurchaseForm({
     const { auth } = usePage().props;
     const financial = !!auth.can['purchases.capital.view'];
     const canApprove = !!auth.can['purchases.approve'] && financial;
-    const { form, bind, submit } = useValibotForm(PurchaseSchema, {
+    const { form, submit } = useValibotForm(PurchaseSchema, {
         submission_id: submissionId,
-        reference: record?.reference ?? '',
         order_date: record?.order_date ?? localDate(),
         departure_date: record?.departure_date ?? localDate(),
         classification_id: record?.classification.id ?? '',
@@ -157,44 +147,44 @@ export default function PurchaseForm({
                             </p>
                         )}
                         {errors.purchase && <FieldError>{errors.purchase}</FieldError>}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Identitas pesanan</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                    <FormField
-                                        label="Referensi pesanan"
-                                        {...bind('reference')}
-                                        error={errors.reference}
-                                        placeholder="Contoh: PO-PTM-2612-001"
-                                    />
+                        <Frame stacked>
+                            <FrameHeader>
+                                <FrameTitle>Identitas pesanan</FrameTitle>
+                            </FrameHeader>
+                            <FramePanel>
+                                <div className="grid gap-4 md:grid-cols-2">
                                     <DateField
+                                        showRequiredMark
                                         id="order_date"
                                         title="Tanggal pesanan"
                                         value={form.data.order_date}
                                         onChange={(v) => form.setData('order_date', v)}
                                         error={errors.order_date}
                                     />
-                                    <RemoteChoice
-                                        id="classification_id"
-                                        title="Klasifikasi surat"
-                                        value={classification}
-                                        kind="classifications"
-                                        onChange={(o) => {
-                                            setClassification(o);
-                                            form.setData('classification_id', o?.id ?? '');
-                                        }}
-                                        error={errors.classification_id}
-                                    />
                                     <DateField
+                                        showRequiredMark
                                         id="departure_date"
                                         title="Rencana berangkat"
                                         value={form.data.departure_date}
                                         onChange={(v) => form.setData('departure_date', v)}
                                         error={errors.departure_date}
                                     />
+                                    <div className="md:col-span-2">
+                                        <RemoteChoice
+                                            required
+                                            id="classification_id"
+                                            title="Klasifikasi surat"
+                                            value={classification}
+                                            kind="classifications"
+                                            onChange={(o) => {
+                                                setClassification(o);
+                                                form.setData('classification_id', o?.id ?? '');
+                                            }}
+                                            error={errors.classification_id}
+                                        />
+                                    </div>
                                     <RemoteChoice
+                                        required
                                         id="driver_id"
                                         title="Supir"
                                         kind="drivers"
@@ -206,6 +196,7 @@ export default function PurchaseForm({
                                         error={errors.driver_id}
                                     />
                                     <RemoteChoice
+                                        required
                                         id="truck_id"
                                         title="Truk"
                                         kind="trucks"
@@ -217,14 +208,14 @@ export default function PurchaseForm({
                                         error={errors.truck_id}
                                     />
                                 </div>
-                            </CardContent>
-                        </Card>
+                            </FramePanel>
+                        </Frame>
                         <div id="lines" tabIndex={-1} className="flex flex-col gap-4 outline-none">
                             {errors.lines && <FieldError>{errors.lines}</FieldError>}
                             {form.data.lines.map((l, i) => (
-                                <Card key={l.id}>
-                                    <CardHeader className="grid-cols-[1fr_auto] items-center gap-4">
-                                        <CardTitle>Rincian produk {i + 1}</CardTitle>
+                                <Frame stacked key={l.id}>
+                                    <FrameHeader className="flex-row items-center justify-between gap-4">
+                                        <FrameTitle>Rincian produk {i + 1}</FrameTitle>
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -239,10 +230,11 @@ export default function PurchaseForm({
                                         >
                                             Hapus
                                         </Button>
-                                    </CardHeader>
-                                    <CardContent className="flex flex-col gap-4">
+                                    </FrameHeader>
+                                    <FramePanel className="flex flex-col gap-4">
                                         <div className="grid gap-4 md:grid-cols-2">
                                             <RemoteChoice
+                                                required
                                                 id={`lines.${i}.product_id`}
                                                 title="Produk"
                                                 kind="products"
@@ -254,8 +246,9 @@ export default function PurchaseForm({
                                                 error={errors[`lines.${i}.product_id`]}
                                             />
                                             <RemoteChoice
+                                                required={Number(l.empty) + Number(l.damaged) > 0}
                                                 id={`lines.${i}.origin_id`}
-                                                title="Lokasi asal tabung yang ditukar"
+                                                title="Lokasi asal"
                                                 kind="locations"
                                                 value={origins[i]}
                                                 onChange={(o) => {
@@ -315,18 +308,34 @@ export default function PurchaseForm({
                                                 id={`lines.${i}.capital`}
                                                 name={`lines.${i}.capital`}
                                                 label="Total modal barang"
-                                                description="Acuan modal akhir terakhir untuk refill dan tabung baru. Sudah mencakup tabung dan gas; dapat diubah owner."
+                                                required
+                                                labelAction={
+                                                    <Popover>
+                                                        <PopoverTrigger
+                                                            render={
+                                                                <Button
+                                                                    type="button"
+                                                                    size="icon-sm"
+                                                                    variant="ghost"
+                                                                    aria-label="Informasi total modal barang"
+                                                                />
+                                                            }
+                                                        >
+                                                            <HugeiconsIcon icon={HelpCircleIcon} aria-hidden="true" />
+                                                        </PopoverTrigger>
+                                                        <PopoverContent aria-label="Informasi total modal barang">
+                                                            Acuan modal akhir terakhir untuk refill dan tabung baru.
+                                                            Sudah mencakup tabung dan gas; dapat diubah owner.
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                }
                                                 value={l.capital ?? '0'}
                                                 onValueChange={(value) => change(i, 'capital', value)}
                                                 error={errors[`lines.${i}.capital`]}
                                             />
                                         )}
-                                        <p className="type-caption-sm text-muted-foreground">
-                                            Penggantian bocor gratis membawa jejak modal batch asal, tanpa biaya
-                                            pembelian ulang.
-                                        </p>
-                                    </CardContent>
-                                </Card>
+                                    </FramePanel>
+                                </Frame>
                             ))}
                         </div>
                         <Button
@@ -345,10 +354,14 @@ export default function PurchaseForm({
                             <HugeiconsIcon icon={Add01Icon} />
                             Tambah rincian produk
                         </Button>
-                        <Card>
-                            <CardContent className="gap-4">
+                        <Frame stacked>
+                            <FrameHeader>
+                                <FrameTitle>
+                                    <label htmlFor="note">Catatan</label>
+                                </FrameTitle>
+                            </FrameHeader>
+                            <FramePanel>
                                 <Field>
-                                    <FieldLabel htmlFor="note">Catatan</FieldLabel>
                                     <Textarea
                                         id="note"
                                         name="note"
@@ -358,48 +371,55 @@ export default function PurchaseForm({
                                     />
                                     {errors.note && <FieldError>{errors.note}</FieldError>}
                                 </Field>
-                                <div className="flex flex-wrap justify-between gap-4 border-t border-border pt-4 type-body-sm">
-                                    <p>
-                                        Berangkat{' '}
-                                        <strong>
-                                            {quantity(
-                                                form.data.lines.reduce(
-                                                    (n, l) => n + Number(l.empty || 0) + Number(l.damaged || 0),
-                                                    0,
-                                                ),
-                                            )}
-                                        </strong>{' '}
-                                        tabung · Target pulang{' '}
-                                        <strong>
-                                            {quantity(
-                                                form.data.lines.reduce(
-                                                    (n, l) =>
-                                                        n +
-                                                        Number(l.empty || 0) +
-                                                        Number(l.damaged || 0) +
-                                                        Number(l.added || 0),
-                                                    0,
-                                                ),
-                                            )}
-                                        </strong>{' '}
-                                        isi
-                                    </p>
-                                    {financial && (
-                                        <p>
-                                            Total modal barang{' '}
-                                            <strong>
-                                                {money(form.data.lines.reduce((n, l) => n + Number(l.capital || 0), 0))}
-                                            </strong>
-                                        </p>
+                            </FramePanel>
+                        </Frame>
+                        <div className="flex flex-wrap justify-between gap-4 border-t border-border pt-4 type-body-sm">
+                            <p>
+                                Berangkat{' '}
+                                <strong>
+                                    {quantity(
+                                        form.data.lines.reduce(
+                                            (n, l) => n + Number(l.empty || 0) + Number(l.damaged || 0),
+                                            0,
+                                        ),
                                     )}
-                                </div>
-                            </CardContent>
-                        </Card>
-                        <Notice>
-                            Nomor surat resmi diterbitkan saat owner mengesahkan keberangkatan. Draf belum mengurangi
-                            stok.
-                        </Notice>
-                        <div className="flex flex-wrap justify-end gap-4">
+                                </strong>{' '}
+                                tabung · Target pulang{' '}
+                                <strong>
+                                    {quantity(
+                                        form.data.lines.reduce(
+                                            (n, l) =>
+                                                n +
+                                                Number(l.empty || 0) +
+                                                Number(l.damaged || 0) +
+                                                Number(l.added || 0),
+                                            0,
+                                        ),
+                                    )}
+                                </strong>{' '}
+                                isi
+                            </p>
+                            {financial && (
+                                <p>
+                                    Total modal barang{' '}
+                                    <strong>
+                                        {money(form.data.lines.reduce((n, l) => n + Number(l.capital || 0), 0))}
+                                    </strong>
+                                </p>
+                            )}
+                        </div>
+                        <Alert
+                            variant="info"
+                            role="status"
+                            className="rounded-md border-l-6 border-info bg-info/10 text-info"
+                        >
+                            <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+                            <AlertDescription className="text-info">
+                                Nomor surat resmi diterbitkan saat owner mengesahkan keberangkatan. Draf belum
+                                mengurangi stok.
+                            </AlertDescription>
+                        </Alert>
+                        <div className="flex flex-col gap-4 md:flex-row md:justify-end">
                             <Button type="submit" variant="outline" disabled={form.processing}>
                                 Simpan draf
                             </Button>

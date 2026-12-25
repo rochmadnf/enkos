@@ -155,13 +155,13 @@ class DeliveryController extends Controller
             'purchases' => Purchase::whereNull('received_at')->whereNull('closed_at')->whereNotIn('id', Delivery::whereNotNull('purchase_id')->select('purchase_id')),
             default => Location::when($kind === 'trucks', fn ($q) => $q->where('type', 'truck'))->when($kind === 'warehouses', fn ($q) => $q->where('type', 'warehouse')),
         };
-        $column = $kind === 'purchases' ? 'reference' : 'name';
+        $column = $kind === 'purchases' ? 'number' : 'name';
         if ($keyword = $request->validated('keyword')) {
             $query->where($column, 'like', '%'.$keyword.'%');
         }
         $page = $query->orderBy('id')->paginate(15);
 
-        return response()->json(['data' => collect($page->items())->map(fn ($r) => ['id' => $r->uuid, 'label' => $kind === 'purchases' ? ($r->number ?? $r->reference ?? $r->uuid) : $r->name]), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()]])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => collect($page->items())->map(fn ($r) => ['id' => $r->uuid, 'label' => $kind === 'purchases' ? $r->optionLabel() : $r->name]), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()]])->header('Cache-Control', 'private, no-store');
     }
 
     /** @return array<string,mixed> */
@@ -179,7 +179,7 @@ class DeliveryController extends Controller
         $conflicts = $reviewConflicts ? DB::table('delivery_report_conflicts')->join('users', 'users.id', '=', 'delivery_report_conflicts.created_by')->whereIn('delivery_report_id', $delivery->stops->pluck('report.id')->filter())->select('delivery_report_id', 'payload', 'delivery_report_conflicts.created_at', 'users.name')->orderBy('delivery_report_conflicts.id')->get()->map(fn ($c) => ['report_id' => $c->delivery_report_id, 'actor' => $c->name, 'recorded_at' => $c->created_at, 'payload' => json_decode($c->payload, true, flags: JSON_THROW_ON_ERROR)])->groupBy('report_id') : collect();
         $corrections = $reviewConflicts ? DeliveryCorrection::with('creator')->where('delivery_id', $delivery->id)->orderByDesc('id')->get()->map(fn ($c) => ['id' => $c->id, 'target' => $c->delivery_report_id ? 'Laporan penyerahan' : 'Penerimaan Pertamina', 'reason' => $c->reason, 'actor' => $c->creator?->name, 'recorded_at' => $c->created_at->toIso8601String(), 'before' => $c->purchase_receipt_entry_id && ! $financial ? array_diff_key($c->before_payload, array_flip(['filled_capital', 'empty_capital', 'damaged_capital'])) : $c->before_payload, 'after' => $c->purchase_receipt_entry_id && ! $financial ? array_diff_key($c->after_payload, array_flip(['filled_capital', 'empty_capital', 'damaged_capital'])) : $c->after_payload]) : collect();
         $receiptEntries = $reviewConflicts && $financial && $delivery->purchase?->received_at ? $delivery->purchase->lines()->with('receipts.corrections', 'product')->get()->flatMap(fn ($line) => $line->receipts->map(fn ($entry) => ['id' => $entry->uuid, 'product' => $line->product->name, 'kind' => $entry->kind, ...$entry->effectiveValues()]))->values() : [];
-        $option = fn ($r) => $r ? ['id' => $r->uuid, 'label' => $r->name ?? $r->number ?? $r->reference ?? $r->uuid] : null;
+        $option = fn ($r) => $r ? ['id' => $r->uuid, 'label' => $r instanceof Purchase ? $r->optionLabel() : ($r->name ?? $r->number ?? $r->uuid)] : null;
 
         return [...$this->operational($delivery), 'corrections' => $corrections, 'receipt_entries' => $receiptEntries, 'departure_date' => $delivery->departure_date->format('Y-m-d'), 'note' => $delivery->note ?? '', 'purchase' => $option($delivery->purchase), 'origin' => $option($delivery->origin), 'driver_option' => $option($delivery->driver), 'truck_option' => $option($delivery->truck), 'departed' => (bool) $delivery->departed_at, 'returned' => (bool) $delivery->returned_at, 'return_entries' => collect($delivery->return_entries ?? [])->map(function ($entry) use ($option) {
             return [...$entry, 'location' => $option(Location::where('uuid', $entry['location_id'])->first())];

@@ -34,7 +34,7 @@ function purchaseActor(string $role = 'Owner'): User
 /** @return array<string,mixed> */
 function purchasePayload(Product $product, Location $origin, array $overrides = []): array
 {
-    return array_replace(['submission_id' => (string) Str::uuid(), 'reference' => 'PO-2026-001', 'order_date' => '2026-12-01', 'departure_date' => '2026-12-02', 'classification_id' => LetterClassification::factory()->create(['code' => fake()->unique()->numerify('###')])->uuid, 'driver_id' => Employee::factory()->create()->uuid, 'truck_id' => Location::factory()->create(['type' => 'truck'])->uuid, 'note' => 'Pesanan contoh', 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'origin_id' => $origin->uuid, 'empty' => 5, 'damaged' => 1, 'added' => 2, 'capital' => 9000]]], $overrides);
+    return array_replace(['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-01', 'departure_date' => '2026-12-02', 'classification_id' => LetterClassification::factory()->create(['code' => fake()->unique()->numerify('###')])->uuid, 'driver_id' => Employee::factory()->create()->uuid, 'truck_id' => Location::factory()->create(['type' => 'truck'])->uuid, 'note' => 'Pesanan contoh', 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'origin_id' => $origin->uuid, 'empty' => 5, 'damaged' => 1, 'added' => 2, 'capital' => 9000]]], $overrides);
 }
 function purchaseOpening(Product $product, Location $origin, User $actor): void
 {
@@ -71,6 +71,28 @@ it('requires authentication permission and uuid routes', function () {
     $this->post(route('purchases.close', $p))->assertForbidden();
     $this->get(route('purchases.show', $p->id))->assertNotFound();
 });
+it('identifies purchase options before and after departure without a manual reference', function () {
+    $this->actingAs(purchaseActor());
+    $purchase = Purchase::factory()->create();
+
+    foreach (['deliveries.options', 'finance.options'] as $route) {
+        $this->getJson(route($route, ['kind' => 'purchases']))
+            ->assertOk()->assertJsonPath('data.0.label', "Draf #{$purchase->id} · 01/12/2026");
+    }
+
+    $purchase->forceFill(['number' => '001/01.01/STP/XII/2026', 'status' => 'transit'])->save();
+    Purchase::factory()->create();
+    $this->get(route('purchases.index', ['keyword' => 'STP']))
+        ->assertInertia(fn (Assert $page) => $page->has('resources.data', 1)
+            ->where('resources.data.0.number', $purchase->number)
+            ->missing('resources.data.0.reference'));
+
+    foreach (['deliveries.options', 'finance.options'] as $route) {
+        $this->getJson(route($route, ['kind' => 'purchases', 'keyword' => 'STP']))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.label', $purchase->number);
+    }
+});
+
 it('saves a draft once without reserving stock or issuing a number', function () {
     $actor = purchaseActor();
     $product = Product::factory()->create();
@@ -83,7 +105,7 @@ it('saves a draft once without reserving stock or issuing a number', function ()
     $this->assertDatabaseCount('purchase_lines', 1);
     $this->assertDatabaseCount('stock_movements', 0);
     expect($p->number)->toBeNull();
-    $this->get(route('purchases.edit', $p))->assertInertia(fn (Assert $page) => $page->where('record.lines.0.capital', '9000'));
+    $this->get(route('purchases.edit', $p))->assertInertia(fn (Assert $page) => $page->missing('record.reference')->where('record.lines.0.capital', '9000'));
 });
 it('reserves fifo stock on departure and makes receipt approval idempotent', function () {
     $actor = purchaseActor();

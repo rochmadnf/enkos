@@ -49,7 +49,7 @@ class SavePurchase
             $products = Product::whereIn('uuid', array_column($data['lines'], 'product_id'))->orderBy('id')->lockForUpdate()->pluck('id', 'uuid');
             $locations = Location::whereIn('uuid', array_filter(array_column($data['lines'], 'origin_id')))->orderBy('id')->lockForUpdate()->pluck('id', 'uuid');
             $old = $purchase?->lines()->get()->keyBy('uuid');
-            $values = ['reference' => $data['reference'] ?? null, 'order_date' => $data['order_date'], 'departure_date' => $data['departure_date'], 'letter_classification_id' => $classification->id, 'driver_id' => $driver->id, 'truck_id' => $truck->id, 'note' => $data['note'] ?? null];
+            $values = ['order_date' => $data['order_date'], 'departure_date' => $data['departure_date'], 'letter_classification_id' => $classification->id, 'driver_id' => $driver->id, 'truck_id' => $truck->id, 'note' => $data['note'] ?? null];
             if (! $purchase) {
                 $purchase = Purchase::create([...$values, 'submission_id' => $data['submission_id'], 'created_by' => $actor->id]);
             } else {

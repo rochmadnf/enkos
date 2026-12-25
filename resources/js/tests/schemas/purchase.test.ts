@@ -12,7 +12,6 @@ const line = {
 };
 const draft = {
     submission_id: 'formulir',
-    reference: 'PO-001',
     order_date: '2026-12-01',
     departure_date: '2026-12-02',
     classification_id: 'surat',

@@ -34,7 +34,7 @@ class PurchaseController extends Controller
         $filters = $request->safe()->only(['keyword', 'status', 'period', 'page', 'per_page']);
         $query = Purchase::with(['driver', 'truck', 'classification'])->orderByDesc('order_date')->orderByDesc('id');
         if ($keyword = $filters['keyword'] ?? null) {
-            $query->where(fn ($q) => $q->where('number', 'like', '%'.$keyword.'%')->orWhere('reference', 'like', '%'.$keyword.'%'));
+            $query->where('number', 'like', '%'.$keyword.'%');
         }
         if ($status = $filters['status'] ?? null) {
             $query->where('status', $status);
@@ -206,7 +206,7 @@ class PurchaseController extends Controller
     {
         $can = $financial && $request->user()->can('purchases.capital.view');
         $option = fn ($r) => $r ? ['id' => $r->uuid, 'name' => $r->name] : null;
-        $data = ['id' => $p->uuid, 'reference' => $p->reference, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date->format('Y-m-d'), 'classification' => ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
+        $data = ['id' => $p->uuid, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date->format('Y-m-d'), 'classification' => ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
         if ($p->relationLoaded('lines')) {
             $costs = $can ? $this->costs($p->lines->pluck('product_id')->all()) : [];
             $data['lines'] = $p->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);

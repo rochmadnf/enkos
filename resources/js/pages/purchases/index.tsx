@@ -225,15 +225,8 @@ export default function Purchases({
                 cell: ({ row }) => formatDate(row.original.order_date),
             }),
             helper.accessor('number', {
-                header: 'Surat / pesanan',
-                cell: ({ row }) => (
-                    <>
-                        <p className="type-caption">{row.original.number ?? 'Belum bernomor'}</p>
-                        <p className="type-body-sm text-muted-foreground">
-                            {row.original.reference ?? 'Tanpa referensi'}
-                        </p>
-                    </>
-                ),
+                header: 'Surat jalan',
+                cell: ({ row }) => <p className="type-caption">{row.original.number ?? 'Belum bernomor'}</p>,
             }),
             helper.display({
                 id: 'driver',
@@ -305,7 +298,7 @@ export default function Purchases({
                         onClear={() => search('')}
                         error={error}
                         errorId="purchase-search-error"
-                        placeholder="Cari nomor surat atau referensi pesanan"
+                        placeholder="Cari nomor surat jalan"
                     />
                     {error && (
                         <p id="purchase-search-error" role="alert" className="type-body-sm text-destructive">
@@ -387,7 +380,6 @@ export default function Purchases({
                                 <p className="type-caption break-words">
                                     {rowNumber}. {p.number ?? 'Belum bernomor'}
                                 </p>
-                                <p className="type-body-sm text-muted-foreground">{p.reference ?? 'Tanpa referensi'}</p>
                                 <p className="type-body-sm">
                                     {formatDate(p.order_date)} · {p.driver.name} · {p.truck.name}
                                 </p>

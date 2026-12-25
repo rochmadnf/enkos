@@ -8,6 +8,7 @@ use App\Http\Requests\SaveFinanceRequest;
 use App\Http\Requests\VoidFinanceRequest;
 use App\Models\MasterData\FinanceObligation;
 use App\Models\MasterData\FinanceTransaction;
+use App\Models\MasterData\Purchase;
 use App\Support\FinanceReport;
 use App\Support\SaveFinance;
 use App\Support\VoidFinance;
@@ -75,9 +76,9 @@ class FinanceController extends Controller
             'accounts' => 'cash_accounts', 'parties' => 'finance_parties', 'partners' => 'partners', 'purchases' => 'purchases', 'deliveries' => 'deliveries', 'categories' => 'expense_categories', 'obligations' => 'finance_obligations', default => abort(422),
         };
         $label = match ($kind) {
-            'purchases' => 'reference', 'deliveries' => 'uuid', 'obligations' => 'reference', default => 'name'
+            'purchases' => 'number', 'deliveries' => 'uuid', 'obligations' => 'reference', default => 'name'
         };
-        $query = DB::table($table);
+        $query = $kind === 'purchases' ? Purchase::query() : DB::table($table);
         if ($kind === 'accounts') {
             $query->where('is_active', true);
         }
@@ -89,7 +90,7 @@ class FinanceController extends Controller
             $query->leftJoin('finance_parties', 'finance_parties.id', '=', 'finance_obligations.finance_party_id')->leftJoin('partners', 'partners.id', '=', 'finance_obligations.partner_id')->select(['finance_obligations.*', 'finance_parties.name as party_name', 'partners.name as partner_name']);
         }
 
-        return JsonResource::collection($query->orderBy($table.'.'.$label)->orderBy($table.'.id')->paginate(15)->through(fn ($row) => ['id' => $row->uuid, 'label' => $kind === 'obligations' ? $row->reference.' • '.($row->party_name ?? $row->partner_name).' • '.$row->document_date : $row->{$label}]))->response()->header('Cache-Control', 'private, no-store');
+        return JsonResource::collection($query->orderBy($table.'.'.$label)->orderBy($table.'.id')->paginate(15)->through(fn ($row) => ['id' => $row->uuid, 'label' => $kind === 'obligations' ? $row->reference.' • '.($row->party_name ?? $row->partner_name).' • '.$row->document_date : ($row instanceof Purchase ? $row->optionLabel() : $row->{$label})]))->response()->header('Cache-Control', 'private, no-store');
     }
 
     public function store(SaveFinanceRequest $request, SaveFinance $save): RedirectResponse
@@ -113,10 +114,10 @@ class FinanceController extends Controller
     private function detail(FinanceTransaction|FinanceObligation $record, string $type): Response
     {
         $choices = [];
-        foreach (['cash_account_id' => ['cash_accounts', 'account_id', 'name'], 'destination_id' => ['cash_accounts', 'destination_id', 'name'], 'expense_category_id' => ['expense_categories', 'category_id', 'name'], 'finance_obligation_id' => ['finance_obligations', 'obligation_id', 'reference'], 'finance_party_id' => ['finance_parties', 'party_id', 'name'], 'partner_id' => ['partners', 'partner_id', 'name'], 'purchase_id' => ['purchases', 'purchase_id', 'reference'], 'delivery_id' => ['deliveries', 'delivery_id', 'uuid']] as $field => [$table, $key, $label]) {
+        foreach (['cash_account_id' => ['cash_accounts', 'account_id', 'name'], 'destination_id' => ['cash_accounts', 'destination_id', 'name'], 'expense_category_id' => ['expense_categories', 'category_id', 'name'], 'finance_obligation_id' => ['finance_obligations', 'obligation_id', 'reference'], 'finance_party_id' => ['finance_parties', 'party_id', 'name'], 'partner_id' => ['partners', 'partner_id', 'name'], 'purchase_id' => ['purchases', 'purchase_id', 'number'], 'delivery_id' => ['deliveries', 'delivery_id', 'uuid']] as $field => [$table, $key, $label]) {
             if ($id = $record->getAttribute($field)) {
-                $row = DB::table($table)->find($id);
-                $choices[$key] = ['id' => $row->uuid, 'label' => $row->{$label}];
+                $row = $table === 'purchases' ? Purchase::findOrFail($id) : DB::table($table)->find($id);
+                $choices[$key] = ['id' => $row->uuid, 'label' => $row instanceof Purchase ? $row->optionLabel() : $row->{$label}];
             }
         }
         $accountNames = DB::table('cash_accounts')->pluck('name', 'id');

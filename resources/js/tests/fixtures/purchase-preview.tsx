@@ -77,7 +77,6 @@ type ReceiptLine = {
 type Receipt = { date: string; note: string; lines: ReceiptLine[]; approved: boolean };
 type Purchase = {
     id: number;
-    reference: string;
     date: string;
     departure: string;
     classification: string;
@@ -210,7 +209,6 @@ const seed: Purchase[] = Array.from({ length: 12 }, (_, i) => {
     };
     return {
         id: i + 1,
-        reference: `PO-PTM-2612-${String(i + 1).padStart(3, '0')}`,
         date: '2026-12-22',
         departure: '2026-12-22',
         classification: '001',
@@ -267,7 +265,6 @@ const LineSchema = v.pipe(
     ),
 );
 const PurchaseSchema = v.object({
-    reference: v.pipe(v.string(), v.maxLength(100, 'Referensi maksimal 100 karakter.')),
     date: dateRule('Tanggal pesanan'),
     departure: dateRule('Rencana berangkat'),
     classification: required('Klasifikasi surat'),
@@ -436,11 +433,10 @@ function PurchaseForm({
     onBack: () => void;
     simulateFailure: boolean;
 }) {
-    const { form, bind } = useValibotForm(
+    const { form } = useValibotForm(
         PurchaseSchema,
         purchase
             ? {
-                  reference: purchase.reference,
                   date: purchase.date,
                   departure: purchase.departure,
                   classification: purchase.classification,
@@ -450,7 +446,6 @@ function PurchaseForm({
                   lines: purchase.lines,
               }
             : {
-                  reference: '',
                   date: '2026-12-22',
                   departure: '2026-12-22',
                   classification: '',
@@ -543,12 +538,6 @@ function PurchaseForm({
                     </CardHeader>
                     <CardContent>
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                            <FormField
-                                label="Referensi pesanan"
-                                {...bind('reference')}
-                                error={errors.reference}
-                                placeholder="Contoh: PO-PTM-2612-013"
-                            />
                             <DateField
                                 id="date"
                                 title="Tanggal pesanan"
@@ -670,10 +659,6 @@ function PurchaseForm({
                                         error={errors[`lines.${i}.capital`]}
                                     />
                                 )}
-                                <p className="type-caption-sm text-muted-foreground">
-                                    Penggantian bocor gratis membawa jejak modal batch asal, tanpa biaya pembelian
-                                    ulang.
-                                </p>
                             </CardContent>
                         </Card>
                     ))}
@@ -1183,11 +1168,7 @@ function PurchasePreview() {
     };
     const patch = (next: Purchase) => setPurchases((all) => all.map((item) => (item.id === next.id ? next : item)));
     const filtered = purchases
-        .filter(
-            (item) =>
-                (item.number ?? '').toLowerCase().includes(keyword.toLowerCase()) ||
-                item.reference.toLowerCase().includes(keyword.toLowerCase()),
-        )
+        .filter((item) => (item.number ?? '').toLowerCase().includes(keyword.toLowerCase()))
         .filter((item) => status === 'Semua' || item.status === status)
         .filter(
             (item) => period === 'Semua' || item.date.startsWith(period === 'November 2026' ? '2026-11' : '2026-12'),
@@ -1331,7 +1312,7 @@ function PurchasePreview() {
                                     onClear={() => runSearch('')}
                                     error={searchError}
                                     errorId="purchase-search-error"
-                                    placeholder="Cari nomor surat atau referensi pesanan"
+                                    placeholder="Cari nomor surat jalan"
                                 />
                                 {searchError && (
                                     <p
@@ -1436,7 +1417,7 @@ function PurchasePreview() {
                                         <TableHeader className="hidden md:table-header-group">
                                             <TableRow>
                                                 <TableHead>Tanggal</TableHead>
-                                                <TableHead>Surat / pesanan</TableHead>
+                                                <TableHead>Surat jalan</TableHead>
                                                 <TableHead>Supir / truk</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead>
@@ -1453,9 +1434,6 @@ function PurchasePreview() {
                                                     <TableCell>
                                                         <p className="type-caption">
                                                             {item.number ?? 'Belum bernomor'}
-                                                        </p>
-                                                        <p className="type-body-sm text-muted-foreground">
-                                                            {item.reference || 'Tanpa referensi'}
                                                         </p>
                                                     </TableCell>
                                                     <TableCell>
@@ -1505,7 +1483,6 @@ function PurchasePreview() {
                                                 <p className="type-caption break-words">
                                                     {item.number ?? 'Belum bernomor'}
                                                 </p>
-                                                <p className="type-body-sm text-muted-foreground">{item.reference}</p>
                                                 <p className="type-body-sm">
                                                     {dateLabel(item.date).replace(/ \d{4}$/, '')} ·{' '}
                                                     {label(drivers, item.driver)} · {label(trucks, item.truck)}
@@ -1585,9 +1562,7 @@ function PurchasePreview() {
                         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                             <div className="min-w-0">
                                 <h1 className="type-display-lg break-words">{p.number ?? 'Draf pembelian'}</h1>
-                                <p className="mt-2 type-body-sm text-muted-foreground">
-                                    Pertamina · {p.reference || 'Tanpa referensi pesanan'}
-                                </p>
+                                <p className="mt-2 type-body-sm text-muted-foreground">Pertamina</p>
                             </div>
                             {statusBadge(p)}
                         </div>

@@ -20,7 +20,6 @@ class SavePurchaseRequest extends FormRequest
     {
         return [
             'submission_id' => FluentRule::uuid('Identitas pengiriman formulir')->required(), 'approve' => FluentRule::boolean('Pengesahan')->sometimes(),
-            'reference' => FluentRule::string('Referensi pesanan')->nullable()->max(100),
             'order_date' => FluentRule::date('Tanggal pesanan')->required()->format('Y-m-d'),
             'departure_date' => FluentRule::date('Rencana berangkat')->required()->format('Y-m-d')->afterOrEqual('order_date'),
             'classification_id' => FluentRule::uuid('Klasifikasi surat')->required()->exists('letter_classifications', 'uuid'),

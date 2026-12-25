@@ -27,6 +27,7 @@ export function SearchableCombobox<T extends { id: number | string }, Multiple e
     options = [],
     route,
     disabled = false,
+    required,
     invalid = false,
     describedBy,
 }: {
@@ -39,6 +40,7 @@ export function SearchableCombobox<T extends { id: number | string }, Multiple e
     options?: T[];
     route?: OptionRoute;
     disabled?: boolean;
+    required?: boolean;
     invalid?: boolean;
     describedBy?: string;
 }) {
@@ -129,6 +131,7 @@ export function SearchableCombobox<T extends { id: number | string }, Multiple e
                             id={id}
                             name={id}
                             aria-label={label}
+                            aria-required={required}
                             aria-invalid={invalid}
                             aria-describedby={describedBy}
                             placeholder={`Cari ${label.toLocaleLowerCase('id')}`}
@@ -148,6 +151,7 @@ export function SearchableCombobox<T extends { id: number | string }, Multiple e
                     id={id}
                     name={id}
                     aria-label={label}
+                    aria-required={required}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
                     placeholder={`Cari ${label.toLocaleLowerCase('id')}`}

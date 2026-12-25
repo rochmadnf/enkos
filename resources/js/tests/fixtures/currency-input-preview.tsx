@@ -238,6 +238,8 @@ void createInertiaApp({
                         'products.prices.update',
                         'products.opening-stock.manage',
                         'products.capital.view',
+                        'purchases.capital.view',
+                        'purchases.approve',
                         'finance.openings.manage',
                         'finance.expenses.create',
                         'finance.transfers.create',

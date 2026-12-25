@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['submission_id', 'reference', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
+#[Fillable(['submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
 class Purchase extends Model
 {
     use HasUuids;
@@ -34,6 +34,11 @@ class Purchase extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(PurchaseLine::class);
+    }
+
+    public function optionLabel(): string
+    {
+        return $this->number ?? "Draf #{$this->id} · ".$this->order_date->format('d/m/Y');
     }
 
     public function classification(): BelongsTo

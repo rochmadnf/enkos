@@ -24,7 +24,6 @@ const date = (label: string) =>
 export const PurchaseSchema = v.pipe(
     v.object({
         submission_id: required('Identitas formulir'),
-        reference: v.pipe(v.string(), v.maxLength(100, 'Referensi maksimal 100 karakter.')),
         order_date: date('Tanggal pesanan'),
         departure_date: date('Rencana berangkat'),
         classification_id: required('Klasifikasi surat'),

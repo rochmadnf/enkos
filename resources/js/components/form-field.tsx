@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 export function FormField({
     label,
+    labelAction,
     error,
     description,
     layout = 'stacked',
@@ -11,11 +12,19 @@ export function FormField({
     ...props
 }: ComponentProps<typeof Input> & {
     label: string;
+    labelAction?: ReactNode;
     error?: string;
     description?: string;
     layout?: 'stacked' | 'horizontal';
     renderInput?: (props: ComponentProps<typeof Input>) => ReactNode;
 }) {
+    const fieldLabel = (
+        <FieldLabel htmlFor={props.id} className="gap-0">
+            {label}
+            {props.required && <RequiredMark />}
+        </FieldLabel>
+    );
+
     return (
         <Field
             data-invalid={!!error}
@@ -23,10 +32,14 @@ export function FormField({
             className={layout === 'horizontal' ? 'grid min-w-0 gap-4 md:grid-cols-2' : 'gap-2'}
         >
             <FieldContent className="min-w-0 gap-2">
-                <FieldLabel htmlFor={props.id} className="gap-0">
-                    {label}
-                    {props.required && <RequiredMark />}
-                </FieldLabel>
+                {labelAction ? (
+                    <div className="flex items-center gap-1">
+                        {fieldLabel}
+                        {labelAction}
+                    </div>
+                ) : (
+                    fieldLabel
+                )}
                 {description && <FieldDescription id={`${props.id}-help`}>{description}</FieldDescription>}
             </FieldContent>
             <FieldContent className="min-w-0 gap-2">

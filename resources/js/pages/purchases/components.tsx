@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/required-mark';
 import { useRef, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -54,6 +55,7 @@ export function RemoteChoice({
     value,
     onChange,
     kind,
+    required = false,
     error,
     disabled = false,
 }: {
@@ -62,15 +64,20 @@ export function RemoteChoice({
     value: Option | null;
     onChange: (o: Option | null) => void;
     kind: keyof typeof routes;
+    required?: boolean;
     error?: string;
     disabled?: boolean;
 }) {
     return (
         <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={id}>{title}</FieldLabel>
+            <FieldLabel htmlFor={id} className="gap-0">
+                {title}
+                {required && <RequiredMark />}
+            </FieldLabel>
             <SearchableCombobox
                 id={id}
                 label={title}
+                required={required}
                 value={value}
                 getLabel={(o) => o.name}
                 route={routes[kind]}
@@ -91,7 +98,9 @@ export function DateField({
     error,
     disabled = false,
     required = true,
+    showRequiredMark = false,
 }: {
+    showRequiredMark?: boolean;
     id: string;
     title: string;
     value: string;
@@ -102,7 +111,10 @@ export function DateField({
 }) {
     return (
         <Field className="gap-2">
-            <FieldLabel htmlFor={id}>{title}</FieldLabel>
+            <FieldLabel htmlFor={id} className="gap-0">
+                {title}
+                {required && showRequiredMark && <RequiredMark />}
+            </FieldLabel>
             <DatePickerInput
                 id={id}
                 name={id}
