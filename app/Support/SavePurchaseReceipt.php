@@ -21,6 +21,7 @@ class SavePurchaseReceipt
     {
         DB::transaction(function () use ($purchase, $actor, $data, $approve): void {
             $purchase = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            abort_if($purchase->supplier === 'direct', 403);
             if ($purchase->received_at) {
                 if ($approve) {
                     return;
@@ -68,6 +69,9 @@ class SavePurchaseReceipt
                 foreach (['refill' => 'empty', 'replacement' => 'damaged', 'new' => 'added'] as $kind => $field) {
                     $different = $different || $totals[$line->uuid][$kind] !== (int) $line->$field;
                 }
+                if ($line->cylinder_loan_id && $totals[$line->uuid]['refill'] > $line->empty) {
+                    throw ValidationException::withMessages(['entries' => 'Jumlah hasil isi ulang pinjaman tidak boleh melebihi tabung mitra yang dibawa.']);
+                }
                 if ($totals[$line->uuid]['replacement'] > (int) $line->damaged) {
                     throw ValidationException::withMessages(['entries' => 'Penggantian bocor gratis harus satu banding satu dan tidak boleh melebihi tabung asal.']);
                 }
@@ -104,7 +108,12 @@ class SavePurchaseReceipt
                 foreach ($line->receipts()->orderBy('id')->get() as $entry) {
                     $price = $line->product->activePrice?->id;
                     if ($entry->kind !== 'replacement') {
-                        $this->receive($purchase, $actor, $line->product_id, $entry, $data['receipt_date'], $price, null, $entry->only(['filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital']));
+                        $values = $entry->only(['filled', 'empty', 'damaged', 'filled_capital', 'empty_capital', 'damaged_capital']);
+                        if ($entry->kind === 'refill' && $line->cylinder_loan_id) {
+                            $values['owner_partner_id'] = $line->allocations->firstWhere('condition', 'empty')->batch->owner_partner_id;
+                            $values['cylinder_loan_id'] = $line->cylinder_loan_id;
+                        }
+                        $this->receive($purchase, $actor, $line->product_id, $entry, $data['receipt_date'], $price, null, $values);
 
                         continue;
                     }

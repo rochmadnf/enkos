@@ -1,3 +1,4 @@
+import { BackButton } from '@/components/back-button';
 import { QuantityField } from '@/components/quantity-field';
 import { CurrencyField } from '@/components/currency-field';
 import { useRef, useState } from 'react';
@@ -17,17 +18,7 @@ import { index, show, receipt } from '@/routes/purchases';
 import { update } from '@/routes/purchases/receipt';
 import type { AppLayoutProps } from '@/types/ui';
 import type { Option, PurchaseRecord } from './types';
-import {
-    Back,
-    DateField,
-    RemoteChoice,
-    Notice,
-    Confirmation,
-    localDate,
-    suggested,
-    conditions,
-    kinds,
-} from './components';
+import { DateField, RemoteChoice, Notice, Confirmation, localDate, suggested, conditions, kinds } from './components';
 export default function Receipt({ record }: { record: PurchaseRecord }) {
     const financial = !!usePage().props.auth.can['purchases.capital.view'];
     const canApprove = financial && !!usePage().props.auth.can['purchases.approve'];
@@ -42,7 +33,9 @@ export default function Receipt({ record }: { record: PurchaseRecord }) {
             .filter(([, field]) => l[field] > 0)
             .map(([kind, field]) => ({
                 id: l.id + ':' + kind,
-                name: l.product.name + ' · ' + kinds[kind],
+                name: [l.product.name, kinds[kind], kind === 'refill' ? (l.loan?.name ?? l.origin?.name) : undefined]
+                    .filter(Boolean)
+                    .join(' · '),
                 line: l,
                 kind,
                 target: l[field],
@@ -166,10 +159,12 @@ export default function Receipt({ record }: { record: PurchaseRecord }) {
         <>
             <AppHead title="Penerimaan aktual" />
             <div className="flex flex-col gap-4">
-                <Back href={show(record.id, { query: { tab: 'receipt' } })} />
-                <div>
-                    <h1 className="type-display-lg">Penerimaan aktual</h1>
-                    <p className="mt-2 type-body-sm break-words text-muted-foreground">{record.number}</p>
+                <div className="flex items-center gap-2">
+                    <BackButton href={show(record.id, { query: { tab: 'receipt' } })} />
+                    <div>
+                        <h1 className="type-display-lg">Penerimaan aktual</h1>
+                        <p className="mt-2 type-body-sm break-words text-muted-foreground">{record.number}</p>
+                    </div>
                 </div>
                 <form
                     noValidate

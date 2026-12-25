@@ -3,6 +3,7 @@
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\LetterClassification;
 use App\Models\MasterData\Location;
+use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseReceiptEntry;
@@ -402,4 +403,89 @@ it('snapshots the selling price at receipt approval and keeps old batch prices a
     $product->prices()->create(['refill_base' => 900, 'refill_retail' => 1000, 'full_base' => 1100, 'full_retail' => 1200, 'created_by' => $actor->id]);
     expect(StockBatch::whereNotNull('purchase_receipt_entry_id')->pluck('product_price_id')->unique()->all())->toBe([$current->id]);
     expect($first->fresh()->refill_base)->toBe(100);
+});
+
+it('receives a direct purchase once without issuing a letter or moving stock through a truck', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $location = Location::factory()->create();
+    $data = ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-01', 'supplier' => 'direct',
+        'supplier_name' => 'Pemasok Makassar', 'destination_id' => $location->uuid, 'lines' => [
+            ['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'empty' => 2, 'added' => 3, 'empty_capital' => 50000, 'filled_capital' => 240000],
+        ]];
+    $this->actingAs(purchaseActor('Kasir'))->post(route('purchases.store'), [...$data, 'approve' => true])->assertForbidden();
+    $this->actingAs($actor)->flushSession()->post(route('purchases.store'), [...$data, 'supplier_name' => ''])->assertInvalid('supplier_name');
+    $this->post(route('purchases.store'), [...$data, 'lines' => [[...$data['lines'][0], 'damaged' => 1]]])->assertInvalid('lines.0.empty');
+    $this->post(route('purchases.store'), [...$data, 'lines' => [[...$data['lines'][0], 'empty' => 0]]])->assertInvalid('lines.0.empty_capital');
+    $this->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
+    $p = Purchase::sole();
+    $this->assertDatabaseCount('stock_batches', 0);
+    $this->get(route('purchases.edit', $p))->assertInertia(fn (Assert $page) => $page->where('record.destination.id', $location->uuid)->where('record.lines.0.empty_capital', '50000'));
+    $this->put(route('purchases.update', $p), [...$data, 'approve' => true])->assertSessionHasNoErrors();
+    $this->post(route('purchases.depart', $p))->assertSessionHasNoErrors();
+    expect($p->refresh()->status)->toBe('closed');
+    expect($p->number)->toBeNull();
+    expect($p->departed_at)->toBeNull();
+    $this->assertDatabaseCount('letter_sequences', 0);
+    $this->assertDatabaseCount('stock_batches', 1);
+    $this->assertDatabaseHas('stock_batches', ['empty' => 2, 'filled' => 3, 'empty_capital' => 50000, 'filled_capital' => 240000]);
+    $this->assertDatabaseHas('stock_balances', ['condition' => 'empty', 'location_id' => $location->id, 'quantity' => 2, 'whereabouts' => 'location']);
+    $this->assertDatabaseHas('stock_balances', ['condition' => 'filled', 'location_id' => $location->id, 'quantity' => 3, 'whereabouts' => 'location']);
+    $this->get(route('purchases.print', $p))->assertForbidden();
+    $this->put(route('purchases.update', $p), $data)->assertInvalid('purchase');
+    $this->get(route('purchases.index', ['keyword' => 'Makassar']))->assertInertia(fn (Assert $page) => $page->where('resources.data.0.supplier_name', 'Pemasok Makassar'));
+    $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.0.filled_capital')->missing('record.entries.0.empty_capital'));
+});
+
+it('keeps refill ownership separate and creates only new debt on departure', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $location = Location::factory()->create();
+    $partner = Partner::factory()->create();
+    app(SaveOpeningStock::class)->approve($product, $actor, ['opening_date' => '2026-12-01', 'entries' => [
+        ['location_id' => $location->uuid, 'received_date' => '2026-11-01', 'details' => [
+            ['purchase_mode' => 'borrow', 'condition' => 'empty', 'partner_id' => $partner->uuid, 'price' => 25000, 'quantity' => 5],
+            ['purchase_mode' => 'new', 'condition' => 'empty', 'unit_capital' => 40000, 'quantity' => 2],
+        ]],
+    ]]);
+    $old = DB::table('cylinder_loans')->sole();
+    $data = purchasePayload($product, $location);
+    $base = [...$data['lines'][0], 'damaged' => 0, 'added' => 0, 'empty' => 2];
+    $data['lines'] = [$base,
+        [...$base, 'id' => (string) Str::uuid(), 'source' => 'loan', 'partner_id' => $partner->uuid, 'loan_id' => $old->uuid],
+        [...$base, 'id' => (string) Str::uuid(), 'source' => 'new_loan', 'partner_id' => $partner->uuid, 'origin_id' => null, 'price' => 0],
+    ];
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertInvalid('lines.2.price');
+    $data['lines'][2]['price'] = 28000;
+    $wrongPartner = $data;
+    $wrongPartner['lines'][1]['partner_id'] = Partner::factory()->create()->uuid;
+    $this->post(route('purchases.store'), $wrongPartner)->assertInvalid('lines.1.loan_id');
+    $tooManyOwned = $data;
+    $tooManyOwned['lines'][0]['empty'] = 3;
+    $this->post(route('purchases.store'), [...$tooManyOwned, 'approve' => true])->assertInvalid('lines.0.empty');
+    $this->assertDatabaseCount('cylinder_loans', 1);
+    $this->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
+    $p = Purchase::sole();
+    $draft = DB::table('cylinder_loans')->where('purchase_id', $p->id)->sole();
+    expect((bool) $draft->active)->toBeFalse();
+    $this->put(route('purchases.update', $p), $data)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('cylinder_loans', ['uuid' => $draft->uuid, 'active' => false]);
+    $data['lines'][2]['price'] = 29000;
+    $this->put(route('purchases.update', $p), $data)->assertSessionHasNoErrors();
+    $this->assertDatabaseMissing('cylinder_loans', ['uuid' => $draft->uuid]);
+    $this->post(route('purchases.depart', $p))->assertSessionHasNoErrors();
+    $this->post(route('purchases.depart', $p))->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('cylinder_loans', 2);
+    $this->assertDatabaseHas('cylinder_loans', ['purchase_id' => $p->id, 'price' => 29000, 'active' => true, 'remaining' => 2]);
+    $this->assertDatabaseHas('cylinder_loans', ['uuid' => $old->uuid, 'remaining' => 5]);
+    $this->assertDatabaseHas('stock_balances', ['stock_batch_id' => StockBatch::where('cylinder_loan_id', $old->id)->sole()->id, 'whereabouts' => 'location', 'quantity' => 3]);
+    $rows = $p->lines()->orderBy('id')->get()->map(fn ($line) => ['id' => (string) Str::uuid(), 'line_id' => $line->uuid, 'kind' => 'refill', 'location_id' => $location->uuid, 'filled' => 2, 'empty' => 0, 'damaged' => 0, 'filled_capital' => 40000, 'empty_capital' => 0, 'damaged_capital' => 0])->all();
+    $this->put(route('purchases.receipt.update', $p), ['approve' => true, 'receipt_date' => '2026-12-03', 'entries' => $rows])->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('cylinder_loans', 2);
+    $this->assertDatabaseHas('stock_batches', ['filled' => 2, 'owner_partner_id' => $partner->id, 'cylinder_loan_id' => $old->id]);
+    $this->assertDatabaseHas('stock_batches', ['filled' => 2, 'owner_partner_id' => $partner->id, 'cylinder_loan_id' => $p->lines()->where('source', 'new_loan')->sole()->cylinder_loan_id]);
+    $this->assertDatabaseHas('stock_batches', ['filled' => 2, 'owner_partner_id' => null, 'cylinder_loan_id' => null]);
+    $this->get(route('purchases.print', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.2.price'));
+    $this->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->where('record.lines.2.price', 29000));
+    $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.1.price')->missing('record.lines.2.price'));
 });

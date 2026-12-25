@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
+#[Fillable(['supplier', 'supplier_name', 'destination_id', 'submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
 class Purchase extends Model
 {
     use HasUuids;
@@ -38,7 +38,16 @@ class Purchase extends Model
 
     public function optionLabel(): string
     {
+        if ($this->supplier === 'direct') {
+            return $this->supplier_name.' · '.$this->order_date->format('d/m/Y');
+        }
+
         return $this->number ?? "Draf #{$this->id} · ".$this->order_date->format('d/m/Y');
+    }
+
+    public function destination(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'destination_id');
     }
 
     public function classification(): BelongsTo

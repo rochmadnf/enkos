@@ -1,8 +1,9 @@
+export { BackButton as Back } from '@/components/back-button';
 import { RequiredMark } from '@/components/required-mark';
 import { useRef, type ReactNode } from 'react';
-import { Link } from '@inertiajs/react';
+import type { OptionRoute } from '@/lib/remote-options';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, AlertCircleIcon, PackageIcon } from '@hugeicons/core-free-icons';
+import { AlertCircleIcon, PackageIcon } from '@hugeicons/core-free-icons';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { SearchableCombobox } from '@/components/searchable-combobox';
@@ -16,7 +17,7 @@ import {
     AlertDialogFooter,
     AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
-import { options, index } from '@/routes/purchases';
+import { options } from '@/routes/purchases';
 import type { Option } from './types';
 export const conditions = [
     ['filled', 'Isi'],
@@ -42,6 +43,7 @@ export function suggested(product: Option | null, kind: string, count: string): 
     return ((BigInt(cost.total) * BigInt(count)) / BigInt(cost.quantity)).toString();
 }
 const routes = {
+    partners: (q: { keyword?: string; page?: number }) => options.url({ query: { ...q, kind: 'partners' } }),
     products: (q: { keyword?: string; page?: number }) => options.url({ query: { ...q, kind: 'products' } }),
     locations: (q: { keyword?: string; page?: number }) => options.url({ query: { ...q, kind: 'locations' } }),
     drivers: (q: { keyword?: string; page?: number }) => options.url({ query: { ...q, kind: 'drivers' } }),
@@ -63,7 +65,7 @@ export function RemoteChoice({
     title: string;
     value: Option | null;
     onChange: (o: Option | null) => void;
-    kind: keyof typeof routes;
+    kind: keyof typeof routes | OptionRoute;
     required?: boolean;
     error?: string;
     disabled?: boolean;
@@ -80,7 +82,7 @@ export function RemoteChoice({
                 required={required}
                 value={value}
                 getLabel={(o) => o.name}
-                route={routes[kind]}
+                route={typeof kind === 'function' ? kind : routes[kind]}
                 onChange={onChange}
                 disabled={disabled}
                 invalid={!!error}
@@ -141,14 +143,6 @@ export function Notice({ children, warning = false }: { children: ReactNode; war
             />
             <div className="min-w-0">{children}</div>
         </div>
-    );
-}
-export function Back({ href = index() }: { href?: Parameters<typeof Link>[0]['href'] }) {
-    return (
-        <Button variant="ghost" className="self-start" render={<Link href={href} />} nativeButton={false}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} />
-            Kembali
-        </Button>
     );
 }
 export function Confirmation({

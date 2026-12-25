@@ -224,17 +224,25 @@ export default function Purchases({
                 header: 'Tanggal',
                 cell: ({ row }) => formatDate(row.original.order_date),
             }),
+            helper.accessor('supplier_name', {
+                header: 'Penjual',
+                cell: ({ row }) => row.original.supplier_name ?? 'Pertamina',
+            }),
             helper.accessor('number', {
                 header: 'Surat jalan',
-                cell: ({ row }) => <p className="type-caption">{row.original.number ?? 'Belum bernomor'}</p>,
+                cell: ({ row }) => (
+                    <p className="type-caption">
+                        {row.original.supplier === 'direct' ? '—' : (row.original.number ?? 'Belum bernomor')}
+                    </p>
+                ),
             }),
             helper.display({
                 id: 'driver',
                 header: 'Supir / truk',
                 cell: ({ row }) => (
                     <>
-                        <p className="type-body-sm">{row.original.driver.name}</p>
-                        <p className="type-body-sm text-muted-foreground">{row.original.truck.name}</p>
+                        <p className="type-body-sm">{row.original.driver?.name ?? '—'}</p>
+                        <p className="type-body-sm text-muted-foreground">{row.original.truck?.name}</p>
                     </>
                 ),
             }),
@@ -270,7 +278,7 @@ export default function Purchases({
                     <div>
                         <h1 className="type-display-lg">Pembelian</h1>
                         <p className="mt-2 type-body-sm text-muted-foreground">
-                            Pesanan Pertamina, surat jalan, dan penerimaan stok.
+                            Pesanan Pertamina dan pembelian langsung dari penjual lain.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-4">
@@ -298,7 +306,7 @@ export default function Purchases({
                         onClear={() => search('')}
                         error={error}
                         errorId="purchase-search-error"
-                        placeholder="Cari nomor surat jalan"
+                        placeholder="Cari nomor surat jalan atau nama penjual"
                     />
                     {error && (
                         <p id="purchase-search-error" role="alert" className="type-body-sm text-destructive">
@@ -315,10 +323,10 @@ export default function Purchases({
                         <CardContent className="gap-4">
                             <div className="grid gap-4 md:grid-cols-2">
                                 <Field>
-                                    <FieldLabel htmlFor="purchase-status">Status perjalanan</FieldLabel>
+                                    <FieldLabel htmlFor="purchase-status">Status pembelian</FieldLabel>
                                     <Select
                                         id="purchase-status"
-                                        label="Status perjalanan"
+                                        label="Status pembelian"
                                         value={filters.status ?? ''}
                                         options={[
                                             { value: '', label: 'Semua' },
@@ -369,7 +377,7 @@ export default function Purchases({
                                 <EmptyDescription>
                                     {keyword || filters.status || filters.period
                                         ? 'Tidak ada pembelian yang sesuai pencarian atau filter.'
-                                        : 'Belum ada pembelian. Mulai dengan menambahkan pesanan Pertamina.'}
+                                        : 'Belum ada pembelian. Tambahkan pembelian pertama.'}
                                 </EmptyDescription>
                             </EmptyHeader>
                         </Empty>
@@ -378,10 +386,13 @@ export default function Purchases({
                         <Card>
                             <CardContent className="gap-3">
                                 <p className="type-caption break-words">
-                                    {rowNumber}. {p.number ?? 'Belum bernomor'}
+                                    {rowNumber}. {p.supplier_name ?? p.number ?? 'Belum bernomor'}
                                 </p>
                                 <p className="type-body-sm">
-                                    {formatDate(p.order_date)} · {p.driver.name} · {p.truck.name}
+                                    {formatDate(p.order_date)} ·{' '}
+                                    {p.supplier === 'direct'
+                                        ? p.destination?.name
+                                        : `${p.driver?.name} · ${p.truck?.name}`}
                                 </p>
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <PurchaseStatus record={p} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { validate } from '@/lib/validation';
-import { PurchaseSchema, PurchaseReceiptSchema, PurchaseListingSchema } from '@/schemas/purchase';
+import { purchaseSchema, PurchaseSchema, PurchaseReceiptSchema, PurchaseListingSchema } from '@/schemas/purchase';
 const line = {
     id: 'rincian',
     product_id: 'produk',
@@ -89,4 +89,36 @@ describe('purchase data before requests', () => {
             false,
         );
     });
+});
+
+it('accepts direct receipts without trip fields and checks separate capital amounts', () => {
+    const direct = {
+        ...draft,
+        supplier: 'direct',
+        supplier_name: 'Makassar',
+        destination_id: 'gudang',
+        departure_date: '',
+        driver_id: '',
+        truck_id: '',
+        classification_id: '',
+        lines: [{ ...line, origin_id: null, damaged: '0', empty: '0', empty_capital: '0', filled_capital: '90000' }],
+    };
+    expect(validate(purchaseSchema(true), direct).success).toBe(true);
+    expect(
+        validate(purchaseSchema(true), { ...direct, lines: [{ ...direct.lines[0], empty_capital: '500' }] }),
+    ).toMatchObject({ success: false, errors: { 'lines.0.empty_capital': expect.any(String) } });
+});
+
+it('requires a partner and price for a new loan or an existing loan at the location', () => {
+    const borrowed = { ...line, source: 'new_loan', origin_id: null, damaged: '0' };
+    expect(validate(PurchaseSchema, { ...draft, lines: [borrowed] })).toMatchObject({
+        success: false,
+        errors: { 'lines.0.price': expect.any(String), 'lines.0.partner_id': expect.any(String) },
+    });
+    expect(
+        validate(PurchaseSchema, { ...draft, lines: [{ ...borrowed, price: '15000', partner_id: 'mitra' }] }).success,
+    ).toBe(true);
+    expect(
+        validate(PurchaseSchema, { ...draft, lines: [{ ...line, source: 'loan', partner_id: 'mitra' }] }),
+    ).toMatchObject({ success: false, errors: { 'lines.0.loan_id': expect.any(String) } });
 });

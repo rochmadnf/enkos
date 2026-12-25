@@ -21,52 +21,125 @@ const date = (label: string) =>
             return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
         }, `${label} tidak valid.`),
     );
-export const PurchaseSchema = v.pipe(
-    v.object({
-        submission_id: required('Identitas formulir'),
-        order_date: date('Tanggal pesanan'),
-        departure_date: date('Rencana berangkat'),
-        classification_id: required('Klasifikasi surat'),
-        driver_id: required('Supir'),
-        truck_id: required('Truk'),
-        note: v.pipe(v.string(), v.maxLength(2000, 'Catatan maksimal 2.000 karakter.')),
-        lines: v.pipe(
-            v.array(
-                v.pipe(
-                    v.object({
-                        id: required('Identitas rincian'),
-                        product_id: required('Produk'),
-                        origin_id: v.nullable(v.string()),
-                        empty: quantity('Jumlah kosong'),
-                        damaged: quantity('Jumlah bocor'),
-                        added: quantity('Jumlah tabung baru'),
-                        capital: v.optional(capital('Total modal barang')),
-                    }),
-                    v.forward(
-                        v.check(
-                            (l) => Number(l.empty) + Number(l.damaged) + Number(l.added) > 0,
-                            'Isi minimal satu jumlah barang.',
+export const purchaseSchema = (direct: boolean) =>
+    v.pipe(
+        v.object({
+            supplier: v.optional(v.picklist(['pertamina', 'direct'])),
+            supplier_name: direct
+                ? v.pipe(required('Nama penjual'), v.maxLength(255, 'Nama penjual maksimal 255 karakter.'))
+                : v.optional(v.string()),
+            destination_id: direct ? required('Lokasi penerimaan') : v.optional(v.string()),
+            submission_id: required('Identitas formulir'),
+            order_date: date(direct ? 'Tanggal pembelian' : 'Tanggal pesanan'),
+            departure_date: direct ? v.string() : date('Rencana berangkat'),
+            classification_id: direct ? v.string() : required('Klasifikasi surat'),
+            driver_id: direct ? v.string() : required('Supir'),
+            truck_id: direct ? v.string() : required('Truk'),
+            note: v.pipe(v.string(), v.maxLength(2000, 'Catatan maksimal 2.000 karakter.')),
+            lines: v.pipe(
+                v.array(
+                    v.pipe(
+                        v.object({
+                            id: required('Identitas rincian'),
+                            product_id: required('Produk'),
+                            origin_id: v.nullable(v.string()),
+                            source: v.optional(v.picklist(['own', 'loan', 'new_loan'])),
+                            partner_id: v.optional(v.string()),
+                            loan_id: v.optional(v.string()),
+                            price: v.optional(capital('Harga gas kesepakatan')),
+                            empty_capital: v.optional(capital('Modal tabung kosong')),
+                            filled_capital: v.optional(capital('Modal tabung isi')),
+                            empty: quantity('Jumlah kosong'),
+                            damaged: quantity('Jumlah bocor'),
+                            added: quantity(direct ? 'Jumlah tabung isi' : 'Jumlah tabung baru'),
+                            capital: v.optional(capital('Total modal barang')),
+                        }),
+                        v.forward(
+                            v.check(
+                                (l) => Number(l.empty) + Number(l.damaged) + Number(l.added) > 0,
+                                'Isi minimal satu jumlah barang.',
+                            ),
+                            ['empty'],
                         ),
-                        ['empty'],
-                    ),
-                    v.forward(
-                        v.check(
-                            (l) => Number(l.empty) + Number(l.damaged) === 0 || !!l.origin_id,
-                            'Lokasi asal wajib dipilih untuk tabung yang ditukar.',
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    !direct ||
+                                    (!Number(l.damaged) &&
+                                        (!l.source || l.source === 'own') &&
+                                        !l.loan_id &&
+                                        !l.partner_id),
+                                'Pembelian langsung hanya menerima tabung kosong atau isi milik sendiri.',
+                            ),
+                            ['empty'],
                         ),
-                        ['origin_id'],
+                        v.forward(
+                            v.check(
+                                (l) => !direct || Number(l.empty) > 0 || !Number(l.empty_capital),
+                                'Modal harus nol jika jumlah tabung nol.',
+                            ),
+                            ['empty_capital'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) => !direct || Number(l.added) > 0 || !Number(l.filled_capital),
+                                'Modal harus nol jika jumlah tabung nol.',
+                            ),
+                            ['filled_capital'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) => !l.source || l.source === 'own' || Number(l.empty) > 0,
+                                'Isi jumlah tabung pinjaman.',
+                            ),
+                            ['empty'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) => !l.source || l.source === 'own' || !!l.partner_id,
+                                'Pilih mitra pemilik tabung.',
+                            ),
+                            ['partner_id'],
+                        ),
+                        v.forward(
+                            v.check((l) => l.source !== 'loan' || !!l.loan_id, 'Pilih pinjaman.'),
+                            ['loan_id'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    l.source !== 'new_loan' ||
+                                    Number(l.price) > 0 ||
+                                    (l.price === undefined && !!l.loan_id),
+                                'Isi harga gas kesepakatan lebih dari nol.',
+                            ),
+                            ['price'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    direct ||
+                                    ((l.source === 'new_loan' || Number(l.empty) === 0) && Number(l.damaged) === 0) ||
+                                    !!l.origin_id,
+                                'Lokasi asal wajib dipilih untuk tabung yang ditukar.',
+                            ),
+                            ['origin_id'],
+                        ),
                     ),
                 ),
+                v.minLength(1, 'Tambahkan minimal satu rincian produk.'),
+                v.maxLength(100, 'Rincian produk maksimal 100.'),
             ),
-            v.minLength(1, 'Tambahkan minimal satu rincian produk.'),
-            v.maxLength(100, 'Rincian produk maksimal 100.'),
+        }),
+        v.forward(
+            v.check(
+                (d) => direct || d.departure_date >= d.order_date,
+                'Rencana berangkat tidak boleh sebelum tanggal pesanan.',
+            ),
+            ['departure_date'],
         ),
-    }),
-    v.forward(
-        v.check((d) => d.departure_date >= d.order_date, 'Rencana berangkat tidak boleh sebelum tanggal pesanan.'),
-        ['departure_date'],
-    ),
-);
+    );
+export const PurchaseSchema = purchaseSchema(false);
 export const PurchaseReceiptSchema = v.object({
     receipt_date: date('Tanggal penerimaan'),
     receipt_note: v.pipe(v.string(), v.maxLength(2000, 'Catatan maksimal 2.000 karakter.')),

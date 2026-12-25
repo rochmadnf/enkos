@@ -83,7 +83,12 @@ class FinanceController extends Controller
             $query->where('is_active', true);
         }
         if ($keyword = $request->validated('keyword')) {
-            $query->where($table.'.'.$label, 'like', '%'.$keyword.'%');
+            $query->where(function ($q) use ($table, $label, $keyword, $kind): void {
+                $q->where($table.'.'.$label, 'like', '%'.$keyword.'%');
+                if ($kind === 'purchases') {
+                    $q->orWhere('supplier_name', 'like', '%'.$keyword.'%');
+                }
+            });
         }
 
         if ($kind === 'obligations') {

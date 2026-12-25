@@ -2,6 +2,12 @@ export type Option = { id: string; name: string; costs?: Record<string, { total:
 export type PurchaseLine = {
     id: string;
     product: Option;
+    source: 'own' | 'loan' | 'new_loan';
+    partner?: Option;
+    loan?: Option;
+    price?: number | null;
+    empty_capital?: string;
+    filled_capital?: string;
     origin: Option | null;
     empty: number;
     damaged: number;
@@ -23,11 +29,14 @@ export type ReceiptEntry = {
 };
 export type PurchaseRecord = {
     id: string;
+    supplier?: 'direct' | 'pertamina';
+    supplier_name?: string | null;
+    destination?: Option | null;
     order_date: string;
-    departure_date: string;
-    classification: Option & { code: string };
-    driver: Option;
-    truck: Option;
+    departure_date: string | null;
+    classification: (Option & { code: string }) | null;
+    driver: Option | null;
+    truck: Option | null;
     number: string | null;
     status: 'draft' | 'transit' | 'received' | 'closed';
     note: string | null;

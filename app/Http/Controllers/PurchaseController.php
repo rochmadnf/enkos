@@ -11,6 +11,7 @@ use App\Models\MasterData\Delivery;
 use App\Models\MasterData\Employee;
 use App\Models\MasterData\LetterClassification;
 use App\Models\MasterData\Location;
+use App\Models\MasterData\Partner;
 use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseReceiptEntry;
@@ -32,9 +33,9 @@ class PurchaseController extends Controller
     public function index(PurchaseListingRequest $request): Response
     {
         $filters = $request->safe()->only(['keyword', 'status', 'period', 'page', 'per_page']);
-        $query = Purchase::with(['driver', 'truck', 'classification'])->orderByDesc('order_date')->orderByDesc('id');
+        $query = Purchase::with(['driver', 'truck', 'classification', 'destination'])->orderByDesc('order_date')->orderByDesc('id');
         if ($keyword = $filters['keyword'] ?? null) {
-            $query->where('number', 'like', '%'.$keyword.'%');
+            $query->where(fn ($q) => $q->where('number', 'like', '%'.$keyword.'%')->orWhere('supplier_name', 'like', '%'.$keyword.'%'));
         }
         if ($status = $filters['status'] ?? null) {
             $query->where('status', $status);
@@ -53,7 +54,7 @@ class PurchaseController extends Controller
 
     public function edit(Request $request, Purchase $purchase): Response|RedirectResponse
     {
-        if ($purchase->departed_at) {
+        if ($purchase->departed_at || $purchase->closed_at) {
             return to_route('purchases.show', $purchase);
         }
 
@@ -75,7 +76,7 @@ class PurchaseController extends Controller
 
             return $p;
         }, attempts: 3);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? 'Keberangkatan berhasil disahkan.' : 'Draf pembelian berhasil disimpan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? $this->approvalMessage($purchase->refresh()) : 'Draf pembelian berhasil disimpan.']);
 
         return to_route('purchases.show', $purchase);
     }
@@ -88,7 +89,7 @@ class PurchaseController extends Controller
                 $save->depart($purchase, $request->user());
             }
         }, attempts: 3);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? 'Keberangkatan berhasil disahkan.' : 'Draf pembelian berhasil disimpan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? $this->approvalMessage($purchase->refresh()) : 'Draf pembelian berhasil disimpan.']);
 
         return to_route('purchases.show', $purchase);
     }
@@ -96,9 +97,14 @@ class PurchaseController extends Controller
     public function depart(Request $request, Purchase $purchase, SavePurchase $save): RedirectResponse
     {
         $save->depart($purchase, $request->user());
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Keberangkatan berhasil disahkan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->approvalMessage($purchase)]);
 
         return to_route('purchases.show', $purchase);
+    }
+
+    private function approvalMessage(Purchase $purchase): string
+    {
+        return $purchase->supplier === 'direct' ? 'Pembelian disahkan dan stok diterima.' : 'Keberangkatan berhasil disahkan.';
     }
 
     public function receipt(Request $request, Purchase $purchase): Response
@@ -177,7 +183,7 @@ class PurchaseController extends Controller
     {
         $kind = $request->validated('kind') ?? 'products';
         $query = match ($kind) {
-            'products' => Product::query(), 'drivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
+            'partners' => Partner::where('is_active', true), 'products' => Product::query(), 'drivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
         };
         if ($keyword = $request->validated('keyword')) {
             $query->where(function ($q) use ($kind, $keyword): void {
@@ -196,7 +202,7 @@ class PurchaseController extends Controller
     /** @return array<string,mixed> */
     private function detailed(Purchase $p, Request $request, bool $financial = true): array
     {
-        $p->load(['classification', 'driver', 'truck', 'lines.product', 'lines.origin', 'lines.allocations.batch', 'lines.receipts.location', 'lines.receipts.corrections']);
+        $p->load(['classification', 'driver', 'truck', 'destination', 'lines.product', 'lines.origin', 'lines.allocations.batch', 'lines.receipts.location', 'lines.receipts.corrections']);
 
         return $this->record($p, $request, $financial);
     }
@@ -206,10 +212,22 @@ class PurchaseController extends Controller
     {
         $can = $financial && $request->user()->can('purchases.capital.view');
         $option = fn ($r) => $r ? ['id' => $r->uuid, 'name' => $r->name] : null;
-        $data = ['id' => $p->uuid, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date->format('Y-m-d'), 'classification' => ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
+        $data = ['supplier' => $p->supplier, 'supplier_name' => $p->supplier_name, 'destination' => $option($p->destination), 'id' => $p->uuid, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date?->format('Y-m-d'), 'classification' => ! $p->classification ? null : ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
         if ($p->relationLoaded('lines')) {
             $costs = $can ? $this->costs($p->lines->pluck('product_id')->all()) : [];
-            $data['lines'] = $p->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);
+            $loans = DB::table('cylinder_loans as l')->join('partners as m', 'm.id', '=', 'l.partner_id')
+                ->whereIn('l.id', $p->lines->pluck('cylinder_loan_id')->filter())
+                ->select('l.*', 'm.name as partner', 'm.uuid as partner_uuid')->get()->keyBy('id');
+            $showPrice = $financial && $request->user()->hasRole('Owner');
+            $data['lines'] = $p->lines->map(fn ($l) => [
+                'source' => $l->source,
+                ...($l->cylinder_loan_id ? [
+                    'partner' => ['id' => $loans[$l->cylinder_loan_id]->partner_uuid, 'name' => $loans[$l->cylinder_loan_id]->partner],
+                    'loan' => ['id' => $loans[$l->cylinder_loan_id]->uuid, 'name' => '#'.$l->cylinder_loan_id.' · '.$loans[$l->cylinder_loan_id]->partner.' · '.$loans[$l->cylinder_loan_id]->loan_date],
+                    ...($showPrice ? ['price' => $loans[$l->cylinder_loan_id]->price] : []),
+                ] : []),
+                ...($can && $p->supplier === 'direct' ? ['empty_capital' => (string) ($l->empty_capital ?? 0), 'filled_capital' => (string) ($l->filled_capital ?? 0)] : []),
+                'id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);
             $data['entries'] = $p->lines->flatMap(fn ($l) => $l->receipts->map(fn ($r) => ['id' => $r->uuid, 'line_id' => $l->uuid, 'kind' => $r->kind, 'location' => $option($r->location), ...array_intersect_key($r->effectiveValues(), array_flip(['filled', 'empty', 'damaged'])), ...($can ? array_map(fn ($v) => (string) $v, array_intersect_key($r->effectiveValues(), array_flip(['filled_capital', 'empty_capital', 'damaged_capital']))) : [])]))->values();
         }
 

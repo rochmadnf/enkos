@@ -53,6 +53,9 @@ class CorrectDelivery
                 $this->invalid('entry_id', 'Koreksi khusus tersedia setelah penerimaan disahkan dan sebelum perjalanan ditutup.');
             }
             $entry = PurchaseReceiptEntry::where('uuid', $data['entry_id'])->whereHas('line', fn ($q) => $q->where('purchase_id', $purchase->id))->lockForUpdate()->firstOrFail();
+            if ($entry->kind === 'refill' && $entry->line->cylinder_loan_id) {
+                $this->invalid('entry_id', 'Penerimaan dari pinjaman tidak dapat dikoreksi melalui pengiriman.');
+            }
             $values = [];
             foreach (['filled', 'empty', 'damaged'] as $condition) {
                 $values[$condition] = (int) $data[$condition];

@@ -36,7 +36,7 @@ class SaveDelivery
                     $this->invalid('delivery', 'Pengiriman yang sudah berangkat tidak dapat diubah.');
                 }
             }
-            if ($purchase && ($purchase->received_at || $purchase->closed_at || Delivery::where('purchase_id', $purchase->id)->when($delivery, fn ($q) => $q->where('id', '!=', $delivery->id))->exists())) {
+            if ($purchase && ($purchase->supplier !== 'pertamina' || $purchase->received_at || $purchase->closed_at || Delivery::where('purchase_id', $purchase->id)->when($delivery, fn ($q) => $q->where('id', '!=', $delivery->id))->exists())) {
                 $this->invalid('purchase_id', 'Pembelian sudah diterima atau digunakan perjalanan lain.');
             }
             $driver = Employee::where('uuid', $data['driver_id'])->where('is_active', true)->with('user')->lockForUpdate()->first();
@@ -111,7 +111,7 @@ class SaveDelivery
             if (! $driver?->user?->is_active || ! $driver->user->can('deliveries.tasks')) {
                 $this->invalid('driver_id', 'Akun supir tidak lagi tersedia untuk tugas.');
             }
-            if ($purchase && (! $purchase->departed_at || $purchase->received_at || $purchase->driver_id !== $delivery->driver_id || $purchase->truck_id !== $delivery->truck_id)) {
+            if ($purchase && ($purchase->supplier !== 'pertamina' || ! $purchase->departed_at || $purchase->received_at || $purchase->driver_id !== $delivery->driver_id || $purchase->truck_id !== $delivery->truck_id)) {
                 $this->invalid('purchase_id', 'Sahkan keberangkatan pembelian yang sesuai sebelum pengiriman gabungan.');
             }
             if (! Location::whereKey($delivery->truck_id)->where('type', 'truck')->lockForUpdate()->first() || (! $purchase && ! Location::whereKey($delivery->origin_id)->lockForUpdate()->first())) {

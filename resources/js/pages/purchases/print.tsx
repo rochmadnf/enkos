@@ -1,4 +1,5 @@
-import { Link, setLayoutProps } from '@inertiajs/react';
+import { BackButton } from '@/components/back-button';
+import { setLayoutProps } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,24 +22,29 @@ export default function PurchasePrint({ record: p }: { record: PurchaseRecord })
             <AppHead title={`Surat jalan · ${p.number}`} />
             <div data-purchase-letter className="mx-auto flex max-w-4xl flex-col gap-4">
                 <div className="flex flex-wrap justify-between gap-4 print:hidden">
-                    <Button variant="outline" render={<Link href={show(p.id)} />} nativeButton={false}>
-                        Kembali
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <BackButton href={show(p.id)} />
+                        <span className="type-title-md">Surat jalan operasional</span>
+                    </div>
                     <Button onClick={() => window.print()}>Cetak surat</Button>
                 </div>
                 <Card>
-                    <CardHeader>
+                    <CardHeader className="hidden print:flex">
                         <CardTitle>Surat jalan operasional</CardTitle>
                     </CardHeader>
                     <CardContent className="gap-4">
                         <h1 className="type-display-sm break-words">{p.number}</h1>
-                        <p className="type-body-sm">Tujuan: Pertamina · Berangkat: {formatDate(p.departure_date)}</p>
                         <p className="type-body-sm">
-                            Supir: {p.driver.name} · Truk: {p.truck.name}
+                            Tujuan: Pertamina · Berangkat: {formatDate(p.departure_date ?? p.order_date)}
+                        </p>
+                        <p className="type-body-sm">
+                            Supir: {p.driver?.name} · Truk: {p.truck?.name}
                         </p>
                         {p.lines.map((l) => (
                             <div key={l.id} className="rounded-md border border-border p-4 type-body-sm">
-                                <p className="type-caption">{l.product.name}</p>
+                                <p className="type-caption">
+                                    {l.product.name} · {l.loan?.name ?? l.origin?.name ?? 'Milik sendiri'}
+                                </p>
                                 <p className="mt-2">
                                     Berangkat: {l.empty} kosong + {l.damaged} bocor
                                 </p>

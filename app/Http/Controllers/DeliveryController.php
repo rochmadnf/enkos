@@ -170,7 +170,7 @@ class DeliveryController extends Controller
         $query = match ($kind) {
             'products' => Product::query(), 'partners' => Partner::where('is_active', true),
             'drivers' => Employee::where('is_active', true)->whereHas('user', fn ($q) => $q->where('is_active', true)),
-            'purchases' => Purchase::whereNull('received_at')->whereNull('closed_at')->whereNotIn('id', Delivery::whereNotNull('purchase_id')->select('purchase_id')),
+            'purchases' => Purchase::where('supplier', 'pertamina')->whereNull('received_at')->whereNull('closed_at')->whereNotIn('id', Delivery::whereNotNull('purchase_id')->select('purchase_id')),
             default => Location::when($kind === 'trucks', fn ($q) => $q->where('type', 'truck'))->when($kind === 'warehouses', fn ($q) => $q->where('type', 'warehouse')),
         };
         $column = $kind === 'purchases' ? 'number' : 'name';
