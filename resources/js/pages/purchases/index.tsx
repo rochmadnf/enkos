@@ -6,12 +6,11 @@ import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
 import { Select } from '@/components/ui/select';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { FormField } from '@/components/form-field';
 import {
     Dialog,
@@ -217,6 +216,59 @@ export default function Purchases({
         timer.current = setTimeout(() => visit({ keyword: s, page: 1 }), 350);
     };
     setLayoutProps<AppLayoutProps>({ title: 'Pembelian', breadcrumbs: [{ title: 'Pembelian', href: index() }] });
+    const helper = createDataTableColumnHelper<PurchaseRecord>();
+    const table = useDataTable({
+        data: resources.data,
+        columns: helper.columns([
+            helper.accessor('order_date', {
+                header: 'Tanggal',
+                cell: ({ row }) => formatDate(row.original.order_date),
+            }),
+            helper.accessor('number', {
+                header: 'Surat / pesanan',
+                cell: ({ row }) => (
+                    <>
+                        <p className="type-caption">{row.original.number ?? 'Belum bernomor'}</p>
+                        <p className="type-body-sm text-muted-foreground">
+                            {row.original.reference ?? 'Tanpa referensi'}
+                        </p>
+                    </>
+                ),
+            }),
+            helper.display({
+                id: 'driver',
+                header: 'Supir / truk',
+                cell: ({ row }) => (
+                    <>
+                        <p className="type-body-sm">{row.original.driver.name}</p>
+                        <p className="type-body-sm text-muted-foreground">{row.original.truck.name}</p>
+                    </>
+                ),
+            }),
+            helper.display({
+                id: 'status',
+                header: 'Status',
+                cell: ({ row }) => <PurchaseStatus record={row.original} />,
+            }),
+            helper.display({
+                id: 'actions',
+                header: () => <span className="sr-only">Aksi</span>,
+                cell: ({ row }) => (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        render={<Link href={show(row.original.id)} />}
+                        nativeButton={false}
+                    >
+                        Detail
+                    </Button>
+                ),
+            }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+        state: { pagination: { pageIndex: resources.meta.current_page - 1, pageSize: resources.meta.per_page } },
+    });
     return (
         <>
             <AppHead title="Pembelian" />
@@ -311,79 +363,30 @@ export default function Purchases({
                         </Button>
                     </div>
                 )}
-                <div aria-busy={busy} className="overflow-hidden rounded-xl border border-border">
-                    {busy && (
-                        <div role="status" aria-label="Memuat pembelian" className="flex flex-col gap-4 p-4">
-                            <Skeleton className="h-12 w-full" />
-                            <Skeleton className="h-64 w-full" />
-                            <span className="sr-only">Memuat pembelian…</span>
-                        </div>
-                    )}
-                    <Table className={busy ? 'hidden' : resources.data.length ? 'hidden md:table' : ''}>
-                        <TableHeader className="hidden md:table-header-group">
-                            <TableRow>
-                                <TableHead>Tanggal</TableHead>
-                                <TableHead>Surat / pesanan</TableHead>
-                                <TableHead>Supir / truk</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Aksi</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {resources.data.map((p) => (
-                                <TableRow key={p.id}>
-                                    <TableCell className="type-body-sm">{formatDate(p.order_date)}</TableCell>
-                                    <TableCell>
-                                        <p className="type-caption">{p.number ?? 'Belum bernomor'}</p>
-                                        <p className="type-body-sm text-muted-foreground">
-                                            {p.reference ?? 'Tanpa referensi'}
-                                        </p>
-                                    </TableCell>
-                                    <TableCell>
-                                        <p className="type-body-sm">{p.driver.name}</p>
-                                        <p className="type-body-sm text-muted-foreground">{p.truck.name}</p>
-                                    </TableCell>
-                                    <TableCell>
-                                        <PurchaseStatus record={p} />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            render={<Link href={show(p.id)} />}
-                                            nativeButton={false}
-                                        >
-                                            Detail
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {!resources.data.length && (
-                                <TableRow>
-                                    <TableCell colSpan={5}>
-                                        <Empty>
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <HugeiconsIcon icon={PackageOpenIcon} />
-                                                </EmptyMedia>
-                                                <EmptyDescription>
-                                                    {keyword || filters.status || filters.period
-                                                        ? 'Tidak ada pembelian yang sesuai pencarian atau filter.'
-                                                        : 'Belum ada pembelian. Mulai dengan menambahkan pesanan Pertamina.'}
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                    <div className={busy ? 'hidden' : 'divide-y divide-border md:hidden'}>
-                        {resources.data.map((p) => (
-                            <div key={p.id} className="flex flex-col gap-3 p-4">
-                                <p className="type-caption break-words">{p.number ?? 'Belum bernomor'}</p>
+                <DataTable
+                    table={table}
+                    caption="Daftar pembelian"
+                    isLoading={busy}
+                    emptyMessage={
+                        <Empty>
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <HugeiconsIcon icon={PackageOpenIcon} />
+                                </EmptyMedia>
+                                <EmptyDescription>
+                                    {keyword || filters.status || filters.period
+                                        ? 'Tidak ada pembelian yang sesuai pencarian atau filter.'
+                                        : 'Belum ada pembelian. Mulai dengan menambahkan pesanan Pertamina.'}
+                                </EmptyDescription>
+                            </EmptyHeader>
+                        </Empty>
+                    }
+                    renderMobileRow={({ original: p }, rowNumber) => (
+                        <Card>
+                            <CardContent className="gap-3">
+                                <p className="type-caption break-words">
+                                    {rowNumber}. {p.number ?? 'Belum bernomor'}
+                                </p>
                                 <p className="type-body-sm text-muted-foreground">{p.reference ?? 'Tanpa referensi'}</p>
                                 <p className="type-body-sm">
                                     {formatDate(p.order_date)} · {p.driver.name} · {p.truck.name}
@@ -399,10 +402,10 @@ export default function Purchases({
                                         Detail
                                     </Button>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                            </CardContent>
+                        </Card>
+                    )}
+                />
                 <DataTableFooter meta={resources.meta} onChange={(p) => visit(p)} disabled={busy} />
                 {classOpen && <Classifications items={classifications} onClose={() => setClassOpen(false)} />}
             </div>

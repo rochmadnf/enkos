@@ -15,7 +15,7 @@ export function DeliveryListing({
     url: string;
     filters: { keyword?: string; page?: number; per_page?: number };
     meta: PaginationMeta;
-    children: ReactNode;
+    children: ReactNode | ((context: { isLoading: boolean }) => ReactNode);
 }) {
     const [keyword, setKeyword] = useState(filters.keyword ?? '');
     const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ export function DeliveryListing({
                     </Button>
                 </div>
             )}
-            {children}
+            {typeof children === 'function' ? children({ isLoading: busy }) : children}
             <DataTableFooter meta={meta} onChange={visit} disabled={busy} />
         </div>
     );

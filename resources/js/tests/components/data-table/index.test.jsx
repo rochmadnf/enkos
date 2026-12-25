@@ -22,7 +22,7 @@ describe('datatable row numbering', () => {
         [0, 5, [1, 2]],
     ])('numbers displayed rows on page index %i with page size %i', (pageIndex, pageSize, expected) => {
         const html = renderToStaticMarkup(<Fixture pageIndex={pageIndex} pageSize={pageSize} />);
-        const numbers = Array.from(html.matchAll(/<tr[^>]*><td[^>]*>(\d+)<\/td>/g), (match) => Number(match[1]));
+        const numbers = Array.from(html.matchAll(/<tr[^>]*><td[^>]*>(\d+)\.<\/td>/g), (match) => Number(match[1]));
         expect(numbers).toEqual(expected);
         expect(html).toMatch(/<th[^>]*scope="col"[^>]*>No\.<\/th>/);
     });

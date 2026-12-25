@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { FormField } from '@/components/form-field';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
-import { createDataTableColumnHelper } from '@/components/data-table';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { ResourceDataTable, type ListingFilters, type ListingPage } from '@/components/resource-data-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -114,6 +114,80 @@ export default function Finance({
                 ),
         }),
     ]);
+    const receivableHelper = createDataTableColumnHelper<Report['receivables'][number]>();
+    const receivableTable = useDataTable({
+        data: report.receivables,
+        columns: receivableHelper.columns([
+            receivableHelper.accessor('partner', { header: 'Mitra' }),
+            receivableHelper.accessor('due_date', {
+                header: 'Jatuh tempo',
+                cell: ({ row }) => row.original.due_date ?? '—',
+            }),
+            receivableHelper.accessor('outstanding', {
+                header: 'Sisa tagihan',
+                cell: ({ row }) => money(row.original.outstanding),
+            }),
+            receivableHelper.display({
+                id: 'document',
+                header: 'Dokumen',
+                cell: ({ row }) =>
+                    auth.can['sales.view'] ? (
+                        <Link className="type-link underline" href={saleShow(row.original.id)}>
+                            Tagihan
+                        </Link>
+                    ) : (
+                        '—'
+                    ),
+            }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+    });
+    const obligationHelper = createDataTableColumnHelper<Obligation>();
+    const obligationTable = useDataTable({
+        data: report.obligations,
+        columns: obligationHelper.columns([
+            obligationHelper.accessor('reference', {
+                header: 'Referensi / pihak',
+                cell: ({ row }) => (
+                    <>
+                        <Link className="type-link underline" href={obligation(row.original.id)}>
+                            {row.original.reference}
+                        </Link>
+                        <p className="type-body-sm text-muted-foreground">{row.original.party}</p>
+                    </>
+                ),
+            }),
+            obligationHelper.accessor('kind', {
+                header: 'Jenis',
+                cell: ({ row }) =>
+                    row.original.kind === 'supplier' ? 'Utang supplier' : financeLabels[row.original.kind],
+            }),
+            obligationHelper.accessor('due_date', {
+                header: 'Jatuh tempo',
+                cell: ({ row }) => row.original.due_date ?? '—',
+            }),
+            obligationHelper.accessor('amount', {
+                header: 'Tagihan / perjanjian',
+                cell: ({ row }) => money(row.original.amount),
+            }),
+            obligationHelper.accessor('principal', {
+                header: 'Pokok aktual',
+                cell: ({ row }) => money(row.original.principal),
+            }),
+            obligationHelper.accessor('paid', {
+                header: 'Dibayar / dikembalikan',
+                cell: ({ row }) => money(row.original.paid),
+            }),
+            obligationHelper.accessor('outstanding', {
+                header: 'Sisa',
+                cell: ({ row }) => money(row.original.outstanding),
+            }),
+            obligationHelper.accessor('status', { header: 'Status' }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+    });
     const totalDebt = report.obligations
         .filter((row) => row.kind === 'supplier')
         .reduce((sum, row) => sum + Number(row.outstanding), 0);
@@ -367,39 +441,11 @@ export default function Finance({
                     <CardTitle>Piutang dari penjualan sampai akhir periode</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Mitra</TableHead>
-                                <TableHead>Jatuh tempo</TableHead>
-                                <TableHead>Sisa tagihan</TableHead>
-                                <TableHead>Dokumen</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {report.receivables.map((row) => (
-                                <TableRow key={row.id}>
-                                    <TableCell>{row.partner}</TableCell>
-                                    <TableCell>{row.due_date ?? '—'}</TableCell>
-                                    <TableCell>{money(row.outstanding)}</TableCell>
-                                    <TableCell>
-                                        {auth.can['sales.view'] ? (
-                                            <Link className="type-link underline" href={saleShow(row.id)}>
-                                                Tagihan
-                                            </Link>
-                                        ) : (
-                                            '—'
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {!report.receivables.length && (
-                                <TableRow>
-                                    <TableCell colSpan={4}>Tidak ada piutang penjualan.</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                    <DataTable
+                        table={receivableTable}
+                        caption="Piutang dari penjualan sampai akhir periode"
+                        emptyMessage="Tidak ada piutang penjualan."
+                    />
                 </CardContent>
             </Card>
             <Card>
@@ -407,48 +453,11 @@ export default function Finance({
                     <CardTitle>Utang supplier, piutang awal dan pinjaman</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Referensi / pihak</TableHead>
-                                <TableHead>Jenis</TableHead>
-                                <TableHead>Jatuh tempo</TableHead>
-                                <TableHead>Tagihan / perjanjian</TableHead>
-                                <TableHead>Pokok aktual</TableHead>
-                                <TableHead>Dibayar / dikembalikan</TableHead>
-                                <TableHead>Sisa</TableHead>
-                                <TableHead>Status</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {report.obligations.map((row) => (
-                                <TableRow key={row.id}>
-                                    <TableCell>
-                                        <Link className="type-link underline" href={obligation(row.id)}>
-                                            {row.reference}
-                                        </Link>
-                                        <p className="type-body-sm text-muted-foreground">{row.party}</p>
-                                    </TableCell>
-                                    <TableCell>
-                                        {row.kind === 'supplier' ? 'Utang supplier' : financeLabels[row.kind]}
-                                    </TableCell>
-                                    <TableCell>{row.due_date ?? '—'}</TableCell>
-                                    <TableCell>{money(row.amount)}</TableCell>
-                                    <TableCell>{money(row.principal)}</TableCell>
-                                    <TableCell>{money(row.paid)}</TableCell>
-                                    <TableCell>{money(row.outstanding)}</TableCell>
-                                    <TableCell>{row.status}</TableCell>
-                                </TableRow>
-                            ))}
-                            {!report.obligations.length && (
-                                <TableRow>
-                                    <TableCell colSpan={8}>
-                                        Belum ada tagihan atau pinjaman yang dicatat manual.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                    <DataTable
+                        table={obligationTable}
+                        caption="Utang supplier, piutang awal dan pinjaman"
+                        emptyMessage="Belum ada tagihan atau pinjaman yang dicatat manual."
+                    />
                 </CardContent>
             </Card>
         </div>

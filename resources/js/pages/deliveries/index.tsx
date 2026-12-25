@@ -2,7 +2,7 @@ import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { Empty, EmptyHeader, EmptyDescription } from '@/components/ui/empty';
 import type { PaginationMeta } from '@/components/data-table';
 import { index, create, show } from '@/routes/deliveries';
@@ -20,6 +20,39 @@ export default function Deliveries({
 }) {
     const { auth } = usePage().props;
     setLayoutProps<AppLayoutProps>({ title: 'Pengiriman', breadcrumbs: [{ title: 'Pengiriman', href: index() }] });
+    const helper = createDataTableColumnHelper<(typeof resources.data)[number]>();
+    const table = useDataTable({
+        data: resources.data,
+        columns: helper.columns([
+            helper.accessor('date', { header: 'Tanggal' }),
+            helper.display({
+                id: 'driver',
+                header: 'Supir / Truk',
+                cell: ({ row }) => (
+                    <>
+                        {row.original.driver} · {row.original.truck}
+                    </>
+                ),
+            }),
+            helper.accessor('stops', { header: 'Tujuan', meta: { className: 'whitespace-normal' } }),
+            helper.accessor('status', {
+                header: 'Status',
+                cell: ({ row }) => <Badge variant="secondary">{row.original.status}</Badge>,
+            }),
+            helper.display({
+                id: 'actions',
+                header: 'Aksi',
+                cell: ({ row }) => (
+                    <Button variant="outline" render={<Link href={show(row.original.id)} />} nativeButton={false}>
+                        Detail
+                    </Button>
+                ),
+            }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+        state: { pagination: { pageIndex: resources.meta.current_page - 1, pageSize: resources.meta.per_page } },
+    });
     return (
         <>
             <AppHead title="Pengiriman" />
@@ -33,52 +66,21 @@ export default function Deliveries({
                     )}
                 </div>
                 <DeliveryListing url={index.url()} filters={filters} meta={resources.meta}>
-                    <div className="overflow-x-auto rounded-xl border border-border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    {['Tanggal', 'Supir / Truk', 'Tujuan', 'Status', 'Aksi'].map((s) => (
-                                        <TableHead key={s}>{s}</TableHead>
-                                    ))}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {resources.data.map((d) => (
-                                    <TableRow key={d.id}>
-                                        <TableCell>{d.date}</TableCell>
-                                        <TableCell>
-                                            {d.driver} · {d.truck}
-                                        </TableCell>
-                                        <TableCell className="whitespace-normal">{d.stops}</TableCell>
-                                        <TableCell>
-                                            <Badge variant="secondary">{d.status}</Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Button
-                                                variant="outline"
-                                                render={<Link href={show(d.id)} />}
-                                                nativeButton={false}
-                                            >
-                                                Detail
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                {!resources.data.length && (
-                                    <TableRow>
-                                        <TableCell colSpan={5}>
-                                            <Empty>
-                                                <EmptyHeader>Belum ada pengiriman</EmptyHeader>
-                                                <EmptyDescription>
-                                                    Siapkan perjalanan dan tujuan untuk mulai mencatat.
-                                                </EmptyDescription>
-                                            </Empty>
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    {({ isLoading }) => (
+                        <DataTable
+                            table={table}
+                            caption="Daftar pengiriman"
+                            isLoading={isLoading}
+                            emptyMessage={
+                                <Empty>
+                                    <EmptyHeader>Belum ada pengiriman</EmptyHeader>
+                                    <EmptyDescription>
+                                        Siapkan perjalanan dan tujuan untuk mulai mencatat.
+                                    </EmptyDescription>
+                                </Empty>
+                            }
+                        />
+                    )}
                 </DeliveryListing>
             </div>
         </>
