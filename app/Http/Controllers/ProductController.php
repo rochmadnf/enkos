@@ -198,8 +198,9 @@ class ProductController extends Controller
             $props['priceHistoryAsOf'] = now()->toIso8601String();
             $props['priceHistoryTimeZone'] = config('app.timezone');
         }
-        if ($request->user()->can('products.opening-stock.manage') && $request->user()->can('products.capital.view')) {
-            $props['openingApproved'] = (bool) $product->openingStock?->approved_at;
+        if (($request->user()->can('products.opening-stock.manage') && $request->user()->can('products.capital.view'))
+            || ($request->user()->can('products.prices.view') && $request->user()->can('products.prices.update'))) {
+            $props['openingApproved'] = (bool) $record->approved_opening_exists;
         }
 
         return inertia('products/index', $props);

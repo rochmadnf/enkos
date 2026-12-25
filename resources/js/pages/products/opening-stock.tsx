@@ -14,6 +14,9 @@ import {
     AlertCircleIcon,
     Money01Icon,
     InformationCircleIcon,
+    Cancel01Icon,
+    FloppyDiskIcon,
+    Tick02Icon,
 } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
@@ -802,9 +805,13 @@ export default function OpeningStock({ product, document }: Props) {
                             </div>
                         )}
                     </section>
-                    <Alert variant="info" role="status">
+                    <Alert
+                        variant="info"
+                        role="status"
+                        className="rounded-md border-l-6 border-info bg-info/10 text-info"
+                    >
                         <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
-                        <AlertDescription>
+                        <AlertDescription className="text-info">
                             {locked
                                 ? 'Saldo awal sudah disahkan dan tidak dapat diubah lagi.'
                                 : 'Draf belum menambah stok tersedia. Setelah disahkan, saldo awal terkunci.'}
@@ -819,11 +826,18 @@ export default function OpeningStock({ product, document }: Props) {
                             render={<Link href={show(product.id, { query: { tab: 'batch' } })} />}
                             nativeButton={false}
                         >
+                            <HugeiconsIcon icon={locked ? ArrowLeft01Icon : Cancel01Icon} aria-hidden="true" />
                             {locked ? 'Kembali' : 'Batal'}
                         </Button>
                         {!locked && (
                             <>
-                                <Button type="submit" variant="outline" disabled={busy}>
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    className="bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/90"
+                                    disabled={busy}
+                                >
+                                    <HugeiconsIcon icon={FloppyDiskIcon} aria-hidden="true" />
                                     {form.processing ? 'Menyimpan…' : 'Simpan draf'}
                                 </Button>
                                 <Button
@@ -841,6 +855,7 @@ export default function OpeningStock({ product, document }: Props) {
                                         setConfirm(true);
                                     }}
                                 >
+                                    <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />
                                     Sahkan
                                 </Button>
                             </>
@@ -878,6 +893,7 @@ export default function OpeningStock({ product, document }: Props) {
                             )}
                             <AlertDialogFooter>
                                 <AlertDialogCancel ref={cancel} disabled={busy}>
+                                    <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
                                     Batal
                                 </AlertDialogCancel>
                                 <Button
@@ -887,6 +903,7 @@ export default function OpeningStock({ product, document }: Props) {
                                     disabled={busy}
                                     onClick={() => save(true)}
                                 >
+                                    <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />
                                     {busy ? 'Memproses…' : 'Sahkan saldo awal'}
                                 </Button>
                             </AlertDialogFooter>

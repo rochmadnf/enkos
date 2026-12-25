@@ -17,7 +17,14 @@ const batches = choices.slice(0, 7).map((location, index) => ({
     initial: 14,
     remaining: 14,
     stock: [10, 3, 1],
-    capital: '140',
+    capital: String(14 * (index % 2 === 0 ? 20000 : 170000)),
+    opening_detail:
+        index === 2
+            ? null
+            : {
+                  purchase_mode: index % 2 === 0 ? ('refill' as const) : ('new' as const),
+                  unit_capital: index % 2 === 0 ? '20000' : '170000',
+              },
     location: location.name,
     source: 'Saldo awal',
 }));
@@ -62,6 +69,8 @@ const auth = {
 function previewPage(url: string): Page {
     const params = new URL(url, window.location.origin).searchParams;
     const tab = params.get('tab') ?? 'stock';
+    const unapproved = ['empty', 'draft'].includes(params.get('opening') ?? '');
+    const cashier = params.get('role') === 'cashier';
     const page = Number(params.get('page') ?? 1);
     const per_page = Number(params.get('per_page') ?? 5);
     const ids = [...params.entries()].filter(([key]) => key.startsWith('location_ids[')).map(([, value]) => value);
@@ -73,8 +82,16 @@ function previewPage(url: string): Page {
         .filter((item) =>
             tab === 'stock' ? !ids.length || ids.includes(item.id) : !location_id || item.id === location_id,
         );
-    const rows =
-        tab === 'batch'
+    const rows = unapproved
+        ? []
+        : tab === 'loans'
+          ? matching.map((item, index) => ({
+                id: item.id,
+                label: `Mitra ${String(index + 1).padStart(2, '0')}`,
+                stock: [10, 5, 4, 2],
+                ...(!cashier ? { capital: '1500000' } : {}),
+            }))
+          : tab === 'batch'
             ? batches.filter((item) => !location_id || item.location === selectedLocation?.name)
             : tab === 'history'
               ? batches.map((batch, index) => ({
@@ -102,7 +119,7 @@ function previewPage(url: string): Page {
             to: rows.length ? Math.min(page * per_page, rows.length) : null,
         },
     };
-    const n = matching.length;
+    const n = unapproved ? 0 : matching.length;
     return {
         component: 'products/index',
         url,
@@ -123,7 +140,18 @@ function previewPage(url: string): Page {
             priceHistoryTimeZone: 'Asia/Makassar',
             errors: {},
             app,
-            auth,
+            auth: {
+                ...auth,
+                can: cashier
+                    ? { 'products.view': true }
+                    : {
+                          ...auth.can,
+                          'products.update': true,
+                          'products.prices.update': true,
+                          'products.opening-stock.manage': true,
+                      },
+            },
+            ...(!cashier ? { openingApproved: !unapproved } : {}),
             filters: { tab, page, per_page, location_id, location_ids: ids },
             selectedLocations,
             selectedLocation,
@@ -135,14 +163,17 @@ function previewPage(url: string): Page {
                 can_delete: false,
                 stock: [10 * n, 3 * n, n, 3 * n],
             },
+            loanTotals: { stock: [10 * n, 5 * n, 4 * n, 2 * n], ...(!cashier ? { capital: String(1500000 * n) } : {}) },
             totals: tab === 'transit' ? [2 * n, n, 0] : [10 * n, 3 * n, n, 3 * n],
             [tab === 'stock'
                 ? 'locationRows'
                 : tab === 'transit'
                   ? 'transitRows'
-                  : tab === 'batch'
-                    ? 'batchRows'
-                    : 'movements']: collection,
+                  : tab === 'loans'
+                    ? 'loanRows'
+                    : tab === 'batch'
+                      ? 'batchRows'
+                      : 'movements']: collection,
         },
     } satisfies Page;
 }

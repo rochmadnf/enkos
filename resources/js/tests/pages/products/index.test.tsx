@@ -99,7 +99,7 @@ it('groups history and eligible deletion in the menu while keeping edit and pric
     };
 
     const html = renderToStaticMarkup(
-        <Products record={{ ...record, can_delete: true }} filters={{}} selectedLocation={null} />,
+        <Products record={{ ...record, can_delete: true }} filters={{}} selectedLocation={null} openingApproved />,
     );
 
     const menu = html.slice(html.indexOf('role="menu"'), html.indexOf('</div>', html.indexOf('role="menu"')));
@@ -142,9 +142,9 @@ it('renders a full-filter footer before pagination and a separate transit tab', 
         />,
     );
     expect(html).toContain('<tfoot');
-    expect(html).toContain('Total sesuai filter');
+    expect(html).toContain('Total');
     expect(html).toContain('1.000');
-    expect(html.indexOf('Total sesuai filter')).toBeLessThan(html.indexOf('Navigasi halaman tabel'));
+    expect(html.indexOf('Total')).toBeLessThan(html.indexOf('Navigasi halaman tabel'));
     expect(html).toContain('Dalam perjalanan');
     expect(html).not.toContain('Belum ada tabung dalam perjalanan.');
 });
@@ -196,23 +196,81 @@ it('retains the selected page size and locations when pagination sends only a pa
     );
 });
 
-it('shows the approved opening-stock action in solid success styling and keeps draft openings outlined', () => {
-    state.can['products.opening-stock.manage'] = true;
-    state.can['products.capital.view'] = true;
-    const props = { record, filters: { tab: 'batch' }, selectedLocation: null };
+it('moves the approved opening-stock link below price history and keeps drafts next to product editing', () => {
+    state.can = {
+        'products.view': true,
+        'products.update': true,
+        'products.opening-stock.manage': true,
+        'products.capital.view': true,
+        'products.prices.view': true,
+        'products.prices.update': true,
+        'products.delete': true,
+    };
+    const props = { record: { ...record, can_delete: true }, filters: { tab: 'batch' }, selectedLocation: null };
 
     const approved = renderToStaticMarkup(<Products {...props} openingApproved />);
     const draft = renderToStaticMarkup(<Products {...props} openingApproved={false} />);
 
-    const approvedLink = approved.match(/<a\b[^>]*href="[^"]*\/opening-stock"[^>]*>/)?.[0];
-    const draftLink = draft.match(/<a\b[^>]*href="[^"]*\/opening-stock"[^>]*>/)?.[0];
-    expect(approved).toContain('Saldo awal · Disahkan');
-    expect(approvedLink).toMatch(/\bbg-success(?:\s|")/);
-    expect(approvedLink).not.toContain('bg-success/10');
-    expect(approvedLink).toContain('text-background');
-    expect(draft).not.toContain('Saldo awal · Disahkan');
-    expect(draftLink).toContain('border-foreground');
-    expect(draftLink).not.toContain('bg-success/10');
+    expect(approved).toContain('Lihat saldo awal');
+    expect(approved.indexOf('Histori harga')).toBeLessThan(approved.indexOf('Lihat saldo awal'));
+    expect(approved.indexOf('Lihat saldo awal')).toBeLessThan(approved.indexOf('Hapus produk'));
+    expect(approved).toContain('Harga jual');
+    expect(approved).not.toContain('Saldo awal · Disahkan');
+    expect(draft).not.toContain('Harga jual');
+    expect(draft).not.toContain('Lihat saldo awal');
+    expect(draft.indexOf('Ubah produk')).toBeLessThan(draft.indexOf('Saldo awal'));
+    expect(draft.indexOf('Saldo awal')).toBeLessThan(draft.indexOf('data-slot="tabs"'));
+    expect(draft.match(/href="[^"]*\/opening-stock"/g) ?? []).toHaveLength(1);
+});
+
+it.each(['stock', 'transit', 'batch', 'history'])(
+    'shows the opening action in the header on the %s tab without a duplicate',
+    (tab) => {
+        state.can['products.opening-stock.manage'] = true;
+        state.can['products.capital.view'] = true;
+        const html = renderToStaticMarkup(
+            <Products record={record} filters={{ tab }} selectedLocation={null} openingApproved={false} />,
+        );
+
+        expect(html.match(/href="[^"]*\/opening-stock"/g) ?? []).toHaveLength(1);
+        expect(html.indexOf('Saldo awal')).toBeLessThan(html.indexOf('data-slot="tabs"'));
+    },
+);
+
+it.each([undefined, false])('hides price editing until opening stock has been approved (%s)', (openingApproved) => {
+    state.can['products.prices.view'] = true;
+    state.can['products.prices.update'] = true;
+    const html = renderToStaticMarkup(
+        <Products record={record} filters={{}} selectedLocation={null} openingApproved={openingApproved} />,
+    );
+
+    expect(html).not.toContain('Harga jual');
+    expect(html).toContain('Histori harga');
+});
+
+it('lets a price editor update approved prices without granting access to opening stock or capital', () => {
+    state.can['products.prices.view'] = true;
+    state.can['products.prices.update'] = true;
+    const html = renderToStaticMarkup(
+        <Products record={record} filters={{}} selectedLocation={null} openingApproved />,
+    );
+
+    expect(html).toContain('Harga jual');
+    expect(html).not.toContain('Lihat saldo awal');
+    expect(html).not.toContain('/opening-stock');
+});
+
+it('keeps the approved opening-stock menu accessible without price-history permission', () => {
+    state.can['products.opening-stock.manage'] = true;
+    state.can['products.capital.view'] = true;
+    const html = renderToStaticMarkup(
+        <Products record={record} filters={{}} selectedLocation={null} openingApproved />,
+    );
+
+    expect(html).toContain('aria-label="Aksi lainnya"');
+    expect(html).toContain('Lihat saldo awal');
+    expect(html).not.toContain('Histori harga');
+    expect(html).not.toContain('data-slot="dropdown-menu-separator"');
 });
 
 it('keeps the location filter indicator on the product list without an external filter row', () => {

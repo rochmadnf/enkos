@@ -24,7 +24,7 @@ function Fixture({ pageIndex = 1, pageSize = 5, empty = false, loading = false, 
             isLoading={loading}
             tableFooter={
                 <TableRow>
-                    <TableCell colSpan={2}>Total sesuai filter: 100</TableCell>
+                    <TableCell colSpan={2}>Total: 100</TableCell>
                 </TableRow>
             }
             footer={<nav>Halaman berikutnya</nav>}
@@ -54,9 +54,7 @@ describe('shared table extensions', () => {
     });
     it('renders totals inside the table and keeps the existing external footer after it', () => {
         const html = renderToStaticMarkup(<Fixture />);
-        expect(html).toMatch(
-            /<tfoot[^>]*><tr[^>]*><td[^>]*colSpan="2"[^>]*>Total sesuai filter: 100<\/td><\/tr><\/tfoot><\/table>/,
-        );
+        expect(html).toMatch(/<tfoot[^>]*><tr[^>]*><td[^>]*colSpan="2"[^>]*>Total: 100<\/td><\/tr><\/tfoot><\/table>/);
         expect(html.indexOf('</table>')).toBeLessThan(html.indexOf('<nav>'));
     });
     it('shows empty and loading states instead of mobile records while retaining totals', () => {
@@ -67,7 +65,7 @@ describe('shared table extensions', () => {
         expect(loading).toContain('aria-busy="true"');
         expect(loading).not.toContain('Produk A');
         expect(loading).not.toContain('<article');
-        expect(loading).toContain('Total sesuai filter: 100');
+        expect(loading).toContain('Total: 100');
     });
     it('retains a visible table on mobile when no mobile renderer is supplied', () => {
         const html = renderToStaticMarkup(<Fixture mobile={false} />);

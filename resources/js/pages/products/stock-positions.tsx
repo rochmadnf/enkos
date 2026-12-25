@@ -76,7 +76,7 @@ export function StockPositions({
                 emptyMessage={empty}
                 tableFooter={
                     <TableRow>
-                        <TableCell colSpan={2}>Total sesuai filter</TableCell>
+                        <TableCell colSpan={2}>Total</TableCell>
                         {summary.map((count, index) => (
                             <TableCell key={index} className="text-right tabular-nums">
                                 {format(count)}
@@ -110,7 +110,7 @@ export function StockPositions({
             <div className="md:hidden">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Total sesuai filter</CardTitle>
+                        <CardTitle>Total</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <dl className="grid grid-cols-2 gap-4">

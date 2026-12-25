@@ -360,6 +360,8 @@ export default function Products({
 }: Props) {
     const { auth } = usePage<{ auth: { can: Record<string, boolean> } }>().props;
     const can = (permission: string) => !!auth.can[permission];
+    const canManageOpening = can('products.opening-stock.manage') && can('products.capital.view');
+    const canViewOpening = canManageOpening && openingApproved === true;
     const cashier = !can('products.capital.view');
     const product = record ?? null;
     const tab = filters.tab ?? new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab') ?? 'stock';
@@ -585,7 +587,8 @@ export default function Products({
                     {(can('products.create') ||
                         can('products.update') ||
                         can('products.delete') ||
-                        can('products.prices.view')) && (
+                        can('products.prices.view') ||
+                        (product && canManageOpening)) && (
                         <div className="flex flex-wrap items-center gap-2">
                             {product ? (
                                 <>
@@ -595,13 +598,26 @@ export default function Products({
                                             Ubah produk
                                         </Button>
                                     )}
-                                    {can('products.prices.view') && can('products.prices.update') && (
-                                        <Button onClick={() => setPriceOpen(true)}>
-                                            <HugeiconsIcon icon={Money01Icon} aria-hidden="true" />
-                                            Harga jual
+                                    {canManageOpening && !openingApproved && (
+                                        <Button
+                                            variant="outline"
+                                            render={<Link href={openingEdit(product.id)} />}
+                                            nativeButton={false}
+                                        >
+                                            <HugeiconsIcon icon={PackageAddIcon} aria-hidden="true" />
+                                            Saldo awal
                                         </Button>
                                     )}
+                                    {openingApproved &&
+                                        can('products.prices.view') &&
+                                        can('products.prices.update') && (
+                                            <Button onClick={() => setPriceOpen(true)}>
+                                                <HugeiconsIcon icon={Money01Icon} aria-hidden="true" />
+                                                Harga jual
+                                            </Button>
+                                        )}
                                     {(can('products.prices.view') ||
+                                        canViewOpening ||
                                         (can('products.delete') && product.can_delete)) && (
                                         <DropdownMenu>
                                             <Tooltip>
@@ -630,7 +646,16 @@ export default function Products({
                                                         Histori harga
                                                     </DropdownMenuItem>
                                                 )}
-                                                {can('products.prices.view') &&
+                                                {canViewOpening && (
+                                                    <DropdownMenuItem
+                                                        render={<Link href={openingEdit(product.id)} />}
+                                                        nativeButton={false}
+                                                    >
+                                                        <HugeiconsIcon icon={PackageAddIcon} aria-hidden="true" />
+                                                        Lihat saldo awal
+                                                    </DropdownMenuItem>
+                                                )}
+                                                {(can('products.prices.view') || canViewOpening) &&
                                                     can('products.delete') &&
                                                     product.can_delete && <DropdownMenuSeparator />}
                                                 {can('products.delete') && product.can_delete && (
@@ -784,15 +809,7 @@ export default function Products({
                                         </TabsTrigger>
                                     </TabsList>
                                 </div>
-                                <div
-                                    className={
-                                        tab === 'batch' &&
-                                        can('products.opening-stock.manage') &&
-                                        can('products.capital.view')
-                                            ? 'grid w-full grid-cols-2 items-stretch gap-4 md:flex md:w-auto md:items-center'
-                                            : 'flex items-center gap-4'
-                                    }
-                                >
+                                <div className="flex items-center gap-4">
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -810,20 +827,6 @@ export default function Products({
                                               ? ' (1)'
                                               : ''}
                                     </Button>
-                                    {tab === 'batch' &&
-                                        can('products.opening-stock.manage') &&
-                                        can('products.capital.view') && (
-                                            <Button
-                                                variant={openingApproved ? 'success' : 'outline'}
-                                                appearance={openingApproved ? 'solid' : undefined}
-                                                className="max-md:h-auto max-md:self-stretch max-md:py-2 max-md:whitespace-normal"
-                                                render={<Link href={openingEdit(product.id)} />}
-                                                nativeButton={false}
-                                            >
-                                                <HugeiconsIcon icon={PackageAddIcon} aria-hidden="true" />
-                                                {openingApproved ? 'Saldo awal · Disahkan' : 'Saldo awal'}
-                                            </Button>
-                                        )}
                                 </div>
                             </div>
                             <TabsContent value="stock">

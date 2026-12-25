@@ -146,6 +146,31 @@ it('searches and paginates remote location choices independently of selected ids
     $this->getJson(route('products.locations', ['keyword' => 'Gudang 09']))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Gudang 09');
 });
 
+it('reports approval status for opening managers and price editors without exposing financial data to cashiers', function () {
+    $owner = User::factory()->create();
+    $owner->syncRoles('Owner');
+    $product = Product::factory()->create();
+    $location = Location::factory()->create();
+    $data = ['opening_date' => '2026-12-25', 'entries' => [[
+        'location_id' => $location->uuid, 'received_date' => '2026-12-01',
+        'details' => [['purchase_mode' => 'refill', 'condition' => 'filled', 'quantity' => 10, 'unit_capital' => 20000]],
+    ]]];
+
+    $this->actingAs($owner)->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('openingApproved', false));
+    $this->put(route('products.opening-stock.update', $product), $data)->assertSessionHasNoErrors();
+    $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('openingApproved', false));
+    $this->post(route('products.opening-stock.approve', $product), $data)->assertSessionHasNoErrors();
+    $this->get(route('products.show', $product))->assertInertia(fn (Assert $page) => $page->where('openingApproved', true));
+
+    $editor = User::factory()->create();
+    $editor->syncRoles('Kasir');
+    $editor->givePermissionTo(['products.prices.view', 'products.prices.update']);
+    $this->flushSession();
+    $this->actingAs($editor)->get(route('products.show', [$product, 'tab' => 'batch']))->assertInertia(fn (Assert $page) => $page
+        ->where('openingApproved', true)->missing('batchRows.data.0.capital')->missing('batchRows.data.0.opening_detail'));
+    $this->get(route('products.opening-stock.edit', $product))->assertForbidden();
+});
+
 it('includes recorded opening modes and unit capital in batch lists and details only with capital permission', function () {
     $owner = User::factory()->create();
     $owner->syncRoles('Owner');

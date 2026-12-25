@@ -72,7 +72,7 @@ it.each(['stock', 'transit'])('keeps full-filter totals and page numbers in the 
     );
     expect(html).toContain('tabular-nums">6.</td>');
     expect(html).toContain('6. Posisi uji');
-    expect(html).toMatch(/<tfoot[\s\S]*colSpan="2">Total sesuai filter/);
+    expect(html).toMatch(/<tfoot[\s\S]*colSpan="2">Total/);
     expect(html).toContain(tab === 'stock' ? '1.000' : '600');
     expect(html).not.toContain('>Aksi</th>');
 });
