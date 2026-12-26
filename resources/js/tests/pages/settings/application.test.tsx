@@ -20,7 +20,7 @@ const settings = {
 };
 
 describe('application settings fields', () => {
-    it('places the horizontal logo above the name and offers crop actions for persisted branding', () => {
+    it('places the horizontal logo above the name and groups branding actions in more menus', () => {
         const html = renderToStaticMarkup(
             <ApplicationSettings
                 settings={{
@@ -35,8 +35,9 @@ describe('application settings fields', () => {
         expect(html).not.toContain('data-shape="circle"');
         for (const label of ['logo aplikasi', 'gambar halaman masuk', 'gambar halaman ganti kata sandi']) {
             expect(html).toContain(`aria-label="Ganti ${label}"`);
-            expect(html).toContain(`aria-label="Hapus ${label}"`);
+            expect(html).not.toContain(`aria-label="Hapus ${label}"`);
         }
+        expect(html.match(/aria-label="Lainnya"/g)).toHaveLength(3);
         expect(html).toContain('800 × 312 piksel');
         expect(html).toContain('1200 × 900 piksel');
     });

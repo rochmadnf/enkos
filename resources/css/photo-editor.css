@@ -1,0 +1,370 @@
+@reference './app.css';
+
+@font-face {
+    font-family: 'Photo Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../../public/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+.photo-field,
+.photo-editor,
+.photo-viewer,
+.photo-field-popup,
+.photo-tooltip {
+    font-family: 'Photo Inter', sans-serif;
+}
+
+.photo-viewer {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.photo-editor {
+    @apply flex max-h-dvh w-full max-w-none flex-col gap-0 overflow-hidden p-0 text-foreground;
+    height: 100dvh;
+    border: 0;
+    border-radius: 24px;
+    background: var(--background);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.photo-editor-header {
+    @apply relative flex shrink-0 items-center justify-between px-3;
+    height: 88px;
+}
+
+.photo-editor-title {
+    @apply pointer-events-none absolute left-1/2 -translate-x-1/2 text-sm font-medium;
+}
+
+.photo-editor-history {
+    @apply absolute left-1/2 -translate-x-1/2 items-center gap-1;
+}
+
+.photo-editor .photo-editor-close,
+.photo-editor .photo-editor-apply {
+    @apply h-10 gap-2 rounded-full px-4 text-[0.8125rem] font-medium;
+    position: relative;
+    min-height: 40px;
+}
+
+.photo-editor .photo-editor-close::before,
+.photo-editor .photo-editor-apply::before {
+    position: absolute;
+    inset: -2px 0;
+    content: '';
+}
+
+.photo-editor .photo-editor-close {
+    @apply bg-transparent px-3 text-foreground;
+    width: 92px;
+}
+
+.photo-editor .photo-editor-apply {
+    width: 124px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+}
+
+.photo-editor .photo-editor-apply:hover:not(:disabled) {
+    background: var(--primary-active);
+}
+
+.photo-editor-apply[aria-busy='true'] svg {
+    @apply animate-spin;
+}
+
+.photo-editor-toolbar {
+    @apply flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 pt-2 pb-4;
+    min-height: 68px;
+}
+
+.photo-editor-group {
+    @apply flex shrink-0 items-center gap-1;
+}
+
+.photo-editor-divider {
+    @apply hidden;
+    width: 1px;
+    height: 20px;
+    background: var(--border-strong);
+}
+
+.photo-editor .photo-editor-icon,
+.photo-editor .photo-editor-tool {
+    @apply size-11 shrink-0 rounded-full bg-transparent p-0 text-foreground;
+    font-size: 0.8125rem;
+}
+
+.photo-editor-stage {
+    @apply relative min-h-0 flex-1 overflow-hidden;
+}
+
+.photo-editor-loading {
+    @apply absolute inset-0 flex items-center justify-center bg-background px-4 text-center text-sm;
+}
+
+.photo-editor-hint {
+    @apply pointer-events-none absolute inset-x-4 bottom-2 text-center text-xs text-muted-foreground;
+}
+
+.photo-editor-adjustments {
+    @apply flex shrink-0 flex-col items-center pt-8;
+    height: 256px;
+}
+
+.photo-editor-tabs {
+    @apply w-full items-center gap-[14px];
+}
+
+.photo-editor-tabs > [data-slot='tabs-content'] {
+    @apply w-full;
+}
+
+.photo-editor-ruler {
+    width: min(320px, calc(100% - 32px));
+    max-width: none;
+}
+
+.photo-editor-ruler output {
+    @apply top-8 w-12 px-0 text-center text-sm leading-5;
+}
+
+.photo-editor-ruler svg circle {
+    transform: translateY(4px);
+}
+
+.photo-editor-tab-list {
+    @apply justify-center gap-1 overflow-visible border-0;
+}
+
+.photo-editor-tab {
+    @apply h-9 min-w-[72px] rounded-full border-0 px-3 text-[0.8125rem] font-medium data-active:bg-secondary data-active:after:hidden;
+}
+
+.photo-editor-output {
+    @apply mt-6 px-4 text-center text-xs leading-4 text-muted-foreground;
+}
+
+.photo-editor-tooltip {
+    @apply text-[0.8125rem];
+    background: var(--foreground);
+    color: var(--background);
+}
+
+@media (max-width: 374px) {
+    .photo-editor-title {
+        @apply sr-only;
+    }
+}
+
+@media (min-width: 390px) and (max-width: 767px) {
+    .photo-editor-toolbar {
+        column-gap: 8px;
+    }
+
+    .photo-editor-divider {
+        @apply block;
+    }
+}
+
+@media (min-width: 768px) {
+    .photo-editor {
+        width: min(1280px, calc(100vw - 64px));
+        height: min(800px, calc(100dvh - 64px));
+        border-radius: 16px;
+    }
+
+    .photo-editor-header {
+        @apply px-5;
+        padding-right: 24px;
+        height: 80px;
+    }
+
+    .photo-editor-title {
+        @apply sr-only;
+    }
+
+    .photo-editor-toolbar {
+        @apply flex-wrap gap-x-2 gap-y-2 px-2 pb-2;
+        min-height: 40px;
+    }
+
+    .photo-editor-group {
+        @apply gap-2;
+    }
+
+    .photo-editor-divider {
+        @apply block;
+        height: 16px;
+    }
+
+    .photo-editor-mobile-history,
+    .photo-editor-mobile-divider,
+    .photo-editor-hint {
+        @apply hidden;
+    }
+
+    .photo-editor .photo-editor-tool {
+        @apply h-10 w-auto gap-2 px-3;
+    }
+
+    .photo-editor .photo-editor-rotate {
+        width: 112px;
+    }
+
+    .photo-editor .photo-editor-flip {
+        width: 160px;
+    }
+
+    .photo-editor .photo-editor-align {
+        width: 188px;
+    }
+
+    .photo-editor-adjustments {
+        @apply pt-1;
+        height: 144px;
+    }
+
+    .photo-editor-tabs {
+        @apply gap-2;
+    }
+
+    .photo-editor-ruler {
+        width: 448px;
+    }
+
+    .photo-editor-output {
+        @apply mt-3;
+    }
+}
+
+@media (max-height: 700px) {
+    .photo-editor-adjustments {
+        @apply pt-1;
+        height: 168px;
+    }
+
+    .photo-editor-output {
+        @apply mt-3;
+    }
+
+    .photo-editor-hint {
+        @apply sr-only;
+    }
+}
+
+.photo-editor .photo-editor-ratio {
+    @apply h-11 shrink-0 gap-2 rounded-full px-3 text-[0.8125rem];
+}
+.photo-editor-ratio-menu {
+    @apply max-h-[min(480px,80dvh)] w-64 max-w-[calc(100vw-16px)] gap-3 overflow-y-auto;
+    background: var(--popover);
+    color: var(--popover-foreground);
+}
+
+.photo-editor-error {
+    @apply shrink-0 px-4 text-center type-body-sm text-destructive;
+}
+
+.photo-editor button:hover {
+    text-decoration: none;
+}
+
+.photo-editor .photo-editor-tab {
+    min-height: 36px;
+}
+
+.photo-editor .photo-editor-tab[data-active] {
+    background: var(--secondary);
+}
+
+.photo-editor .photo-editor-tab::after {
+    display: none;
+}
+
+.photo-field [data-slot='photo-action-target'] button {
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition: all 150ms;
+}
+
+.photo-field [data-slot='field-label'] {
+    line-height: 1.375;
+}
+
+.photo-field .photo-file-details {
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.photo-field-popup {
+    @apply origin-(--transform-origin) rounded-md border-0 ring-1 ring-foreground/10 duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95;
+}
+
+.photo-field-menu [data-slot='dropdown-menu-item'] {
+    min-height: 0;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.photo-field-menu [data-slot='dropdown-menu-item'][data-variant='destructive'][data-highlighted] {
+    background: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+
+.photo-field-popup [data-slot='popover-title'] {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+}
+
+.photo-field-popup [data-slot='popover-description'] {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.photo-tooltip {
+    @apply origin-(--transform-origin) duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95;
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.photo-tooltip.photo-editor-tooltip {
+    font-size: 0.8125rem;
+}
+
+.photo-viewer [role='toolbar'] button {
+    position: relative;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.photo-viewer [role='toolbar'] button::before {
+    position: absolute;
+    inset: -4px;
+    content: '';
+}
+
+.photo-viewer [role='toolbar'] input {
+    height: 36px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .photo-viewer [role='toolbar'] input {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+}

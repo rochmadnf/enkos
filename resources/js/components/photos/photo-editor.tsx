@@ -1,40 +1,50 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-    Cancel01Icon,
-    ImageFlipHorizontalIcon,
-    Redo03Icon,
-    ReloadIcon,
-    RotateTopLeftIcon,
-    Tick02Icon,
-    Undo03Icon,
-} from '@hugeicons/core-free-icons';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { RulerRangeInput } from '@/components/ui/ruler-range-input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { PhotoCropperSession } from '@/lib/photos/cropper-session';
 import {
     createHistory,
-    fitCrop,
     initialPhotoState,
+    MAX_PHOTO_ZOOM,
+    MIN_PHOTO_ZOOM,
     outputDimensions,
+    PHOTO_RATIOS,
     pushHistory,
+    ratioLabel,
     redoHistory,
     undoHistory,
     type CropState,
     type History,
     type PhotoOutput,
     type PhotoResult,
-    type Size,
 } from '@/lib/photos/editor';
-import type { PhotoCropperSession } from '@/lib/photos/cropper-session';
+import '../../../css/photo-editor.css';
+import {
+    AlignHorizontalCenterIcon,
+    AlignVerticalCenterIcon,
+    Cancel01Icon,
+    CropIcon,
+    ImageFlipHorizontalIcon,
+    LoaderIcon,
+    Redo02Icon,
+    ReloadIcon,
+    RotateTopLeftIcon,
+    Tick02Icon,
+    Undo02Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { EditorAction } from './editor-action';
-import { RulerRangeInput } from '@/components/ui/ruler-range-input';
-import { CropRatioMenu } from './crop-ratio-menu';
 
 export type PhotoEditorProps = {
     source: File;
     output: PhotoOutput;
-    initialState?: CropState;
+    initialState?: CropState | undefined;
     queueControls?: ReactNode;
-    onConfirm: (result: PhotoResult) => void;
+    onConfirm: (result: PhotoResult) => void | Promise<void>;
     onCancel: () => void;
 };
 
@@ -55,29 +65,40 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel,
             shape: output.shape,
             initialCoverage: output.initialCoverage,
         }),
-        [output.width, output.height, output.locked, output.shape, output.initialCoverage, output.maxBytes, output.extension, output.mime, output.ratioOnly],
+        [
+            output.maxBytes,
+            output.width,
+            output.height,
+            output.locked,
+            output.shape,
+            output.initialCoverage,
+            output.mime,
+            output.ratioOnly,
+            output.extension,
+        ],
     );
-    const host = useRef<HTMLDivElement>(null);
-    const engine = useRef<PhotoCropperSession | null>(null);
-    const history = useRef<History<CropState> | null>(null);
-    const initial = useRef<CropState | null>(null);
-    const current = useRef<CropState | null>(null);
-    const callbacks = useRef({ onConfirm, onCancel });
+    const hostRef = useRef<HTMLDivElement>(null);
+    const engineRef = useRef<PhotoCropperSession | null>(null);
+    const historyRef = useRef<History<CropState> | null>(null);
+    const initialRef = useRef<CropState | null>(null);
+    const currentRef = useRef<CropState | null>(null);
+    const callbacksRef = useRef({ onConfirm, onCancel });
     useEffect(() => {
-        callbacks.current = { onConfirm, onCancel };
+        callbacksRef.current = { onConfirm, onCancel };
     });
     const [state, setState] = useState<CropState | null>(null);
-    const [size, setSize] = useState<Size | null>(null);
     const [error, setError] = useState('');
     const [ready, setReady] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [orientation, setOrientation] = useState('landscape');
     const [attempt, setAttempt] = useState(0);
-    const [, refreshHistory] = useState(0);
-    const pending = useRef(false);
+    const [, refreshHistory] = useReducer((value: number) => value + 1, 0);
+    const pendingRef = useRef(false);
     const commit = () => {
-        if (!current.current || !history.current) return;
-        history.current = pushHistory(history.current, current.current);
-        refreshHistory((value) => value + 1);
+        engineRef.current?.flush();
+        if (!currentRef.current || !historyRef.current) return;
+        historyRef.current = pushHistory(historyRef.current, currentRef.current);
+        refreshHistory();
     };
     useEffect(() => {
         let live = true;
@@ -87,65 +108,107 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel,
         setError('');
         void import('@/lib/photos/cropper-session')
             .then(async ({ PhotoCropperSession }) => {
-                if (!live || !host.current) return;
+                if (!live || !hostRef.current) return;
                 session = new PhotoCropperSession(
-                    host.current,
+                    hostRef.current,
                     url,
                     output,
                     initialState,
                     (next) => {
                         if (!live) return;
-                        current.current = next;
+                        currentRef.current = next;
                         setState(next);
                     },
                     commit,
                 );
-                engine.current = session;
+                engineRef.current = session;
                 const dimensions = await session.ready;
                 if (!live) return;
-                initial.current = initialPhotoState(dimensions, output);
-                history.current = createHistory(session.state);
-                setSize(dimensions);
+                initialRef.current = initialPhotoState(dimensions, output);
+                historyRef.current = createHistory(session.state);
                 setReady(true);
             })
             .catch(() => {
-                if (live) setError('Foto tidak dapat dibuka. Pastikan berkas gambar tidak rusak, lalu coba kembali.');
+                if (live) {
+                    const message = 'Foto tidak dapat dibuka. Pastikan berkas gambar tidak rusak, lalu coba kembali.';
+                    setError(message);
+                }
             });
         return () => {
             live = false;
             session?.destroy();
-            engine.current = null;
+            engineRef.current = null;
             URL.revokeObjectURL(url);
         };
     }, [source, output, initialState, attempt]);
     const update = (next: CropState, save = true) => {
-        if (!engine.current || busy) return;
-        engine.current.update(next);
+        if (!engineRef.current || busy) return;
+        engineRef.current.update(next);
         if (save) commit();
     };
     const travel = (direction: 'undo' | 'redo') => {
-        if (!history.current) return;
-        history.current = direction === 'undo' ? undoHistory(history.current) : redoHistory(history.current);
-        engine.current?.update(history.current.present);
-        refreshHistory((value) => value + 1);
+        engineRef.current?.commitPending();
+        if (!historyRef.current) return;
+        historyRef.current = direction === 'undo' ? undoHistory(historyRef.current) : redoHistory(historyRef.current);
+        engineRef.current?.update(historyRef.current.present);
+        engineRef.current?.flush();
+        refreshHistory();
     };
-    const dimensions = state ? outputDimensions(output, state.rect.width / state.rect.height) : output;
+    const dimensions = state
+        ? outputDimensions(output, state.aspect ?? state.rect.width / state.rect.height, state.aspect !== null)
+        : output;
     const disabled = !ready || busy;
     const confirm = async () => {
-        if (!engine.current || pending.current || !ready) return;
-        pending.current = true;
+        if (!engineRef.current || pendingRef.current || !ready) return;
+        pendingRef.current = true;
         setBusy(true);
         setError('');
         try {
-            const result = await engine.current.export(output, source.name);
-            if (engine.current) callbacks.current.onConfirm(result);
+            const result = await engineRef.current.export(output, source.name);
+            if (engineRef.current) await callbacksRef.current.onConfirm(result);
         } catch (reason) {
-            setError(reason instanceof Error ? reason.message : 'Foto gagal diproses. Coba kembali.');
+            const message = reason instanceof Error ? reason.message : 'Foto gagal diproses. Coba kembali.';
+            setError(message);
         } finally {
-            pending.current = false;
+            pendingRef.current = false;
             setBusy(false);
         }
     };
+    const resetAction = (
+        <EditorAction
+            icon={ReloadIcon}
+            label="Atur ulang"
+            variant="ghost"
+            className="photo-editor-icon"
+            tooltipClassName="photo-editor-tooltip"
+            disabled={disabled}
+            onClick={() => {
+                if (initialRef.current) update(initialRef.current);
+            }}
+        />
+    );
+    const historyActions = (
+        <>
+            <EditorAction
+                icon={Undo02Icon}
+                label="Urungkan"
+                variant="ghost"
+                className="photo-editor-icon"
+                tooltipClassName="photo-editor-tooltip"
+                disabled={disabled || !historyRef.current?.past.length}
+                onClick={() => travel('undo')}
+            />
+            <EditorAction
+                icon={Redo02Icon}
+                label="Ulangi"
+                variant="ghost"
+                className="photo-editor-icon"
+                tooltipClassName="photo-editor-tooltip"
+                disabled={disabled || !historyRef.current?.future.length}
+                onClick={() => travel('redo')}
+            />
+        </>
+    );
     return (
         <Dialog
             open
@@ -157,120 +220,234 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel,
                 }
             }}
         >
-            <DialogContent
-                showCloseButton={false}
-                className="h-dvh max-h-dvh w-full max-w-none gap-3 overflow-hidden rounded-none p-4 max-md:pt-[max(1rem,env(safe-area-inset-top))] max-md:pb-[max(1rem,env(safe-area-inset-bottom))] md:h-[min(90dvh,56rem)] md:max-h-[calc(100dvh-2rem)] md:w-[calc(100%-4rem)] md:max-w-6xl md:rounded-xl md:p-5"
-            >
-                <DialogTitle>Atur foto</DialogTitle>
-                <DialogDescription>
+            <DialogContent showCloseButton={false} className="photo-editor">
+                <DialogDescription className="sr-only">
                     Geser area crop atau tarik sudutnya. Putar, balik, dan atur skala sebelum menggunakan foto.
                 </DialogDescription>
+                <header className="photo-editor-header">
+                    <div className="flex items-center gap-2">
+                        <EditorAction
+                            icon={Cancel01Icon}
+                            label="Tutup"
+                            showLabel
+                            labelClassName="inline"
+                            variant="ghost"
+                            className="photo-editor-close"
+                            disabled={busy}
+                            onClick={onCancel}
+                        />
+                        <div className="hidden md:block">{resetAction}</div>
+                    </div>
+                    <DialogTitle className="photo-editor-title">Atur foto</DialogTitle>
+                    <div role="group" aria-label="Riwayat crop" className="photo-editor-history hidden md:flex">
+                        {historyActions}
+                    </div>
+                    <EditorAction
+                        icon={busy ? LoaderIcon : Tick02Icon}
+                        label={busy ? 'Memproses' : 'Terapkan'}
+                        showLabel
+                        labelClassName="inline"
+                        className="photo-editor-apply"
+                        aria-busy={busy}
+                        disabled={disabled}
+                        onClick={() => void confirm()}
+                    />
+                </header>
                 {queueControls && (
-                    <div inert={busy} className="shrink-0">
+                    <div className="shrink-0 px-4 pb-2" inert={busy}>
                         {queueControls}
                     </div>
                 )}
-                <div className="mt-4 grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[auto_1fr_auto]">
-                    <div>
-                        <EditorAction icon={Cancel01Icon} label="Tutup editor" disabled={busy} onClick={onCancel} />
-                    </div>
+                <div role="group" aria-label="Alat crop" className="photo-editor-toolbar">
                     <div
                         role="group"
-                        aria-label="Alat crop"
-                        className="col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-2 md:col-span-1 md:col-start-2 md:row-start-1"
+                        aria-label="Riwayat crop"
+                        className="photo-editor-group photo-editor-mobile-history"
                     >
-                        <EditorAction
-                            icon={ReloadIcon}
-                            label="Reset"
-                            disabled={disabled}
-                            onClick={() => {
-                                if (initial.current) update(initial.current);
-                            }}
-                        />
-                        <EditorAction
-                            icon={Undo03Icon}
-                            label="Undo"
-                            disabled={disabled || !history.current?.past.length}
-                            onClick={() => travel('undo')}
-                        />
-                        <EditorAction
-                            icon={Redo03Icon}
-                            label="Redo"
-                            disabled={disabled || !history.current?.future.length}
-                            onClick={() => travel('redo')}
-                        />
+                        {resetAction}
+                        {historyActions}
+                    </div>
+                    <span className="photo-editor-divider photo-editor-mobile-divider" aria-hidden="true" />
+                    <div role="group" aria-label="Transformasi foto" className="photo-editor-group">
                         <EditorAction
                             icon={RotateTopLeftIcon}
                             label="Putar kiri"
+                            showLabel
+                            variant="ghost"
+                            className="photo-editor-tool photo-editor-rotate"
+                            tooltipClassName="photo-editor-tooltip"
                             disabled={disabled}
                             onClick={() => {
-                                if (state) update({ ...state, angle: state.angle - 90 });
+                                const current = engineRef.current?.state;
+                                if (current) update({ ...current, angle: current.angle - 90 });
                             }}
                         />
                         <EditorAction
                             icon={ImageFlipHorizontalIcon}
                             label="Balik horizontal"
+                            showLabel
+                            variant="ghost"
+                            className="photo-editor-tool photo-editor-flip"
+                            tooltipClassName="photo-editor-tooltip"
                             disabled={disabled}
                             onClick={() => {
-                                if (state) update({ ...state, flipped: !state.flipped });
+                                const current = engineRef.current?.state;
+                                if (current) update({ ...current, flipped: !current.flipped });
                             }}
                         />
-                        {!output.locked && (
-                            <CropRatioMenu
-                                aspect={state?.aspect ?? null}
-                                disabled={disabled}
-                                onChange={(aspect) => {
-                                    if (!state || !size) return;
-                                    const ratio = aspect ?? state.rect.width / state.rect.height;
-                                    const width = Math.sqrt(state.rect.width * state.rect.height * ratio);
-                                    const rect = { ...state.rect, width, height: width / ratio };
-                                    update({ ...state, aspect, rect: fitCrop(rect, size, state) });
-                                }}
-                            />
-                        )}
                     </div>
-                    <EditorAction
-                        className="col-start-2 row-start-1 md:col-start-3"
-                        icon={Tick02Icon}
-                        label={busy ? 'Memproses foto' : 'Terapkan'}
-                        variant="default"
-                        disabled={disabled}
-                        onClick={() => void confirm()}
-                    />
-                </div>
-                <div
-                    className="relative min-h-24 flex-1 overflow-hidden rounded-md border border-border bg-muted"
-                    aria-busy={!ready || busy}
-                >
-                    <div ref={host} className="absolute inset-0" />
-                    {!ready && (
-                        <div
-                            className="absolute inset-0 flex items-center justify-center bg-muted p-4 text-center type-body-sm"
-                            role="status"
+                    <div role="group" aria-label="Rasio crop" className="photo-editor-group">
+                        <Popover
+                            onOpenChange={(open) => {
+                                if (open) setOrientation((state?.aspect ?? 1) < 1 ? 'portrait' : 'landscape');
+                            }}
                         >
+                            <PopoverTrigger
+                                render={
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        className="photo-editor-ratio"
+                                        disabled={disabled}
+                                    />
+                                }
+                            >
+                                <HugeiconsIcon icon={CropIcon} className="size-5" aria-hidden="true" />
+                                {output.locked || output.ratioOnly
+                                    ? `Rasio ${ratioLabel(output.width / output.height)} · Terkunci`
+                                    : 'Rasio'}
+                            </PopoverTrigger>
+                            <PopoverContent className="photo-field-popup photo-editor-ratio-menu" collisionPadding={8}>
+                                <PopoverTitle>Rasio</PopoverTitle>
+                                {output.locked || output.ratioOnly ? (
+                                    <p>Rasio {ratioLabel(output.width / output.height)} dikunci oleh Batas Unggah.</p>
+                                ) : (
+                                    <>
+                                        <RadioGroup
+                                            aria-label="Orientasi rasio"
+                                            value={orientation}
+                                            onValueChange={(value) => setOrientation(String(value))}
+                                            className="flex gap-4"
+                                        >
+                                            {['landscape', 'portrait'].map((value) => (
+                                                <label key={value} className="flex items-center gap-2">
+                                                    <RadioGroupItem value={value} />
+                                                    {value === 'landscape' ? 'Lanskap' : 'Potret'}
+                                                </label>
+                                            ))}
+                                        </RadioGroup>
+                                        <RadioGroup
+                                            aria-label="Pilihan rasio"
+                                            value={ratioLabel(state?.aspect ?? null)}
+                                            onValueChange={(value) => {
+                                                const parts = String(value).split(':').map(Number);
+                                                engineRef.current?.setAspect(
+                                                    value === 'Bebas' ? null : parts[0]! / parts[1]!,
+                                                );
+                                            }}
+                                        >
+                                            {[
+                                                null,
+                                                ...PHOTO_RATIOS.map(([width, height]) =>
+                                                    orientation === 'portrait' ? height / width : width / height,
+                                                ),
+                                                ...(state?.aspect &&
+                                                !PHOTO_RATIOS.some(
+                                                    ([w, h]) =>
+                                                        Math.abs(
+                                                            (orientation === 'portrait' ? h / w : w / h) -
+                                                                state.aspect!,
+                                                        ) < 1e-8,
+                                                )
+                                                    ? [state.aspect]
+                                                    : []),
+                                            ].map((aspect) => (
+                                                <label
+                                                    key={ratioLabel(aspect)}
+                                                    className="flex min-h-8 cursor-pointer items-center gap-3"
+                                                >
+                                                    <span
+                                                        className="flex size-7 items-center justify-center"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <span
+                                                            className="block border border-current"
+                                                            style={{
+                                                                width: aspect === null ? 24 : 24 * Math.min(1, aspect),
+                                                                height: aspect === null ? 18 : 24 / Math.max(1, aspect),
+                                                                borderStyle: aspect === null ? 'dashed' : 'solid',
+                                                            }}
+                                                        />
+                                                    </span>
+                                                    <span className="flex-1">{ratioLabel(aspect)}</span>
+                                                    <RadioGroupItem value={ratioLabel(aspect)} />
+                                                </label>
+                                            ))}
+                                        </RadioGroup>
+                                    </>
+                                )}
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <span className="photo-editor-divider" aria-hidden="true" />
+                    <div role="group" aria-label="Posisi kotak crop" className="photo-editor-group">
+                        <EditorAction
+                            icon={AlignHorizontalCenterIcon}
+                            label="Tengah horizontal"
+                            showLabel
+                            variant="ghost"
+                            className="photo-editor-tool photo-editor-align"
+                            tooltipClassName="photo-editor-tooltip"
+                            disabled={disabled || !state || Math.abs(state.rect.x + state.rect.width / 2) < 1e-5}
+                            onClick={() => engineRef.current?.center('horizontal')}
+                        />
+                        <EditorAction
+                            icon={AlignVerticalCenterIcon}
+                            label="Tengah vertikal"
+                            showLabel
+                            variant="ghost"
+                            className="photo-editor-tool photo-editor-align"
+                            tooltipClassName="photo-editor-tooltip"
+                            disabled={disabled || !state || Math.abs(state.rect.y + state.rect.height / 2) < 1e-5}
+                            onClick={() => engineRef.current?.center('vertical')}
+                        />
+                    </div>
+                </div>
+                <div className="photo-editor-stage" aria-busy={!ready || busy}>
+                    <div ref={hostRef} className="absolute inset-0" />
+                    {!ready && (
+                        <div className="photo-editor-loading" role="status">
                             {error ? (
                                 <EditorAction
                                     icon={ReloadIcon}
                                     label="Coba buka kembali"
                                     showLabel
-                                    variant="outline"
-                                    onClick={() => setAttempt((value) => value + 1)}
+                                    labelClassName="inline"
+                                    variant="ghost"
+                                    disabled={busy}
+                                    onClick={() => {
+                                        setReady(false);
+                                        setError('');
+                                        setAttempt((value) => value + 1);
+                                    }}
                                 />
                             ) : (
                                 'Memuat foto…'
                             )}
                         </div>
                     )}
+                    {ready && <p className="photo-editor-hint">Geser kotak atau tarik sudutnya</p>}
                 </div>
-                <div className="shrink-0 space-y-2 text-center" aria-busy={busy}>
-                    {error && (
-                        <p role="alert" className="type-body-sm text-destructive">
-                            {error}
-                        </p>
-                    )}
-                    <Tabs defaultValue="rotation" className="gap-1">
+                {error && (
+                    <p className="photo-editor-error" role="alert">
+                        {error}
+                    </p>
+                )}
+                <div className="photo-editor-adjustments" aria-busy={busy}>
+                    <Tabs defaultValue="scale" className="photo-editor-tabs">
                         <TabsContent value="rotation">
                             <RulerRangeInput
+                                className="photo-editor-ruler"
                                 label="Rotasi"
                                 min={-45}
                                 max={45}
@@ -280,9 +457,14 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel,
                                 disabled={disabled}
                                 onCommit={commit}
                                 onChange={(rotation) => {
-                                    if (state)
+                                    const current = engineRef.current?.state;
+                                    if (current)
                                         update(
-                                            { ...state, angle: state.angle - state.rotation + rotation, rotation },
+                                            {
+                                                ...current,
+                                                angle: current.angle - current.rotation + rotation,
+                                                rotation,
+                                            },
                                             false,
                                         );
                                 }}
@@ -290,36 +472,34 @@ function PhotoEditorContent({ source, output, initialState, onConfirm, onCancel,
                         </TabsContent>
                         <TabsContent value="scale">
                             <RulerRangeInput
+                                className="photo-editor-ruler"
                                 label="Skala"
-                                min={1}
-                                max={3}
+                                min={MIN_PHOTO_ZOOM}
+                                max={MAX_PHOTO_ZOOM}
                                 step={0.01}
                                 value={state?.zoom ?? 1}
                                 format={(value) => `${Math.round(value * 100)}%`}
                                 disabled={disabled}
                                 onCommit={commit}
                                 onChange={(zoom) => {
-                                    if (state) update({ ...state, zoom }, false);
+                                    const current = engineRef.current?.state;
+                                    if (current) update({ ...current, zoom }, false);
                                 }}
                             />
                         </TabsContent>
-                        <TabsList className="justify-center gap-2 border-0">
-                            <TabsTrigger
-                                value="rotation"
-                                className="rounded-full data-active:bg-secondary data-active:after:border-0"
-                            >
+                        <TabsList className="photo-editor-tab-list">
+                            <TabsTrigger value="rotation" className="photo-editor-tab">
                                 Rotasi
                             </TabsTrigger>
-                            <TabsTrigger
-                                value="scale"
-                                className="rounded-full data-active:bg-secondary data-active:after:border-0"
-                            >
+                            <TabsTrigger value="scale" className="photo-editor-tab">
                                 Skala
                             </TabsTrigger>
                         </TabsList>
                     </Tabs>
-                    <p className="type-caption-sm text-muted-foreground" role="status">
-                        {busy ? 'Memproses foto…' : `Hasil: ${dimensions.width} × ${dimensions.height} · WebP`}
+                    <p className="photo-editor-output" role="status">
+                        {busy
+                            ? 'Memproses foto…'
+                            : `Hasil: ${dimensions.width} × ${dimensions.height} · ${(output.mime ?? 'image/webp').replace('image/', '').toUpperCase()}`}
                     </p>
                 </div>
             </DialogContent>

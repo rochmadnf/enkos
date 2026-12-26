@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipArrow, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 export function EditorAction({
     icon,
     label,
     showLabel = false,
+    labelClassName,
+    tooltipClassName,
     ...props
 }: Omit<ComponentProps<typeof Button>, 'children'> & {
     icon: ComponentProps<typeof HugeiconsIcon>['icon'];
     label: string;
     showLabel?: boolean;
+    labelClassName?: string;
+    tooltipClassName?: string;
 }) {
     const text = useRef<HTMLSpanElement>(null);
     const [visible, setVisible] = useState(false);
@@ -31,11 +36,14 @@ export function EditorAction({
                 aria-label={label}
             >
                 <HugeiconsIcon icon={icon} className="size-5" aria-hidden="true" />
-                <span ref={text} className={showLabel ? 'hidden md:inline' : 'sr-only'}>
+                <span ref={text} className={showLabel ? cn('hidden md:inline', labelClassName) : 'sr-only'}>
                     {label}
                 </span>
             </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
+            <TooltipContent className={cn('photo-tooltip', tooltipClassName)}>
+                {label}
+                <TooltipArrow />
+            </TooltipContent>
         </Tooltip>
     );
 }

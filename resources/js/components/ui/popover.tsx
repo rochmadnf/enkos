@@ -14,11 +14,19 @@ function PopoverContent({
     align = 'center',
     side = 'bottom',
     sideOffset = 4,
+    collisionPadding = 0,
     ...props
-}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset'>) {
+}: PopoverPrimitive.Popup.Props &
+    Pick<PopoverPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset' | 'collisionPadding'>) {
     return (
         <PopoverPrimitive.Portal>
-            <PopoverPrimitive.Positioner className="isolate z-50" align={align} side={side} sideOffset={sideOffset}>
+            <PopoverPrimitive.Positioner
+                className="isolate z-50"
+                align={align}
+                side={side}
+                sideOffset={sideOffset}
+                collisionPadding={collisionPadding}
+            >
                 <PopoverPrimitive.Popup
                     data-slot="popover-content"
                     className={cn(

@@ -47,7 +47,7 @@ describe('photo field', () => {
         expect(html).not.toContain('Hapus foto');
         expect(html).not.toContain('cropper-canvas');
     });
-    it('offers replacement, crop, and deletion as labeled icon actions for a selected photo', () => {
+    it('offers replacement before fullscreen and the more menu for a selected photo', () => {
         const html = renderToStaticMarkup(
             <PhotoField
                 id="photo"
@@ -69,9 +69,14 @@ describe('photo field', () => {
                 onChange={() => {}}
             />,
         );
-        for (const label of ['Ganti foto', 'Atur crop', 'Hapus foto']) expect(html).toContain(`aria-label="${label}"`);
+        expect(html).toContain('aria-label="Ganti foto"');
+        expect(html).toContain('aria-label="Lainnya"');
+        expect(html).toContain('aria-haspopup="menu"');
+        expect(html).not.toContain('aria-label="Atur crop"');
+        expect(html).not.toContain('aria-label="Hapus foto"');
         expect(html).toContain('aria-label="Lihat Layar Penuh"');
-        expect(html.indexOf('aria-label="Lihat Layar Penuh"')).toBeLessThan(html.indexOf('aria-label="Ganti foto"'));
+        expect(html.indexOf('aria-label="Ganti foto"')).toBeLessThan(html.indexOf('aria-label="Lihat Layar Penuh"'));
+        expect(html.indexOf('aria-label="Lihat Layar Penuh"')).toBeLessThan(html.indexOf('aria-label="Lainnya"'));
         expect(html).not.toContain('aria-label="Pilih foto"');
     });
     it('associates the caller validation error with the file action', () => {
@@ -104,7 +109,7 @@ describe('photo field', () => {
     });
 });
 
-it('renders a persisted photo with replacement crop and delete actions', () => {
+it('renders a persisted photo with replacement and the more menu', () => {
     const html = renderToStaticMarkup(
         <PhotoField
             label="Foto pegawai"
@@ -116,5 +121,54 @@ it('renders a persisted photo with replacement crop and delete actions', () => {
     );
     expect(html).toContain('src="/employees/1/photo"');
     expect(html).toContain('aria-label="Lihat Layar Penuh"');
-    for (const label of ['Ganti foto', 'Atur crop', 'Hapus foto']) expect(html).toContain(`aria-label="${label}"`);
+    expect(html).toContain('aria-label="Ganti foto"');
+    expect(html).toContain('aria-label="Lainnya"');
+});
+
+it('keeps fullscreen and information available without editing controls for a read-only photo', () => {
+    const html = renderToStaticMarkup(
+        <PhotoField
+            id="readonly-photo"
+            label="Foto pegawai"
+            value={null}
+            currentUrl="/employees/1/photo"
+            output={PHOTO_PRESETS.employee}
+            readOnly
+            onChange={() => {}}
+        />,
+    );
+    expect(html).toContain('src="/employees/1/photo"');
+    expect(html).toContain('aria-label="Lihat Layar Penuh"');
+    expect(html).toContain('aria-label="Informasi"');
+    expect(html).not.toContain('aria-label="Ganti foto"');
+    expect(html).not.toContain('aria-label="Lainnya"');
+    expect(html).not.toContain('type="file"');
+});
+
+it('does not offer selection or fullscreen for an empty read-only photo', () => {
+    const html = renderToStaticMarkup(
+        <PhotoField label="Foto pegawai" value={null} output={PHOTO_PRESETS.employee} readOnly onChange={() => {}} />,
+    );
+    expect(html).toContain('Belum ada foto pegawai');
+    expect(html).toContain('aria-label="Informasi"');
+    expect(html).not.toContain('aria-label="Pilih foto"');
+    expect(html).not.toContain('aria-label="Lihat Layar Penuh"');
+    expect(html).not.toContain('type="file"');
+});
+
+it('disables photo actions and the file input while the parent form is busy', () => {
+    const html = renderToStaticMarkup(
+        <PhotoField
+            label="Foto pegawai"
+            value={null}
+            currentUrl="/employees/1/photo"
+            output={PHOTO_PRESETS.employee}
+            disabled
+            onChange={() => {}}
+        />,
+    );
+    for (const tag of html.match(/<(?:button|input)\b[^>]*>/g) ?? []) {
+        if (tag.includes('aria-label="Informasi"')) continue;
+        expect(tag).toContain('disabled=""');
+    }
 });

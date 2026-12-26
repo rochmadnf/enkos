@@ -1,20 +1,22 @@
 import { filterPercentage } from '@/lib/input-filters';
-import { useEffect, useId, useRef, useState } from 'react';
-import { MinusSignIcon, PlusSignIcon, ArrowShrink01Icon } from '@hugeicons/core-free-icons';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import '../../../css/photo-editor.css';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { EditorAction } from './editor-action';
 import type { Size } from '@/lib/photos/editor';
 import {
     clampViewerPan,
     fitViewerImage,
+    MAX_VIEWER_ZOOM,
+    MIN_VIEWER_ZOOM,
     parseViewerZoom,
     stepViewerZoom,
-    MIN_VIEWER_ZOOM,
-    MAX_VIEWER_ZOOM,
     type ViewerPan,
 } from '@/lib/photos/viewer';
+import { ArrowShrink01Icon, MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons';
+import { useId, useMemo, useRef, useState } from 'react';
+import { useResizeObserver } from 'usehooks-ts';
+import { EditorAction } from './editor-action';
 
 type View = { natural: Size; viewport: Size; zoom: number; pan: ViewerPan };
 
@@ -23,7 +25,7 @@ export type PhotoViewerProps = { src: string; alt: string; onClose: () => void }
 export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
     const errorId = useId();
     const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
-    const toolbar = useRef<HTMLDivElement>(null);
+    const toolbarRef = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({
         natural: { width: 0, height: 0 },
         viewport: { width: 0, height: 0 },
@@ -35,7 +37,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
     const [error, setError] = useState('');
     const [imageFailed, setImageFailed] = useState(false);
     const [dragging, setDragging] = useState(false);
-    const drag = useRef<{ pointerId: number; x: number; y: number; pan: ViewerPan } | null>(null);
+    const dragRef = useRef<{ pointerId: number; x: number; y: number; pan: ViewerPan } | null>(null);
     const fit = fitViewerImage(view.natural, view.viewport);
     const pan = clampViewerPan(view.pan, fit, view.viewport, view.zoom);
     const ready = fit.width > 0 && fit.height > 0 && !imageFailed;
@@ -43,30 +45,26 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
         ready &&
         ((fit.width * view.zoom) / 100 > view.viewport.width || (fit.height * view.zoom) / 100 > view.viewport.height);
 
-    useEffect(() => {
-        const element = stageElement;
-        if (!element) return;
-        const observer = new ResizeObserver(([entry]) => {
-            drag.current = null;
+    const stageRef = useMemo(() => ({ current: stageElement! }), [stageElement]);
+    useResizeObserver({
+        ref: stageRef,
+        box: 'content-box',
+        onResize: ({ width = 0, height = 0 }) => {
+            dragRef.current = null;
             setDragging(false);
             setView((current) => {
-                const viewport = {
-                    width: Math.max(0, entry.contentRect.width - 48),
-                    height: Math.max(0, entry.contentRect.height - 48),
-                };
+                const viewport = { width: Math.max(0, width - 48), height: Math.max(0, height - 48) };
                 return {
                     ...current,
                     viewport,
                     pan: clampViewerPan(current.pan, fitViewerImage(current.natural, viewport), viewport, current.zoom),
                 };
             });
-        });
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [stageElement]);
+        },
+    });
 
     const endDrag = () => {
-        drag.current = null;
+        dragRef.current = null;
         setDragging(false);
     };
     const zoomTo = (zoom: number) => {
@@ -79,7 +77,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
         setError('');
     };
     const toolClassName =
-        'text-background hover:bg-background/15 hover:text-background hover:no-underline focus-visible:border-background focus-visible:ring-background';
+        'text-foreground hover:bg-accent hover:text-foreground hover:no-underline focus-visible:border-foreground focus-visible:ring-foreground';
 
     return (
         <Dialog
@@ -90,9 +88,9 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
         >
             <DialogContent
                 showCloseButton={false}
-                initialFocus={() => toolbar.current}
+                initialFocus={() => toolbarRef.current}
                 finalFocus={false}
-                className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-foreground p-0 text-background md:p-0"
+                className="photo-viewer top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none md:p-0"
             >
                 <DialogTitle className="sr-only">Lihat Layar Penuh</DialogTitle>
                 <DialogDescription className="sr-only">
@@ -116,11 +114,11 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                         )
                             return;
                         event.currentTarget.setPointerCapture(event.pointerId);
-                        drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, pan };
+                        dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, pan };
                         setDragging(true);
                     }}
                     onPointerMove={(event) => {
-                        const start = drag.current;
+                        const start = dragRef.current;
                         if (!start || start.pointerId !== event.pointerId) return;
                         const next = clampViewerPan(
                             { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y },
@@ -135,12 +133,12 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                     onLostPointerCapture={endDrag}
                 >
                     {!ready && !imageFailed && (
-                        <p role="status" className="absolute inset-0 flex items-center justify-center type-body-sm">
+                        <p role="status" className="absolute inset-0 flex items-center justify-center text-sm">
                             Memuat gambar…
                         </p>
                     )}
                     {imageFailed && (
-                        <p role="alert" className="absolute inset-0 flex items-center justify-center type-body-sm">
+                        <p role="alert" className="absolute inset-0 flex items-center justify-center text-sm">
                             Gambar gagal dimuat. Tutup dan coba kembali.
                         </p>
                     )}
@@ -171,17 +169,17 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                     <p
                         id={errorId}
                         role="alert"
-                        className="absolute right-4 bottom-20 left-4 text-center type-body-sm text-background"
+                        className="absolute right-4 bottom-20 left-4 text-center text-sm text-foreground"
                     >
                         {error}
                     </p>
                 )}
                 <div
-                    ref={toolbar}
+                    ref={toolbarRef}
                     role="toolbar"
                     aria-label="Penampil gambar"
                     tabIndex={-1}
-                    className="mx-auto flex shrink-0 items-center gap-1 rounded-xl border border-background/20 bg-foreground p-1 outline-none"
+                    className="mx-auto flex shrink-0 items-center gap-1 rounded-xl border border-border bg-background p-1 outline-none"
                     style={{ marginBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
                 >
                     <EditorAction
@@ -200,7 +198,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                         filterValue={filterPercentage}
                         disabled={!ready}
                         value={editing ? draft : `${view.zoom}%`}
-                        className="w-20 border-transparent bg-transparent px-1 text-center text-background focus-visible:border-background focus-visible:ring-background"
+                        className="w-20 border-transparent bg-transparent px-1 text-center text-foreground focus-visible:border-foreground focus-visible:ring-foreground"
                         onFocus={(event) => {
                             setDraft(`${view.zoom}%`);
                             setEditing(true);
@@ -222,7 +220,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                                 setEditing(false);
                                 setDraft(`${view.zoom}%`);
                                 setError('');
-                                toolbar.current?.focus();
+                                toolbarRef.current?.focus();
                             }
                             if (event.key === 'Enter') {
                                 event.preventDefault();
@@ -246,7 +244,7 @@ export function PhotoViewer({ src, alt, onClose }: PhotoViewerProps) {
                     />
                     <Separator
                         orientation="vertical"
-                        className="mx-1 self-center bg-background/25 data-vertical:h-5 data-vertical:self-center"
+                        className="mx-1 self-center bg-border data-vertical:h-5 data-vertical:self-center"
                     />
                     <EditorAction
                         icon={ArrowShrink01Icon}

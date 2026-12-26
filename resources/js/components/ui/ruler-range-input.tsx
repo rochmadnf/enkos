@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +13,7 @@ export function RulerRangeInput({
     disabled,
     onChange,
     onCommit,
+    className,
 }: {
     label: string;
     value: number;
@@ -22,10 +24,16 @@ export function RulerRangeInput({
     disabled: boolean;
     onChange: (value: number) => void;
     onCommit: () => void;
+    className?: string;
 }) {
     const id = useId();
     return (
-        <div className="relative mx-auto h-16 w-full max-w-96">
+        <div
+            className={cn(
+                'relative mx-auto h-16 w-full max-w-96 rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-foreground',
+                className,
+            )}
+        >
             <Label htmlFor={id} className="sr-only">
                 {label}
             </Label>
