@@ -116,6 +116,7 @@ export function ReportEditor({
                             const data = validateDeliveryReport(task, {
                                 task_id: task.id,
                                 stop_id: stop.id,
+                                stop_revision: stop.revision,
                                 revision: task.revision,
                                 occurred_at: deliveryTimestamp(check.data.occurred, initial?.occurred_at),
                                 recipient: check.data.recipient,

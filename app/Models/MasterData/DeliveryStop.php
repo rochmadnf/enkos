@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['uuid', 'delivery_id', 'partner_id', 'location_id', 'name', 'address', 'due_date', 'position'])]
+#[Fillable(['uuid', 'delivery_id', 'partner_id', 'location_id', 'name', 'address', 'due_date', 'position', 'revision'])]
 class DeliveryStop extends Model
 {
     use HasUuids;

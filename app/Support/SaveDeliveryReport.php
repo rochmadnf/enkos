@@ -68,7 +68,7 @@ class SaveDeliveryReport
         $lines = array_map(fn ($l) => ['line_id' => $l['line_id'], 'received' => (int) $l['received'], 'returned_empty' => (int) $l['returned_empty'], ...(isset($l['loan_empty']) ? ['loan_empty' => (int) $l['loan_empty']] : [])], $data['lines']);
         usort($lines, fn ($a, $b) => strcmp($a['line_id'], $b['line_id']));
 
-        return ['task_id' => $data['task_id'], 'stop_id' => $data['stop_id'], 'revision' => (int) $data['revision'], 'occurred_at' => $data['occurred_at'], 'recipient' => trim($data['recipient']), 'note' => trim($data['note'] ?? ''), 'lines' => $lines];
+        return [...(isset($data['stop_revision']) ? ['stop_revision' => (int) $data['stop_revision']] : []), 'task_id' => $data['task_id'], 'stop_id' => $data['stop_id'], 'revision' => (int) $data['revision'], 'occurred_at' => $data['occurred_at'], 'recipient' => trim($data['recipient']), 'note' => trim($data['note'] ?? ''), 'lines' => $lines];
     }
 
     /** @param array<string,mixed> $data */
@@ -76,6 +76,9 @@ class SaveDeliveryReport
     {
         if ($data['task_id'] !== $delivery->uuid || $data['revision'] !== $delivery->revision) {
             $this->invalid('revision', 'Versi tugas berbeda. Hubungkan perangkat dan periksa tugas terbaru.');
+        }
+        if (($data['stop_revision'] ?? 1) !== $stop->revision) {
+            $this->invalid('revision', 'Tujuan berubah. Hubungkan perangkat dan periksa tugas terbaru.');
         }
         $time = CarbonImmutable::parse($data['occurred_at']);
         if ($time->lt($delivery->departure_date->startOfDay()) || $time->gt(now()->addMinutes(5))) {

@@ -125,6 +125,13 @@ class SavePurchase
                 PurchaseStock::validate($purchase);
             }
 
+            if (array_key_exists('expenses', $data)) {
+                app(PurchaseExpenses::class)->draft($purchase, $actor, $data['expenses']);
+            }
+            if (array_key_exists('distribution', $data)) {
+                app(PurchaseDistribution::class)->draft($purchase, $actor, $direct ? [] : $data['distribution']);
+            }
+
             return $purchase->refresh();
         }, attempts: 3);
     }
@@ -266,6 +273,7 @@ class SavePurchase
             }
             if ($purchase->supplier === 'direct') {
                 $this->receiveDirect($purchase, $actor);
+                app(PurchaseExpenses::class)->post($purchase, $actor);
 
                 return;
             }
@@ -330,6 +338,8 @@ class SavePurchase
             $roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$purchase->departure_date->month - 1];
             $number = $classification->code.'/'.str_pad((string) (intdiv($n - 1, 99) + 1), 2, '0', STR_PAD_LEFT).'.'.str_pad((string) (($n - 1) % 99 + 1), 2, '0', STR_PAD_LEFT).'/STP/'.$roman.'/'.$purchase->departure_date->year;
             $purchase->forceFill(['number' => $number, 'status' => 'transit', 'departed_at' => now(), 'departed_by' => $actor->id])->save();
+            app(PurchaseExpenses::class)->post($purchase, $actor);
+            app(PurchaseDistribution::class)->start($purchase, $actor);
         }, attempts: 3);
     }
 

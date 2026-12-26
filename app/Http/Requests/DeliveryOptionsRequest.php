@@ -12,7 +12,7 @@ class DeliveryOptionsRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->canAny(['deliveries.create', 'deliveries.update', 'deliveries.returns.update']) ?? false;
+        return $this->user()?->canAny(['deliveries.create', 'deliveries.update', 'deliveries.returns.update', 'deliveries.tasks', 'purchases.create', 'purchases.update']) ?? false;
     }
 
     public function rules(): array

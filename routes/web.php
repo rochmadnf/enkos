@@ -18,6 +18,7 @@ use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseExpenseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StockAdjustmentController;
@@ -36,6 +37,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');
 
+    Route::post('/driver/tasks/{delivery}/destinations', [DeliveryController::class, 'destination'])->name('driver.destinations.store')->can('deliveries.tasks');
     Route::get('/driver/tasks', [DeliveryController::class, 'driver'])->name('driver.index')->can('deliveries.tasks');
     Route::get('/driver/tasks/data', [DeliveryController::class, 'tasks'])->name('driver.data')->can('deliveries.tasks');
     Route::post('/driver/tasks/{delivery}/reports', [DeliveryController::class, 'report'])->name('driver.reports')->can('deliveries.tasks');
@@ -83,8 +85,8 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/cash-accounts/{cash_account}/edit', [CashAccountController::class, 'edit'])->name('cash-accounts.edit');
         Route::put('/cash-accounts/{cash_account}', [CashAccountController::class, 'update'])->name('cash-accounts.update');
     });
+    Route::get('/deliveries/options', [DeliveryController::class, 'options'])->name('deliveries.options');
     Route::middleware('can:deliveries.view')->group(function (): void {
-        Route::get('/deliveries/options', [DeliveryController::class, 'options'])->name('deliveries.options');
         Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('/deliveries/create', [DeliveryController::class, 'create'])->name('deliveries.create')->can('deliveries.create');
         Route::post('/deliveries', [DeliveryController::class, 'store'])->name('deliveries.store');
@@ -110,6 +112,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
         Route::get('/purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit')->can('purchases.update');
         Route::put('/purchases/{purchase}', [PurchaseController::class, 'update'])->name('purchases.update');
+        Route::post('/purchases/{purchase}/expenses', [PurchaseExpenseController::class, 'store'])->name('purchases.expenses.store');
         Route::post('/purchases/{purchase}/depart', [PurchaseController::class, 'depart'])->name('purchases.depart')->middleware(['can:purchases.approve', 'can:purchases.capital.view']);
         Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt'])->name('purchases.receipt')->can('purchases.receipts.update');
         Route::put('/purchases/{purchase}/receipt', [PurchaseController::class, 'saveReceipt'])->name('purchases.receipt.update');

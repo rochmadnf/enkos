@@ -139,7 +139,7 @@ class SaveDelivery
             $lines = DeliveryLine::with('stop')->whereHas('stop', fn ($q) => $q->where('delivery_id', $delivery->id))->orderBy('id')->get();
             $products = Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
             $prices = ProductPrice::latestPerProduct()->whereIn('product_prices.product_id', $products->pluck('id'))->orderBy('product_prices.product_id')->lockForUpdate()->get()->keyBy('product_id');
-            if ($lines->isEmpty()) {
+            if ($lines->isEmpty() && (! $purchase || $purchase->distribution_plan === null)) {
                 $this->invalid('stops', 'Isi minimal satu tujuan dan produk.');
             }
             $invoiceTotals = [];

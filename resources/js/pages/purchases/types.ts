@@ -1,3 +1,4 @@
+import type { DistributionInput, ExpenseInput } from '@/schemas/purchase-workflow';
 export type Option = {
     id: string;
     name: string;
@@ -35,7 +36,22 @@ export type ReceiptEntry = {
     empty_capital?: string;
     damaged_capital?: string;
 };
+export type ExpenseRecord = ExpenseInput & {
+    account: Option;
+    category: Option;
+    transaction_id: string | null;
+    voided: boolean;
+};
+export type DistributionActual = {
+    id: string;
+    name: string;
+    status: string;
+    lines: { product: string; kind: string; planned: number; received: number | null }[];
+};
 export type PurchaseRecord = {
+    distribution?: DistributionInput[];
+    distribution_actual?: DistributionActual[];
+    expenses?: ExpenseRecord[];
     id: string;
     supplier?: 'direct' | 'pertamina';
     supplier_name?: string | null;

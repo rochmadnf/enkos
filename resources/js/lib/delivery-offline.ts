@@ -13,6 +13,7 @@ const Revision = v.pipe(
     v.minValue(1, 'Versi tugas tidak valid.'),
 );
 const TaskLine = v.object({
+    product_id: v.optional(Identifier),
     id: Identifier,
     product: v.string(),
     kind: v.picklist(['refill', 'new', 'storage', 'loan_return']),
@@ -33,6 +34,9 @@ const TaskSchema = v.object({
     stops: v.array(
         v.object({
             id: Identifier,
+            revision: v.optional(Revision),
+            partner_id: v.optional(v.nullable(Identifier)),
+            due_date: v.optional(v.nullable(v.string())),
             name: v.string(),
             address: v.string(),
             report_status: v.optional(v.picklist(['accepted', 'waiting_receipt', 'waiting_owner', 'conflict'])),
@@ -45,6 +49,7 @@ const ReportSchema = v.object(
     {
         task_id: Identifier,
         stop_id: Identifier,
+        stop_revision: v.optional(Revision),
         revision: Revision,
         occurred_at: v.pipe(v.string('Waktu penyerahan wajib diisi.'), v.isoTimestamp('Waktu penyerahan tidak valid.')),
         recipient: v.pipe(
@@ -108,6 +113,9 @@ export function validateDeliveryReport(task: OfflineDeliveryTask, input: unknown
         throw new Error('Versi tugas berbeda. Hubungkan perangkat dan periksa tugas terbaru.');
     }
     const stop = task.stops.find((s) => s.id === report.stop_id);
+    if (stop && (report.stop_revision ?? 1) !== (stop.revision ?? 1)) {
+        throw new Error('Tujuan berubah. Hubungkan perangkat dan periksa tugas terbaru.');
+    }
     if (
         !stop ||
         report.lines.length !== stop.lines.length ||

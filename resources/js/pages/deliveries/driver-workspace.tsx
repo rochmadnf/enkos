@@ -1,3 +1,4 @@
+import { DestinationEditor } from './destination-editor';
 import { useEffect, useRef, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,20 @@ export function DriverWorkspace({ account }: { account: DeliveryAccount }) {
     const [tasks, setTasks] = useState<OfflineDeliveryTask[]>([]);
     const [queue, setQueue] = useState<OfflineDeliveryReport[]>([]);
     const [loading, setLoading] = useState(true);
+    const [destination, setDestination] = useState<{
+        task: OfflineDeliveryTask;
+        stop: OfflineDeliveryTask['stops'][number] | null;
+    } | null>(null);
+    const [online, setOnline] = useState(typeof navigator !== 'undefined' && navigator.onLine);
+    useEffect(() => {
+        const update = () => setOnline(navigator.onLine);
+        window.addEventListener('online', update);
+        window.addEventListener('offline', update);
+        return () => {
+            window.removeEventListener('online', update);
+            window.removeEventListener('offline', update);
+        };
+    }, []);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
     const [notice, setNotice] = useState('');
@@ -215,7 +230,19 @@ export function DriverWorkspace({ account }: { account: DeliveryAccount }) {
                     </EmptyDescription>
                 </Empty>
             )}
-            {selection ? (
+            {destination ? (
+                <DestinationEditor
+                    key={`${destination.task.id}:${destination.stop?.id ?? 'new'}:${destination.stop?.revision ?? 1}`}
+                    task={destination.task}
+                    stop={destination.stop}
+                    onClose={() => setDestination(null)}
+                    onSaved={() => {
+                        setDestination(null);
+                        setNotice('Tujuan tersimpan. Tugas sedang dimuat ulang.');
+                        void syncRef.current();
+                    }}
+                />
+            ) : selection ? (
                 <ReportEditor
                     key={`${selection.task.id}:${selection.stop.id}`}
                     task={selection.task}
@@ -243,6 +270,29 @@ export function DriverWorkspace({ account }: { account: DeliveryAccount }) {
                             </p>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
+                            {task.combined && !task.completed && (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="self-start"
+                                        disabled={!online || busy || loading}
+                                        onClick={() => setDestination({ task, stop: null })}
+                                    >
+                                        Tambah tujuan
+                                    </Button>
+                                    {!online && (
+                                        <p className="type-body-sm text-muted-foreground">
+                                            Hubungkan jaringan untuk menambah atau memperbaiki tujuan.
+                                        </p>
+                                    )}
+                                    {!task.stops.length && (
+                                        <p className="type-body-sm">
+                                            Owner belum menentukan tujuan. Tambahkan tujuan saat online.
+                                        </p>
+                                    )}
+                                </>
+                            )}
                             {task.stops.map((stop) => {
                                 const report = queue.find(
                                     (r) => r.data.task_id === task.id && r.data.stop_id === stop.id,
@@ -262,6 +312,26 @@ export function DriverWorkspace({ account }: { account: DeliveryAccount }) {
                                                     : ` · ${l.condition ? conditions[l.condition] + ' · ' : ''}${l.quantity} tabung`}
                                             </p>
                                         ))}
+                                        {task.combined &&
+                                            !task.completed &&
+                                            !report &&
+                                            !stop.report_status &&
+                                            !stop.lines.some((line) => line.kind === 'loan_return') && (
+                                                <Button
+                                                    type="button"
+                                                    variant="warning"
+                                                    className="self-start"
+                                                    disabled={
+                                                        !online ||
+                                                        busy ||
+                                                        loading ||
+                                                        stop.lines.some((line) => !line.product_id)
+                                                    }
+                                                    onClick={() => setDestination({ task, stop })}
+                                                >
+                                                    Perbaiki tujuan
+                                                </Button>
+                                            )}
                                         {report ? (
                                             <>
                                                 <Badge variant="secondary">{labels[report.status]}</Badge>

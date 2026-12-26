@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PurchaseDistribution;
+use App\Support\PurchaseExpenses;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
@@ -29,7 +31,7 @@ class SavePurchaseRequest extends FormRequest
         $direct = $this->input('supplier') === 'direct';
         $hideCapital = ! $this->user()->can('purchases.capital.view');
 
-        return [
+        return [...PurchaseExpenses::rules(), ...PurchaseDistribution::rules(),
             'supplier' => FluentRule::string('Penjual')->sometimes()->in(['direct', 'pertamina']),
             'supplier_name' => FluentRule::string('Nama penjual')->excludeIf(! $direct)->required()->max(255),
             'seller_id' => FluentRule::uuid('Penjual')->excludeIf(! $direct)->nullable()->exists('sellers', 'uuid'),

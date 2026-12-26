@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['supplier', 'seller_id', 'supplier_name', 'receiver_name', 'destination_id', 'submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
+#[Fillable(['supplier', 'seller_id', 'supplier_name', 'receiver_name', 'destination_id', 'submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by', 'distribution_plan'])]
 class Purchase extends Model
 {
     use HasUuids;
@@ -28,7 +28,12 @@ class Purchase extends Model
 
     protected function casts(): array
     {
-        return ['order_date' => 'date', 'departure_date' => 'date', 'receipt_date' => 'date', 'departed_at' => 'datetime', 'received_at' => 'datetime', 'resolved_at' => 'datetime', 'closed_at' => 'datetime', 'has_discrepancy' => 'boolean'];
+        return ['distribution_plan' => 'array', 'order_date' => 'date', 'departure_date' => 'date', 'receipt_date' => 'date', 'departed_at' => 'datetime', 'received_at' => 'datetime', 'resolved_at' => 'datetime', 'closed_at' => 'datetime', 'has_discrepancy' => 'boolean'];
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(PurchaseExpense::class);
     }
 
     public function lines(): HasMany

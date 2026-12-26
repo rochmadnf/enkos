@@ -17,7 +17,7 @@ class SaveDeliveryReportRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        return ['stop_revision' => FluentRule::integer('Versi tujuan')->sometimes()->min(1),
 
             'submission_id' => FluentRule::uuid('Identitas laporan')->required(),
             'task_id' => FluentRule::uuid('Tugas')->required(),

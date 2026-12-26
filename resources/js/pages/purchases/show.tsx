@@ -1,3 +1,5 @@
+import { PurchaseExpenses } from './expenses';
+import { PurchaseDistribution } from './distribution';
 import { BackButton } from '@/components/back-button';
 import { useState } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
@@ -170,10 +172,14 @@ export default function PurchaseShow({ record: p }: { record: PurchaseRecord }) 
                             </CardContent>
                         </Card>
                         <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-                            <TabsList className="max-w-full">
+                            <TabsList className="max-w-full justify-start overflow-x-auto">
                                 <TabsTrigger value="letter">Surat jalan</TabsTrigger>
                                 <TabsTrigger value="receipt">Penerimaan</TabsTrigger>
                                 <TabsTrigger value="resolution">Tindak lanjut</TabsTrigger>
+                                <TabsTrigger value="distribution">Distribusi</TabsTrigger>
+                                {p.expenses !== undefined && (
+                                    <TabsTrigger value="expenses">Pengeluaran tambahan</TabsTrigger>
+                                )}
                             </TabsList>
                             <TabsContent value="letter" className="flex flex-col gap-4 pt-4">
                                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -408,6 +414,14 @@ export default function PurchaseShow({ record: p }: { record: PurchaseRecord }) 
                                     </CardContent>
                                 </Card>
                             </TabsContent>
+                            <TabsContent value="distribution" className="pt-4">
+                                <PurchaseDistribution record={p} />
+                            </TabsContent>
+                            {p.expenses !== undefined && (
+                                <TabsContent value="expenses" className="pt-4">
+                                    <PurchaseExpenses record={p} />
+                                </TabsContent>
+                            )}
                         </Tabs>
                     </>
                 )}

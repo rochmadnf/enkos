@@ -43,6 +43,7 @@ export type DeliveryRecord = Omit<OfflineDeliveryTask, 'stops'> & {
     return_entries: ReturnEntry[] | null;
     stops: {
         id: string;
+        revision?: number;
         name: string;
         partner: Choice | null;
         location: Choice | null;

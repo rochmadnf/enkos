@@ -12,6 +12,9 @@ const source = params.has('luminus') ? luminus : alex;
 const count = Number(params.get('items') ?? 1);
 const record = {
     ...source,
+    expenses: [],
+    distribution: [],
+    distribution_actual: [],
     supplier: params.has('pertamina') ? ('pertamina' as const) : source.supplier,
     receiver_name: params.has('legacy') ? null : source.receiver_name,
     supplier_name: params.has('long')
@@ -55,6 +58,8 @@ const page = {
             role: 'Owner',
             can: {
                 'purchases.capital.view': financial,
+                'finance.view': financial,
+                'finance.expenses.create': financial,
                 'purchases.update': true,
                 'purchases.create': true,
                 'purchases.approve': true,

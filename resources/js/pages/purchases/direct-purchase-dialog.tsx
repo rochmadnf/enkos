@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { PurchaseExpenses } from './expenses';
 import { Link } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { InformationCircleIcon, WarehouseIcon, TruckIcon, Location01Icon } from '@hugeicons/core-free-icons';
@@ -183,7 +185,23 @@ export function DirectPurchaseDialog({
                             </Button>
                         </div>
                     ) : (
-                        record && <DirectPurchaseContent record={record} financial={financial} canEdit={canEdit} />
+                        record &&
+                        (record.expenses !== undefined ? (
+                            <Tabs defaultValue="details">
+                                <TabsList className="max-w-full justify-start overflow-x-auto">
+                                    <TabsTrigger value="details">Detail pembelian</TabsTrigger>
+                                    <TabsTrigger value="expenses">Pengeluaran tambahan</TabsTrigger>
+                                </TabsList>
+                                <TabsContent value="details" className="flex flex-col gap-4 pt-4">
+                                    <DirectPurchaseContent record={record} financial={financial} canEdit={canEdit} />
+                                </TabsContent>
+                                <TabsContent value="expenses" className="pt-4">
+                                    <PurchaseExpenses record={record} />
+                                </TabsContent>
+                            </Tabs>
+                        ) : (
+                            <DirectPurchaseContent record={record} financial={financial} canEdit={canEdit} />
+                        ))
                     )}
                 </div>
             </DialogContent>

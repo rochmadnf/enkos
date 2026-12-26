@@ -1,3 +1,4 @@
+import { PurchaseExpenseSchema, DistributionStopSchema } from './purchase-workflow';
 import { parseIsoDate } from '@/lib/date-input';
 import * as v from 'valibot';
 const required = (label: string) => v.pipe(v.string(), v.trim(), v.nonEmpty(`${label} wajib diisi.`));
@@ -25,6 +26,14 @@ const date = (label: string) =>
 export const purchaseSchema = (direct: boolean, financial = false) =>
     v.pipe(
         v.object({
+            expenses: v.optional(
+                v.pipe(v.array(PurchaseExpenseSchema), v.maxLength(100, 'Maksimal 100 pengeluaran.')),
+                [],
+            ),
+            distribution: v.optional(
+                v.pipe(v.array(DistributionStopSchema), v.maxLength(100, 'Maksimal 100 tujuan.')),
+                [],
+            ),
             supplier: v.optional(v.picklist(['pertamina', 'direct'])),
             seller_id: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid('Penjual tidak valid.'))])),
             supplier_name: direct
@@ -195,6 +204,37 @@ export const purchaseSchema = (direct: boolean, financial = false) =>
                 v.maxLength(100, 'Rincian produk maksimal 100.'),
             ),
         }),
+        v.forward(
+            v.check(
+                (d) => direct || d.distribution.every((stop) => !stop.due_date || stop.due_date >= d.departure_date),
+                'Jatuh tempo tidak boleh sebelum keberangkatan.',
+            ),
+            ['distribution'],
+        ),
+        v.forward(
+            v.check(
+                (d) =>
+                    direct ||
+                    d.distribution.every((stop) =>
+                        stop.lines.every((line) => {
+                            const capacity = d.lines
+                                .filter((source) => source.product_id === line.product_id)
+                                .reduce(
+                                    (sum, source) =>
+                                        sum + Number(source.empty) + Number(source.damaged) + Number(source.added),
+                                    0,
+                                );
+                            const planned = d.distribution
+                                .flatMap((target) => target.lines)
+                                .filter((target) => target.product_id === line.product_id)
+                                .reduce((sum, target) => sum + Number(target.quantity), 0);
+                            return planned <= capacity;
+                        }),
+                    ),
+                'Alokasi distribusi melebihi rencana muatan per produk.',
+            ),
+            ['distribution'],
+        ),
         v.forward(
             v.check(
                 (d) => direct || d.departure_date >= d.order_date,

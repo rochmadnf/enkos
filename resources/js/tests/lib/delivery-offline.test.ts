@@ -207,3 +207,9 @@ describe('outbox synchronization', () => {
         expect(store.acknowledge).not.toHaveBeenCalled();
     });
 });
+
+it('rejects an offline report after its destination was revised without invalidating other stops', () => {
+    const updated = { ...task, stops: task.stops.map((stop) => ({ ...stop, revision: 2 })) };
+    expect(() => validateDeliveryReport(updated, report)).toThrow('Tujuan berubah');
+    expect(validateDeliveryReport(updated, { ...report, stop_revision: 2 })).toMatchObject({ stop_revision: 2 });
+});

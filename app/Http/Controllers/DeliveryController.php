@@ -10,6 +10,7 @@ use App\Http\Requests\DeliveryOptionsRequest;
 use App\Http\Requests\SaveDeliveryReportRequest;
 use App\Http\Requests\SaveDeliveryRequest;
 use App\Http\Requests\SaveDeliveryReturnRequest;
+use App\Http\Requests\SaveDriverDestinationRequest;
 use App\Models\MasterData\Delivery;
 use App\Models\MasterData\DeliveryCorrection;
 use App\Models\MasterData\DeliveryLine;
@@ -21,6 +22,7 @@ use App\Models\MasterData\Purchase;
 use App\Models\MasterData\Sale;
 use App\Support\CorrectDelivery;
 use App\Support\CylinderLoans;
+use App\Support\PurchaseDistribution;
 use App\Support\SaveDelivery;
 use App\Support\SaveDeliveryReport;
 use App\Support\SaveDeliveryReturn;
@@ -134,11 +136,18 @@ class DeliveryController extends Controller
     public function tasks(Request $request): JsonResponse
     {
         $query = Delivery::whereHas('driver', fn ($q) => $q->where('user_id', $request->user()->id)->where('is_active', true))->whereNotNull('departed_at')->orderByDesc('id');
-        $tasks = $query->with(['driver', 'truck', 'stops.lines.product', 'stops.report'])->get();
+        $tasks = $query->with(['driver', 'truck', 'stops.lines.product', 'stops.partner', 'stops.report'])->get();
 
         $loans = DB::table('cylinder_loans')->whereIn('uuid', $tasks->flatMap->stops->flatMap->lines->pluck('loan_uuid')->filter())->get(['uuid', 'loan_date', 'condition'])->keyBy('uuid');
 
         return response()->json(['user_id' => $request->user()->uuid, 'csrf_token' => csrf_token(), 'tasks' => $tasks->map(fn ($d) => $this->operational($d, $loans))->values(), 'reports' => $tasks->flatMap(fn ($d) => $d->stops->filter(fn ($s) => $s->report)->map(fn ($s) => ['task_id' => $d->uuid, 'stop_id' => $s->uuid, 'submission_id' => $s->report->submission_id, 'payload' => $s->report->payload, 'status' => $s->report->status, 'message' => $s->report->message ?? ($s->report->status === 'accepted' ? 'Laporan sudah diproses server.' : 'Menunggu pengesahan penerimaan Pertamina.')]))])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function destination(SaveDriverDestinationRequest $request, Delivery $delivery, PurchaseDistribution $distribution): JsonResponse
+    {
+        $distribution->destination($delivery, $request->user(), $request->validated());
+
+        return response()->json(['message' => 'Tujuan berhasil diperbarui. Muat tugas sebelum mencatat penyerahan.']);
     }
 
     public function report(SaveDeliveryReportRequest $request, Delivery $delivery, SaveDeliveryReport $save): JsonResponse
@@ -181,6 +190,7 @@ class DeliveryController extends Controller
     public function options(DeliveryOptionsRequest $request): JsonResponse
     {
         $kind = $request->validated('kind');
+        abort_if(! $request->user()->canAny(['deliveries.create', 'deliveries.update', 'deliveries.returns.update']) && ! in_array($kind, ['partners', 'products'], true), 403);
         $query = match ($kind) {
             'products' => Product::query(), 'partners' => Partner::where('is_active', true),
             'drivers' => Employee::where('is_active', true)->whereHas('user', fn ($q) => $q->where('is_active', true)),
@@ -199,9 +209,9 @@ class DeliveryController extends Controller
     /** @return array<string,mixed> */
     private function operational(Delivery $delivery, Collection $loans): array
     {
-        $delivery->loadMissing(['driver', 'truck', 'stops.lines.product', 'stops.report']);
+        $delivery->loadMissing(['driver', 'truck', 'stops.lines.product', 'stops.partner', 'stops.report']);
 
-        return ['id' => $delivery->uuid, 'combined' => (bool) $delivery->purchase_id, 'revision' => $delivery->revision, 'completed' => (bool) $delivery->returned_at, 'number' => 'PG-'.str_pad((string) $delivery->id, 6, '0', STR_PAD_LEFT), 'driver' => $delivery->driver->name, 'truck' => $delivery->truck->name, 'stops' => $delivery->stops->sortBy('position')->map(fn ($s) => ['id' => $s->uuid, 'name' => $s->name, 'address' => $s->address ?? '', ...($s->report ? ['report_status' => $s->report->status, 'report_message' => $s->report->message ?? 'Laporan sudah diterima server.'] : []), 'lines' => $s->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => $l->product->name, 'kind' => $l->kind, 'condition' => $l->condition, 'quantity' => $l->quantity, ...$this->loanInfo($l, $loans->get($l->loan_uuid))])->values()])->values()];
+        return ['id' => $delivery->uuid, 'combined' => (bool) $delivery->purchase_id, 'revision' => $delivery->revision, 'completed' => (bool) $delivery->returned_at, 'number' => 'PG-'.str_pad((string) $delivery->id, 6, '0', STR_PAD_LEFT), 'driver' => $delivery->driver->name, 'truck' => $delivery->truck->name, 'stops' => $delivery->stops->sortBy('position')->map(fn ($s) => ['id' => $s->uuid, 'revision' => $s->revision, 'partner_id' => $s->partner?->uuid, 'due_date' => $s->due_date?->format('Y-m-d'), 'name' => $s->name, 'address' => $s->address ?? '', ...($s->report ? ['report_status' => $s->report->status, 'report_message' => $s->report->message ?? 'Laporan sudah diterima server.'] : []), 'lines' => $s->lines->map(fn ($l) => ['id' => $l->uuid, 'product_id' => $l->product->uuid, 'product' => $l->product->name, 'kind' => $l->kind, 'condition' => $l->condition, 'quantity' => $l->quantity, ...$this->loanInfo($l, $loans->get($l->loan_uuid))])->values()])->values()];
     }
 
     /** @return array<string,mixed> */
@@ -233,6 +243,6 @@ class DeliveryController extends Controller
 
         return [...$this->operational($delivery, $loans), 'can_plan_loans' => $owner, 'corrections' => $corrections, 'receipt_entries' => $receiptEntries, 'departure_date' => $delivery->departure_date->format('Y-m-d'), 'note' => $delivery->note ?? '', 'purchase' => $option($delivery->purchase), 'origin' => $option($delivery->origin), 'driver_option' => $option($delivery->driver), 'truck_option' => $option($delivery->truck), 'departed' => (bool) $delivery->departed_at, 'returned' => (bool) $delivery->returned_at, 'return_entries' => collect($delivery->return_entries ?? [])->map(function ($entry) use ($option) {
             return [...$entry, 'location' => $option(Location::where('uuid', $entry['location_id'])->first())];
-        })->all(), 'stops' => $delivery->stops->map(fn ($s) => ['id' => $s->uuid, 'partner' => $option($s->partner), 'location' => $option($s->location), 'name' => $s->name, 'due_date' => $s->due_date?->format('Y-m-d'), 'conflicts' => $s->report ? ($conflicts->get($s->report->id)?->values()->all() ?? []) : [], 'report' => $s->report ? [...($owner && $s->report->status === 'waiting_owner' ? ['approval_token' => $s->report->approval_token] : []), 'status' => $s->report->status, 'message' => $s->report->message, 'recipient' => $s->report->payload['recipient'], 'note' => $s->report->payload['note'], 'occurred_at' => $s->report->occurred_at->toIso8601String(), 'recovery_reason' => $s->report->recovery_reason, 'lines' => $s->report->payload['lines']] : null, 'lines' => $s->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => $option($l->product), 'kind' => $l->kind, 'condition' => $l->condition, 'quantity' => $l->quantity, ...$this->loanInfo($l, $loans->get($l->loan_uuid), $owner), ...($prices && in_array($l->kind, ['new', 'refill'], true) ? ['unit_price' => $delivery->departed_at ? (string) $l->unit_price : ($l->product->activePrice ? (string) $l->product->activePrice->{$l->kind === 'refill' ? 'refill_base' : 'full_base'} : null)] : []), 'batches' => $l->allocations->map(fn ($a) => ['code' => $a->batch->code, 'quantity' => $a->quantity])->values()])->values()])->values()];
+        })->all(), 'stops' => $delivery->stops->map(fn ($s) => ['id' => $s->uuid, 'revision' => $s->revision, 'partner' => $option($s->partner), 'location' => $option($s->location), 'name' => $s->name, 'due_date' => $s->due_date?->format('Y-m-d'), 'conflicts' => $s->report ? ($conflicts->get($s->report->id)?->values()->all() ?? []) : [], 'report' => $s->report ? [...($owner && $s->report->status === 'waiting_owner' ? ['approval_token' => $s->report->approval_token] : []), 'status' => $s->report->status, 'message' => $s->report->message, 'recipient' => $s->report->payload['recipient'], 'note' => $s->report->payload['note'], 'occurred_at' => $s->report->occurred_at->toIso8601String(), 'recovery_reason' => $s->report->recovery_reason, 'lines' => $s->report->payload['lines']] : null, 'lines' => $s->lines->map(fn ($l) => ['id' => $l->uuid, 'product' => $option($l->product), 'kind' => $l->kind, 'condition' => $l->condition, 'quantity' => $l->quantity, ...$this->loanInfo($l, $loans->get($l->loan_uuid), $owner), ...($prices && in_array($l->kind, ['new', 'refill'], true) ? ['unit_price' => $delivery->departed_at ? (string) $l->unit_price : ($l->product->activePrice ? (string) $l->product->activePrice->{$l->kind === 'refill' ? 'refill_base' : 'full_base'} : null)] : []), 'batches' => $l->allocations->map(fn ($a) => ['code' => $a->batch->code, 'quantity' => $a->quantity])->values()])->values()])->values()];
     }
 }

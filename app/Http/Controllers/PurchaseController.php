@@ -16,6 +16,8 @@ use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseReceiptEntry;
 use App\Models\MasterData\Seller;
+use App\Support\PurchaseDistribution;
+use App\Support\PurchaseExpenses;
 use App\Support\PurchaseStock;
 use App\Support\SavePurchase;
 use App\Support\SavePurchaseReceipt;
@@ -300,6 +302,26 @@ class PurchaseController extends Controller
                 ...($can && $p->supplier === 'direct' ? ['empty_capital' => (string) ($l->empty_capital ?? 0), 'filled_capital' => (string) ($l->filled_capital ?? 0)] : []),
                 'id' => $l->uuid, 'product' => [...$option($l->product), ...($can ? ['costs' => $costs[$l->product_id] ?? []] : [])], 'origin' => $option($l->origin), 'empty' => $l->empty, 'damaged' => $l->damaged, 'added' => $l->added, ...($can ? ['capital' => (string) $l->capital] : []), 'allocations' => $l->allocations->map(fn ($a) => ['batch' => $a->batch->code, 'quantity' => $a->quantity, 'condition' => $a->condition])]);
             $data['entries'] = $p->lines->flatMap(fn ($l) => $l->receipts->map(fn ($r) => ['id' => $r->uuid, 'line_id' => $l->uuid, 'kind' => $r->kind, 'location' => $option($r->location), ...array_intersect_key($r->effectiveValues(), array_flip(['filled', 'empty', 'damaged'])), ...($can ? array_map(fn ($v) => (string) $v, array_intersect_key($r->effectiveValues(), array_flip(['filled_capital', 'empty_capital', 'damaged_capital']))) : [])]))->values();
+        }
+
+        if ($p->relationLoaded('lines') && $financial) {
+            $data['distribution'] = $p->distribution_plan ?? [];
+            if (! $request->user()->hasRole('Owner')) {
+                foreach ($data['distribution'] as &$stop) {
+                    foreach ($stop['lines'] as &$line) {
+                        if (isset($line['loan'])) {
+                            $line['loan']['price'] = null;
+                        }
+                    }
+                    unset($line);
+                }
+                unset($stop);
+            }
+            $data['distribution_actual'] = app(PurchaseDistribution::class)->records($p);
+            if ($request->user()->canAny(['finance.view', 'finance.expenses.create'])) {
+                $p->load('expenses.transaction');
+                $data['expenses'] = app(PurchaseExpenses::class)->records($p);
+            }
         }
 
         return $data;

@@ -211,6 +211,7 @@ export default function DeliveryShow({ record, remaining }: { record: DeliveryRe
         ...record,
         stops: record.stops.map((s) => ({
             id: s.id,
+            revision: s.revision,
             name: s.name,
             address: '',
             lines: s.lines.map((l) => ({
