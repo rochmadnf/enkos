@@ -10,7 +10,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
-    public function run(): void
+    public function run(bool $preserveExistingRoles = false): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         $newJobPositionPermissions = [];
@@ -63,6 +63,9 @@ class RolesAndPermissionsSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         foreach (Access::ROLES as $name) {
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($preserveExistingRoles && ! $role->wasRecentlyCreated) {
+                continue;
+            }
             if ($role->wasRecentlyCreated) {
                 $permissions = $name === 'Super Admin' ? Access::PERMISSIONS : array_values(array_diff(Access::PERMISSIONS, ['settings.view', 'settings.update', 'users.activate-inactive-employee']));
                 $permissions = array_values(array_diff($permissions, Access::PRODUCT_PERMISSIONS, Access::PURCHASE_PERMISSIONS, Access::DELIVERY_PERMISSIONS, Access::CASH_ACCOUNT_PERMISSIONS, Access::COUNTER_SALE_PERMISSIONS, Access::FINANCE_PERMISSIONS));
