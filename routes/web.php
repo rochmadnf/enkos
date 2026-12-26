@@ -49,6 +49,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     });
     Route::get('/payment-corrections/{payment:uuid}', [PartnerPaymentController::class, 'edit'])->name('partner-payments.edit')->middleware(['can:finance.view', 'can:finance.correct']);
     Route::post('/payment-corrections/{payment:uuid}', [PartnerPaymentController::class, 'correct'])->name('partner-payments.correct')->middleware(['can:finance.view', 'can:finance.correct']);
+    Route::get('/partner-payments/{payment:uuid}', [PartnerPaymentController::class, 'show'])->name('partner-payments.show');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index')->can('finance.view');
     Route::get('/finance/documents', [FinanceController::class, 'documents'])->name('finance.documents')->can('finance.view');
     Route::post('/finance/void', [FinanceController::class, 'void'])->name('finance.void')->middleware(['can:finance.view', 'can:finance.correct']);

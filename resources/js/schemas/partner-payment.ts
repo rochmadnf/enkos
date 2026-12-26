@@ -3,17 +3,25 @@ import { SalePaymentSchema, saleId, saleMoney } from './counter-sale';
 
 export const PartnerPaymentSchema = v.pipe(
     v.object({
-        ...SalePaymentSchema.entries,
         partner_id: saleId('Mitra'),
+        ...SalePaymentSchema.entries,
         allocations: v.pipe(
             v.array(
                 v.pipe(
                     v.object({
                         sale_id: saleId('Tagihan'),
                         sale_label: v.string(),
+                        outstanding: v.optional(v.nullable(v.number()), null),
                         amount: saleMoney('Nominal alokasi'),
                     }),
-                    v.transform(({ sale_label: _label, ...row }) => row),
+                    v.forward(
+                        v.check(
+                            (row) => row.outstanding == null || row.amount <= row.outstanding,
+                            'Alokasi tidak boleh melebihi sisa tagihan.',
+                        ),
+                        ['amount'],
+                    ),
+                    v.transform(({ sale_label: _label, outstanding: _outstanding, ...row }) => row),
                 ),
             ),
             v.minLength(1, 'Pilih minimal satu tagihan.'),
