@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\MasterData\Location;
+use App\Support\UploadPolicies;
 use Illuminate\Foundation\Http\FormRequest;
 use SanderMuller\FluentValidation\FluentRule;
 use SanderMuller\FluentValidation\HasFluentRules;
@@ -41,11 +42,11 @@ class SaveLocationRequest extends FormRequest
             'replaced' => FluentRule::array(label: 'Foto diganti')->present()->max(10),
             'replaced.*' => FluentRule::array(label: 'Foto diganti')->required(),
             'replaced.*.id' => FluentRule::uuid('Foto diganti')->required()->distinct(),
-            'replaced.*.file' => FluentRule::image('Foto pengganti')->required()->mimes('webp')->max(5120)->width(1200)->height(900),
+            'replaced.*.file' => UploadPolicies::fileRule('location', 'Foto pengganti')->required(),
             'added' => FluentRule::array(label: 'Foto baru')->present()->max(10),
             'added.*' => FluentRule::array(label: 'Foto baru')->required(),
             'added.*.key' => FluentRule::string('Identitas foto baru')->required()->max(100)->distinct(),
-            'added.*.file' => FluentRule::image('Foto baru')->required()->mimes('webp')->max(5120)->width(1200)->height(900),
+            'added.*.file' => UploadPolicies::fileRule('location', 'Foto baru')->required(),
             'primary' => FluentRule::array(label: 'Foto utama')->nullable(),
             'primary.id' => FluentRule::uuid('Foto utama tersimpan')->nullable(),
             'primary.key' => FluentRule::string('Foto utama baru')->nullable()->max(100),

@@ -29,7 +29,7 @@ vi.mock('react', async (original) => ({
         ];
     },
 }));
-vi.mock('@inertiajs/react', () => ({ Link: 'a', setLayoutProps: vi.fn() }));
+vi.mock('@inertiajs/react', () => ({ Link: 'a', setLayoutProps: vi.fn(), usePage: () => ({ props: {} }) }));
 vi.mock('@/lib/validation', async (original) => ({
     ...(await original<typeof import('@/lib/validation')>()),
     focusFirstError: mocks.focus,

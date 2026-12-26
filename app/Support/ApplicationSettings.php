@@ -11,7 +11,7 @@ use Throwable;
 
 class ApplicationSettings
 {
-    /** @param array{name: string, map_latitude: float|string, map_longitude: float|string, map_zoom: float|string, partner_photo_min: int, partner_photo_max: int, location_photo_min: int, location_photo_max: int, password?: ?string, logo?: ?UploadedFile, remove_logo?: bool|string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
+    /** @param array{name: string, map_latitude: float|string, map_longitude: float|string, map_zoom: float|string, partner_photo_min?: int, partner_photo_max?: int, location_photo_min?: int, location_photo_max?: int, password?: ?string, logo?: ?UploadedFile, remove_logo?: bool|string, login_image?: ?UploadedFile, password_image?: ?UploadedFile, remove_login_image?: bool|string, remove_password_image?: bool|string} $data */
     public static function update(array $data): void
     {
         $uploaded = [];
@@ -37,7 +37,9 @@ class ApplicationSettings
                 $settings = ApplicationSetting::query()->lockForUpdate()->findOrFail(1);
                 $settings->name = $data['name'];
                 foreach (['partner_photo_min', 'partner_photo_max', 'location_photo_min', 'location_photo_max'] as $field) {
-                    $settings->setAttribute($field, $data[$field]);
+                    if (array_key_exists($field, $data)) {
+                        $settings->setAttribute($field, $data[$field]);
+                    }
                 }
                 $settings->map_latitude = $data['map_latitude'];
                 $settings->map_longitude = $data['map_longitude'];

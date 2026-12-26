@@ -1,3 +1,5 @@
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyOutput } from '@/lib/upload-policy';
 import { useState, type ReactNode } from 'react';
 import { PhotoField } from '@/components/photos/photo-field';
 import { PHOTO_PRESETS, type PhotoOutput, type PhotoResult } from '@/lib/photos/editor';
@@ -29,6 +31,7 @@ export function SettingsImageField({
     onChange: (file: File | null) => void;
     onRemove: () => void;
 }) {
+    const policy = useUploadPolicy(id);
     const [result, setResult] = useState<PhotoResult | null>(null);
     return (
         <PhotoField
@@ -37,7 +40,7 @@ export function SettingsImageField({
             actionLabel={label.toLocaleLowerCase('id')}
             value={file && result?.file === file ? result : null}
             currentUrl={removed ? null : currentUrl}
-            output={output}
+            output={policyOutput(policy, output)}
             fallback={fallback}
             previewClassName={previewClassName}
             disabled={disabled}

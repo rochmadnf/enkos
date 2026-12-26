@@ -135,7 +135,6 @@ class EmployeeController extends Controller
         abort_unless($employee->photo_path && Storage::disk('local')->exists($employee->photo_path), 404);
 
         return Storage::disk('local')->response($employee->photo_path, null, [
-            'Content-Type' => 'image/webp',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

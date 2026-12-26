@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\EmergencyRelationshipEnum;
 use App\Enums\ReligionEnum;
 use App\Models\MasterData\Employee;
+use App\Support\UploadPolicies;
 use Illuminate\Foundation\Http\FormRequest;
 use SanderMuller\FluentValidation\FluentRule;
 use SanderMuller\FluentValidation\HasFluentRules;
@@ -57,7 +58,7 @@ class UpdateProfileRequest extends FormRequest
             'emergency_relationship_other' => FluentRule::string('Hubungan lainnya')->nullable()->requiredIf('emergency_relationship', EmergencyRelationshipEnum::Lainnya->value)->max(100),
             'emergency_phone' => FluentRule::string('Nomor HP/WA kontak darurat')->required()->regex('/^\+628\d{8,11}$/', message: 'Nomor HP/WA kontak darurat harus nomor seluler Indonesia dengan panjang lokal 10–13 digit.'),
             'emergency_address' => FluentRule::string('Alamat kontak darurat')->required()->max(2000),
-            'photo' => FluentRule::image('Foto pegawai')->nullable()->mimes('webp')->max(5120)->width(600)->height(800),
+            'photo' => UploadPolicies::fileRule('employee', 'Foto pegawai')->nullable(),
             'photo_removed' => FluentRule::boolean('Hapus foto')->required(),
             'sync_account_email' => FluentRule::boolean('Samakan email akun')->required(),
         ];

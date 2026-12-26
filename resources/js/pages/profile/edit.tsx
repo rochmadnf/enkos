@@ -1,3 +1,5 @@
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyOutput } from '@/lib/upload-policy';
 import { filterPhone } from '@/lib/input-filters';
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { setLayoutProps } from '@inertiajs/react';
@@ -55,7 +57,11 @@ export default function ProfileEdit({ record, options }: { record: ProfileRecord
 ProfileEdit.layout = { title: 'Profil Saya' };
 
 function ProfileForm({ record, options }: { record: ProfileRecord; options: ProfileOptions }) {
-    const schema = useMemo(() => createProfileSchema(options, record.start_date), [options, record.start_date]);
+    const policy = useUploadPolicy('employee');
+    const schema = useMemo(
+        () => createProfileSchema(options, record.start_date, policy),
+        [options, record.start_date, policy],
+    );
     const { form, bind } = useValibotForm(schema, profileInitialValues(record));
     type Data = typeof form.data;
     type StringKey = { [K in keyof Data]: Data[K] extends string ? K : never }[keyof Data];
@@ -269,7 +275,7 @@ function ProfileForm({ record, options }: { record: ProfileRecord; options: Prof
                                     label="Foto pegawai"
                                     value={photo}
                                     currentUrl={form.data.photo_removed ? null : record.photo_url}
-                                    output={PHOTO_PRESETS.employee}
+                                    output={policyOutput(policy, PHOTO_PRESETS.employee)}
                                     disabled={form.processing}
                                     error={form.errors.photo}
                                     onChange={(next) => {

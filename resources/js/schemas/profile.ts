@@ -1,3 +1,4 @@
+import { createUploadFileSchema, defaultUploadPolicy, type UploadPolicy } from '@/lib/upload-policy';
 import * as v from 'valibot';
 import { fromLocalDate, parseIsoDate } from '@/lib/date-input';
 import { normalizeIndonesianPhone, type EnumOption } from '@/schemas/employee';
@@ -21,7 +22,11 @@ const phone = (label: string) =>
 const validDate = (value: string) => parseIsoDate(value) !== null;
 const date = (label: string) => v.pipe(v.string(), v.check(validDate, `${label} harus tanggal yang valid.`));
 
-export function createProfileSchema(options: Pick<ProfileOptions, 'religions' | 'relationships'>, startDate?: string) {
+export function createProfileSchema(
+    options: Pick<ProfileOptions, 'religions' | 'relationships'>,
+    startDate?: string,
+    policy: UploadPolicy = defaultUploadPolicy('employee'),
+) {
     const other = String(options.relationships.find((option) => option.label === 'Lainnya')?.id ?? '');
     return v.pipe(
         v.object({
@@ -62,13 +67,7 @@ export function createProfileSchema(options: Pick<ProfileOptions, 'religions' | 
             ),
             emergency_phone: phone('Nomor HP/WA kontak darurat'),
             emergency_address: text('Alamat kontak darurat', 2000),
-            photo: v.nullable(
-                v.pipe(
-                    v.file('Pilih berkas foto.'),
-                    v.mimeType(['image/webp'], 'Foto hasil crop harus WebP.'),
-                    v.maxSize(5 * 1024 * 1024, 'Foto maksimal 5 MB.'),
-                ),
-            ),
+            photo: v.nullable(createUploadFileSchema(policy, 'Foto pegawai')),
             photo_removed: v.boolean(),
             sync_account_email: v.boolean(),
             _method: v.literal('patch'),

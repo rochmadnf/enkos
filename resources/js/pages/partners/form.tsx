@@ -1,3 +1,5 @@
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyOutput } from '@/lib/upload-policy';
 import { filterPhone } from '@/lib/input-filters';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
@@ -32,9 +34,10 @@ export default function PartnerForm({
     photoLimits: PhotoLimits;
     maxUploadBytes: number | null;
 }) {
+    const policy = useUploadPolicy('partner');
     const schema = useMemo(
-        () => createPartnerSchema(photoLimits, maxUploadBytes ?? Infinity),
-        [photoLimits, maxUploadBytes],
+        () => createPartnerSchema(photoLimits, maxUploadBytes ?? Infinity, policy),
+        [photoLimits, maxUploadBytes, policy],
     );
     const photos: GalleryValue = {
         photos: (record?.photos ?? []).map((p) => ({ key: p.id, storedId: p.id, url: p.url })),
@@ -150,7 +153,7 @@ export default function PartnerForm({
                         id="photos"
                         label="Foto lokasi Mitra"
                         value={form.data.photos}
-                        output={PHOTO_PRESETS.partner}
+                        output={policyOutput(policy, PHOTO_PRESETS.partner)}
                         limits={photoLimits}
                         disabled={form.processing}
                         error={form.errors.photos}

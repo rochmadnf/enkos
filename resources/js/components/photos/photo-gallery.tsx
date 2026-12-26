@@ -168,7 +168,10 @@ export function PhotoGallery({
                 ref={input}
                 type="file"
                 multiple
-                accept="image/jpeg,image/png,image/webp"
+                accept={
+                    output.extensions?.map((extension) => `.${extension}`).join(',') ??
+                    'image/jpeg,image/png,image/webp'
+                }
                 aria-label={`Tambah ${label.toLocaleLowerCase('id')}`}
                 disabled={disabled || !!queue || full}
                 tabIndex={-1}
@@ -177,7 +180,7 @@ export function PhotoGallery({
                     const files = Array.from(event.target.files ?? []);
                     event.target.value = '';
                     if (!files.length) return;
-                    const failure = validateGallerySelection(files, value.photos.length, limits);
+                    const failure = validateGallerySelection(files, value.photos.length, limits, output);
                     setLocalError(failure ?? '');
                     if (failure) {
                         restoreFocus();

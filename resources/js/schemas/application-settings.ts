@@ -1,13 +1,7 @@
 import * as v from 'valibot';
 
-const image = (label: string) =>
-    v.nullable(
-        v.pipe(
-            v.file(`${label} harus berupa berkas gambar.`),
-            v.mimeType(['image/jpeg', 'image/png', 'image/webp'], `${label} harus berformat JPEG, PNG, atau WebP.`),
-            v.maxSize(5 * 1024 * 1024, `${label} berukuran maksimal 5 MB.`),
-        ),
-    );
+import { createUploadFileSchema, defaultUploadPolicy, type UploadPolicies } from '@/lib/upload-policy';
+
 const mapNumber = (label: string) =>
     v.pipe(
         v.union(
@@ -80,45 +74,66 @@ export const ApplicationPhotoSettingsSchema = v.pipe(
     ),
 );
 
-export const ApplicationSettingsSchema = v.pipe(
-    v.object({
-        ...photoLimitFields,
+export const createApplicationSettingsSchema = (policies: UploadPolicies = {}) =>
+    v.pipe(
+        v.object({
+            ...photoLimitFields,
 
-        ...ApplicationMapSettingsSchema.entries,
-        name: v.pipe(
-            v.string('Nama aplikasi harus berupa teks.'),
-            v.trim(),
-            v.nonEmpty('Nama aplikasi wajib diisi.'),
-            v.maxLength(255, 'Nama aplikasi tidak boleh lebih dari 255 karakter.'),
+            ...ApplicationMapSettingsSchema.entries,
+            name: v.pipe(
+                v.string('Nama aplikasi harus berupa teks.'),
+                v.trim(),
+                v.nonEmpty('Nama aplikasi wajib diisi.'),
+                v.maxLength(255, 'Nama aplikasi tidak boleh lebih dari 255 karakter.'),
+            ),
+            password: v.pipe(
+                v.string('Kata sandi awal pengguna harus berupa teks.'),
+                v.check((value) => value === '' || value.length >= 8, 'Kata sandi awal pengguna minimal 8 karakter.'),
+                v.maxLength(255, 'Kata sandi awal pengguna tidak boleh lebih dari 255 karakter.'),
+            ),
+            logo: v.nullable(createUploadFileSchema(policies.logo ?? defaultUploadPolicy('logo'), 'Logo aplikasi')),
+            remove_logo: v.boolean('Hapus logo aplikasi harus memiliki nilai benar atau salah.'),
+            login_image: v.nullable(
+                createUploadFileSchema(
+                    policies.login_image ?? defaultUploadPolicy('login_image'),
+                    'Gambar halaman masuk',
+                ),
+            ),
+            password_image: v.nullable(
+                createUploadFileSchema(
+                    policies.password_image ?? defaultUploadPolicy('password_image'),
+                    'Gambar halaman ganti kata sandi',
+                ),
+            ),
+            remove_login_image: v.boolean('Hapus gambar halaman masuk harus memiliki nilai benar atau salah.'),
+            remove_password_image: v.boolean(
+                'Hapus gambar halaman ganti kata sandi harus memiliki nilai benar atau salah.',
+            ),
+        }),
+        v.forward(
+            v.partialCheck(
+                [['partner_photo_min'], ['partner_photo_max']],
+                (input) => input.partner_photo_min <= input.partner_photo_max,
+                'Minimal jumlah foto Mitra tidak boleh melebihi maksimal jumlah foto Mitra.',
+            ),
+            ['partner_photo_min'],
         ),
-        password: v.pipe(
-            v.string('Kata sandi awal pengguna harus berupa teks.'),
-            v.check((value) => value === '' || value.length >= 8, 'Kata sandi awal pengguna minimal 8 karakter.'),
-            v.maxLength(255, 'Kata sandi awal pengguna tidak boleh lebih dari 255 karakter.'),
+        v.forward(
+            v.partialCheck(
+                [['location_photo_min'], ['location_photo_max']],
+                (input) => input.location_photo_min <= input.location_photo_max,
+                'Minimal jumlah foto Lokasi tidak boleh melebihi maksimal jumlah foto Lokasi.',
+            ),
+            ['location_photo_min'],
         ),
-        logo: image('Logo aplikasi'),
-        remove_logo: v.boolean('Hapus logo aplikasi harus memiliki nilai benar atau salah.'),
-        login_image: image('Gambar halaman masuk'),
-        password_image: image('Gambar halaman ganti kata sandi'),
-        remove_login_image: v.boolean('Hapus gambar halaman masuk harus memiliki nilai benar atau salah.'),
-        remove_password_image: v.boolean(
-            'Hapus gambar halaman ganti kata sandi harus memiliki nilai benar atau salah.',
-        ),
-    }),
-    v.forward(
-        v.partialCheck(
-            [['partner_photo_min'], ['partner_photo_max']],
-            (input) => input.partner_photo_min <= input.partner_photo_max,
-            'Minimal jumlah foto Mitra tidak boleh melebihi maksimal jumlah foto Mitra.',
-        ),
-        ['partner_photo_min'],
-    ),
-    v.forward(
-        v.partialCheck(
-            [['location_photo_min'], ['location_photo_max']],
-            (input) => input.location_photo_min <= input.location_photo_max,
-            'Minimal jumlah foto Lokasi tidak boleh melebihi maksimal jumlah foto Lokasi.',
-        ),
-        ['location_photo_min'],
-    ),
-);
+    );
+
+export const ApplicationSettingsSchema = createApplicationSettingsSchema();
+
+export const createApplicationFormSchema = (policies: UploadPolicies = {}) =>
+    v.omit(createApplicationSettingsSchema(policies).pipe[0], [
+        'partner_photo_min',
+        'partner_photo_max',
+        'location_photo_min',
+        'location_photo_max',
+    ]);

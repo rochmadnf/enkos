@@ -1,3 +1,5 @@
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyOutput } from '@/lib/upload-policy';
 import { filterPhone } from '@/lib/input-filters';
 import {
     options as locationOptions,
@@ -58,7 +60,8 @@ type NamedChoice = { id: string; name: string };
 
 export default function EmployeeForm({ record, options }: { record: EmployeeRecord | null; options: EmployeeOptions }) {
     const { auth } = usePage().props;
-    const schema = useMemo(() => createEmployeeSchema(options), [options]);
+    const policy = useUploadPolicy('employee');
+    const schema = useMemo(() => createEmployeeSchema(options, policy), [options, policy]);
     const { form, submit, bind } = useValibotForm(schema, {
         location_id: record?.location?.id ?? '',
         replacement_manager_id: '',
@@ -314,7 +317,7 @@ export default function EmployeeForm({ record, options }: { record: EmployeeReco
                                     label="Foto pegawai"
                                     value={photo}
                                     currentUrl={form.data.photo_removed ? null : record?.photo_url}
-                                    output={PHOTO_PRESETS.employee}
+                                    output={policyOutput(policy, PHOTO_PRESETS.employee)}
                                     disabled={form.processing}
                                     error={form.errors.photo}
                                     onChange={(next) => {

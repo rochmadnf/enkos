@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\EmergencyRelationshipEnum;
 use App\Enums\ReligionEnum;
 use App\Models\MasterData\Employee;
+use App\Support\UploadPolicies;
 use Illuminate\Foundation\Http\FormRequest;
 use SanderMuller\FluentValidation\FluentRule;
 use SanderMuller\FluentValidation\HasFluentRules;
@@ -80,7 +81,7 @@ class SaveEmployeeRequest extends FormRequest
             'copy_account_email' => FluentRule::boolean('Salin email akun')->required(),
             'confirm_deactivation' => FluentRule::boolean('Konfirmasi penonaktifan')->required(),
             'confirm_account_change' => FluentRule::boolean('Konfirmasi penggantian akun')->required(),
-            'photo' => FluentRule::image('Foto pegawai')->nullable()->mimes('webp')->max(5120)->width(600)->height(800),
+            'photo' => UploadPolicies::fileRule('employee', 'Foto pegawai')->nullable(),
             'photo_removed' => FluentRule::boolean('Hapus foto')->required(),
         ];
     }

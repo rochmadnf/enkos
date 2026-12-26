@@ -135,7 +135,7 @@ class LocationController extends Controller
     {
         abort_unless($photo->location_id === $location->id && Storage::disk('local')->exists($photo->path), 404);
 
-        return Storage::disk('local')->response($photo->path, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('local')->response($photo->path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function reverseGeocode(ReverseGeocodeRequest $request): JsonResponse

@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { createPhotoFileSchema, type PhotoResult } from '@/lib/photos/editor';
+import { createPhotoFileSchema, type PhotoResult, type PhotoOutput } from '@/lib/photos/editor';
 
 export type PhotoLimits = { min: number; max: number };
 export type GalleryPhoto = { key: string; storedId?: string; url?: string; result?: PhotoResult };
@@ -48,12 +48,17 @@ export function createGalleryCountSchema(limits: PhotoLimits, label = 'Foto') {
     );
 }
 
-export function validateGallerySelection(files: File[], count: number, limits: PhotoLimits): string | null {
+export function validateGallerySelection(
+    files: File[],
+    count: number,
+    limits: PhotoLimits,
+    output?: PhotoOutput,
+): string | null {
     const remaining = Math.max(0, limits.max - count);
     if (files.length > remaining)
         return `Slot tersisa ${remaining} foto. Pilih ulang berkas sesuai slot yang tersedia.`;
     for (const file of files) {
-        const result = v.safeParse(createPhotoFileSchema(), file);
+        const result = v.safeParse(createPhotoFileSchema(output?.maxBytes, 'Foto', output?.extensions), file);
         if (!result.success) return `${file.name}: ${result.issues[0].message}`;
     }
     return null;

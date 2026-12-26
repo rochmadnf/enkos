@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { FormField } from '@/components/form-field';
 import { SettingsImageField } from '@/components/settings-image-field';
+
+vi.mock('@inertiajs/react', () => ({
+    usePage: () => ({ props: {} }),
+}));
 
 describe('field accessibility', () => {
     it('connects an input to its label, instructions and validation error', () => {

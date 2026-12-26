@@ -20,6 +20,7 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StockAdjustmentController;
+use App\Http\Controllers\UploadPolicyController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -29,6 +30,7 @@ Route::get('/delivery-worker.js', [DeliveryOfflineController::class, 'worker'])-
 
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/settings/application', [ApplicationSettingController::class, 'edit'])->name('settings.application.edit')->can('settings.view');
+    Route::patch('/settings/application/upload-policies/{policy}', [UploadPolicyController::class, 'update'])->name('settings.upload-policies.update')->can('settings.update');
     Route::post('/settings/application', [ApplicationSettingController::class, 'update'])->name('settings.application.update')->can('settings.update');
     Route::get('/access-unavailable', AccessUnavailableController::class)->name('access.unavailable');
     Route::get('/', fn () => inertia('dashboard'))->name('dashboard')->can('dashboard.view');

@@ -133,13 +133,20 @@ describe('keyboard resize offsets', () => {
 });
 
 describe('responsive crop display', () => {
-    it('fits the display around the crop without modifying its composition', async () => {
+    it('keeps the source display scale stable while the crop moves without modifying its composition', async () => {
         const { cropDisplayScale } = await import('@/lib/photos/editor');
         const state = { angle: 0, zoom: 3, flipped: false, rect: { x: -800, y: -1200, width: 1600, height: 2400 } };
         const before = JSON.stringify(state);
         const scale = cropDisplayScale({ width: 600, height: 800 }, state, { width: 600, height: 300 });
-        expect(state.rect.height * scale).toBeLessThanOrEqual(300 - 32);
-        expect(state.rect.width * scale).toBeLessThanOrEqual(600 - 32);
+        expect(800 * scale).toBeLessThanOrEqual(300 - 32);
+        expect(600 * scale).toBeLessThanOrEqual(600 - 32);
+        expect(
+            cropDisplayScale(
+                { width: 600, height: 800 },
+                { ...state, rect: { x: 0, y: 0, width: 200, height: 100 } },
+                { width: 600, height: 300 },
+            ),
+        ).toBe(scale);
         expect(JSON.stringify(state)).toBe(before);
     });
 });

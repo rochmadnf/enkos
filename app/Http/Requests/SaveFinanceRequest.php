@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Support\SaveFinance;
+use App\Support\UploadPolicies;
 use Illuminate\Foundation\Http\FormRequest;
 use SanderMuller\FluentValidation\FluentRule;
 use SanderMuller\FluentValidation\HasFluentRules;
@@ -56,7 +57,7 @@ class SaveFinanceRequest extends FormRequest
                 'due_date' => FluentRule::date('Jatuh tempo')->nullable()->format('Y-m-d'),
                 'amount' => FluentRule::integer('Nominal pokok/tagihan')->required()->min(1)->max(999999999999),
                 'note' => FluentRule::string('Catatan rekonsiliasi')->nullable()->max(2000),
-                'evidence' => FluentRule::file('Bukti')->nullable()->mimes('pdf', 'jpg', 'jpeg', 'png')->max(10240),
+                'evidence' => UploadPolicies::fileRule('finance', 'Bukti')->nullable(),
             ];
         }
 
@@ -73,7 +74,7 @@ class SaveFinanceRequest extends FormRequest
             'amount' => FluentRule::integer('Nominal')->required()->min(1)->max(999999999999),
             'fee' => FluentRule::integer('Biaya transfer')->required()->min(0)->max(999999999999),
             'note' => FluentRule::string('Keterangan')->required()->max(2000),
-            'evidence' => FluentRule::file('Bukti')->nullable()->mimes('pdf', 'jpg', 'jpeg', 'png')->max(10240),
+            'evidence' => UploadPolicies::fileRule('finance', 'Bukti')->nullable(),
         ];
     }
 }

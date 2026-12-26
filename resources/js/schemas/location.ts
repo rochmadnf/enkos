@@ -1,3 +1,4 @@
+import { defaultUploadPolicy, validPhotoResult, policyDescription, type UploadPolicy } from '@/lib/upload-policy';
 import * as v from 'valibot';
 import { createGalleryCountSchema, type PhotoLimits, type GalleryPhoto } from '@/lib/photos/gallery';
 const text = (label: string, max = 255) =>
@@ -22,7 +23,11 @@ const longitude = v.pipe(
     v.maxValue(180, 'Garis bujur maksimal 180.'),
 );
 export const ReverseGeocodeSchema = v.object({ latitude, longitude });
-export function createLocationSchema(limits: PhotoLimits, maxUploadBytes = Infinity) {
+export function createLocationSchema(
+    limits: PhotoLimits,
+    maxUploadBytes = Infinity,
+    policy: UploadPolicy = defaultUploadPolicy('location'),
+) {
     return v.pipe(
         v.object({
             name: text('Nama lokasi'),
@@ -43,16 +48,8 @@ export function createLocationSchema(limits: PhotoLimits, maxUploadBytes = Infin
                     `Foto lokasi harus berjumlah ${limits.min}–${limits.max}. Sesuaikan jumlah foto sebelum menyimpan.`,
                 ),
                 v.check(
-                    (value) =>
-                        value.photos.every(
-                            (p) =>
-                                !p.result ||
-                                (p.result.file.type === 'image/webp' &&
-                                    p.result.file.size <= 5 * 1024 * 1024 &&
-                                    p.result.width === 1200 &&
-                                    p.result.height === 900),
-                        ),
-                    'Foto lokasi harus WebP 1200 × 900 dan maksimal 5 MB.',
+                    (value) => value.photos.every((p) => !p.result || validPhotoResult(policy, p.result)),
+                    `Foto tidak sesuai batas unggah. ${policyDescription(policy)}`,
                 ),
                 v.check(
                     (value) =>

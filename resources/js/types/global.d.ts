@@ -1,3 +1,4 @@
+import type { UploadPolicies } from '@/lib/upload-policy';
 import type { Auth } from '@/types/auth';
 import type { MapSettings } from '@/lib/maps/initial-viewport';
 
@@ -15,6 +16,7 @@ declare module '@inertiajs/core' {
                 password_image_url: string | null;
             };
             auth: Auth;
+            upload_policies?: UploadPolicies | null;
             [key: string]: unknown;
         };
     }

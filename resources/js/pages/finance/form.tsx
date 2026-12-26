@@ -1,6 +1,9 @@
+import { validate, focusFirstError } from '@/lib/validation';
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyAccept, policyDescription, validateUploadDimensions } from '@/lib/upload-policy';
 import { CurrencyField } from '@/components/currency-field';
 import { VoidForm } from './void-form';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
 import { FormField } from '@/components/form-field';
@@ -8,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { useValibotForm } from '@/hooks/use-valibot-form';
-import { FinanceSchema } from '@/schemas/finance';
+import { createFinanceSchema } from '@/schemas/finance';
 import { index, create, store, evidence } from '@/routes/finance';
 import type { AppLayoutProps } from '@/types/ui';
 import { FinanceRemote, localDate, DateField, money, financeLabels, type Choice } from './components';
@@ -235,9 +238,12 @@ function Editor({
     openingVersions: Record<string, number>;
 }) {
     const { auth } = usePage().props;
+    const policy = useUploadPolicy('finance');
     const values = record?.values;
     const [choices, setChoices] = useState<Record<string, Choice | null>>(record?.choices ?? {});
     const [failure, setFailure] = useState('');
+    const [checkingEvidence, setCheckingEvidence] = useState(false);
+    const checking = useRef(false);
     const initialKind = operation.includes('obligation')
         ? auth.can['finance.suppliers.pay']
             ? 'supplier'
@@ -249,7 +255,7 @@ function Editor({
             : auth.can['finance.private.create']
               ? 'private'
               : 'settlement';
-    const { form, submit, bind, bindValue } = useValibotForm(FinanceSchema, {
+    const { form, submit, bind, bindValue } = useValibotForm(createFinanceSchema(policy), {
         operation: operation as 'transaction',
         submission_id: submissionId,
         record_id: record?.id ?? '',
@@ -308,7 +314,7 @@ function Editor({
                 if (key === 'account_id') form.setData('expected_id', openingVersions[item?.id ?? ''] ?? 0);
             }}
             error={errors[key]}
-            disabled={form.processing || readonly}
+            disabled={form.processing || checkingEvidence || readonly}
         />
     );
     const date = (key: 'occurred_date' | 'document_date' | 'due_date' | 'cutoff_date', title: string) => (
@@ -319,7 +325,7 @@ function Editor({
             value={form.data[key]}
             onChange={(value) => form.setData(key, value)}
             error={errors[key]}
-            disabled={form.processing || readonly}
+            disabled={form.processing || checkingEvidence || readonly}
         />
     );
     const transactionKinds = record
@@ -340,11 +346,31 @@ function Editor({
     return (
         <form
             noValidate
-            aria-busy={form.processing}
+            aria-busy={form.processing || checkingEvidence}
             className="flex min-w-0 flex-col gap-4 rounded-xl border border-border p-4 md:p-5"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
                 event.preventDefault();
+                if (checking.current || form.processing || readonly) return;
                 setFailure('');
+                const result = validate(createFinanceSchema(policy), form.data);
+                if (!result.success) {
+                    form.clearErrors();
+                    form.setError(result.errors);
+                    focusFirstError(result.errors);
+                    return;
+                }
+                if (form.data.evidence) {
+                    checking.current = true;
+                    setCheckingEvidence(true);
+                    const error = await validateUploadDimensions(form.data.evidence, policy);
+                    checking.current = false;
+                    setCheckingEvidence(false);
+                    if (error) {
+                        form.setError('evidence', error);
+                        focusFirstError({ evidence: error });
+                        return;
+                    }
+                }
                 submit('post', store.url(), {
                     onNetworkError: () => {
                         setFailure(
@@ -355,7 +381,10 @@ function Editor({
                 });
             }}
         >
-            <fieldset disabled={form.processing || readonly} className="flex min-w-0 flex-col gap-4">
+            <fieldset
+                disabled={form.processing || checkingEvidence || readonly}
+                className="flex min-w-0 flex-col gap-4"
+            >
                 {(transaction || obligation) && (
                     <Field>
                         <FieldLabel htmlFor="kind">Jenis {transaction ? 'transaksi' : 'tagihan/pinjaman'}</FieldLabel>
@@ -489,9 +518,10 @@ function Editor({
                         />
                         <FormField
                             id="evidence"
+                            description={policyDescription(policy)}
                             name="evidence"
                             type="file"
-                            accept="application/pdf,image/jpeg,image/png"
+                            accept={policyAccept(policy)}
                             label="Bukti PDF/JPG/PNG (opsional, maksimal 10 MB)"
                             onChange={(event) => form.setData('evidence', event.target.files?.[0] ?? null)}
                             error={errors.evidence}
@@ -546,7 +576,7 @@ function Editor({
             )}
             <div className="flex flex-wrap gap-4">
                 {!readonly && (
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing || checkingEvidence}>
                         {form.processing
                             ? 'Menyimpan…'
                             : correction

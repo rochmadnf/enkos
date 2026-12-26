@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Http\Resources\AuthenticatedUserResource;
 use App\Models\ApplicationSetting;
 use App\Support\Access;
+use App\Support\UploadPolicies;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -47,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                 'map' => $settings->mapSettings(),
                 'version' => config('app.version'),
             ],
+            'upload_policies' => fn () => $request->user() ? UploadPolicies::all($settings) : null,
             'auth' => [
                 'user' => $request->user() ? AuthenticatedUserResource::make($request->user())->resolve($request) : null,
                 'role' => $request->user()?->getRoleNames()->first(),

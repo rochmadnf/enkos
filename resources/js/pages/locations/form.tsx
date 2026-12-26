@@ -1,3 +1,5 @@
+import { useUploadPolicy } from '@/hooks/use-upload-policy';
+import { policyOutput } from '@/lib/upload-policy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, setLayoutProps } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -47,9 +49,10 @@ export default function LocationForm({
         () => (query) => managers.url({ query: { ...query, location_id: record?.id } }),
         [record?.id],
     );
+    const policy = useUploadPolicy('location');
     const schema = useMemo(
-        () => createLocationSchema(photoLimits, maxUploadBytes ?? Infinity),
-        [photoLimits, maxUploadBytes],
+        () => createLocationSchema(photoLimits, maxUploadBytes ?? Infinity, policy),
+        [photoLimits, maxUploadBytes, policy],
     );
     const photos: GalleryValue = {
         photos: (record?.photos ?? []).map((p) => ({ key: p.id, storedId: p.id, url: p.url })),
@@ -165,7 +168,7 @@ export default function LocationForm({
                         id="photos"
                         label="Foto lokasi"
                         value={form.data.photos}
-                        output={PHOTO_PRESETS.location}
+                        output={policyOutput(policy, PHOTO_PRESETS.location)}
                         limits={photoLimits}
                         disabled={form.processing}
                         error={form.errors.photos}

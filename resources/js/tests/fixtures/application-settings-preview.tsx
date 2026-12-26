@@ -1,3 +1,4 @@
+import { defaultUploadPolicy } from '@/lib/upload-policy';
 import { createInertiaApp, setLayoutProps } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { createRoot } from 'react-dom/client';
@@ -21,6 +22,21 @@ const page = {
     rememberedState: {},
     props: {
         errors: {},
+        upload_policies: Object.fromEntries(
+            Object.entries({
+                general: 'Batas umum',
+                partner: 'Foto Mitra',
+                location: 'Foto Lokasi',
+                employee: 'Foto Pegawai dan Profil',
+                logo: 'Logo aplikasi',
+                login_image: 'Gambar halaman masuk',
+                password_image: 'Gambar halaman ganti kata sandi',
+                finance: 'Bukti Keuangan',
+            }).map(([key, label]) => [
+                key,
+                { ...defaultUploadPolicy(key), label, transport_mb: 512, photo_min: 0, photo_max: 3 },
+            ]),
+        ),
         settings: {
             name: 'Aplikasi Pratinjau',
             initial_password: '',

@@ -17,7 +17,7 @@ class ApplicationSetting extends Model
 
     protected function casts(): array
     {
-        return ['initial_password' => 'encrypted', 'map_latitude' => 'double', 'map_longitude' => 'double', 'map_zoom' => 'double', 'partner_photo_min' => 'integer', 'partner_photo_max' => 'integer', 'location_photo_min' => 'integer', 'location_photo_max' => 'integer'];
+        return ['upload_policies' => 'array', 'initial_password' => 'encrypted', 'map_latitude' => 'double', 'map_longitude' => 'double', 'map_zoom' => 'double', 'partner_photo_min' => 'integer', 'partner_photo_max' => 'integer', 'location_photo_min' => 'integer', 'location_photo_max' => 'integer'];
     }
 
     /** @return array{name: string, initial_password: string, map_latitude: float, map_longitude: float, map_zoom: float, partner_photo_min: int, partner_photo_max: int, location_photo_min: int, location_photo_max: int} */

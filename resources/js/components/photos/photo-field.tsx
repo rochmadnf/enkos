@@ -73,7 +73,7 @@ export function PhotoField({
     onChange,
     disabled = false,
     error,
-    maxFileSize = DEFAULT_PHOTO_MAX_FILE_SIZE,
+    maxFileSize = output.maxBytes ?? DEFAULT_PHOTO_MAX_FILE_SIZE,
     overlayOpacity = 0.15,
     fallback,
     actionLabel = 'foto',
@@ -81,7 +81,7 @@ export function PhotoField({
     imageOverlay,
     showDetails = true,
 }: PhotoFieldProps) {
-    const fileSchema = createPhotoFileSchema(maxFileSize, label);
+    const fileSchema = createPhotoFileSchema(maxFileSize, label, output.extensions);
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const input = useRef<HTMLInputElement>(null);
@@ -147,7 +147,7 @@ export function PhotoField({
         }
     }
     const actionsVisible = actionsOpen || hovered || keyboardFocus;
-    const information = `JPEG, PNG, atau WebP. Maksimal ${photoFileSizeLabel(maxFileSize)}. ${output.locked ? 'Hasil' : 'Hasil maksimal'} ${output.width} × ${output.height} piksel.`;
+    const information = `${(output.extensions ?? ['jpg', 'jpeg', 'png', 'webp']).map((extension) => extension.toUpperCase()).join(', ')}. Maksimal ${photoFileSizeLabel(maxFileSize)}. ${output.locked ? 'Hasil' : 'Hasil maksimal'} ${output.width} × ${output.height} piksel.`;
     return (
         <Field data-invalid={!!message} data-disabled={disabled || loadingStored} className="min-w-0 gap-3">
             <FieldLabel htmlFor={id} className={showDetails ? undefined : 'sr-only'}>
@@ -323,7 +323,7 @@ export function PhotoField({
                     id={`${id}-file`}
                     name={id}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept={output.extensions?.map((extension) => `.${extension}`).join(',') ?? 'image/jpeg,image/png,image/webp'}
                     disabled={disabled || loadingStored}
                     tabIndex={-1}
                     className="sr-only h-px w-px"
@@ -344,7 +344,7 @@ export function PhotoField({
                 />
                 {showDetails && value && (
                     <p className="type-caption-sm wrap-break-word text-muted-foreground">
-                        {value.file.name} · {value.width} × {value.height} · WebP
+                        {value.file.name} · {value.width} × {value.height} · {value.file.type.replace('image/', '').toUpperCase()}
                     </p>
                 )}
                 {message && (

@@ -1,3 +1,4 @@
+import { createUploadFileSchema, defaultUploadPolicy, type UploadPolicy } from '@/lib/upload-policy';
 import * as v from 'valibot';
 import { UserSchema } from '@/schemas/user';
 import { fromLocalDate, parseIsoDate } from '@/lib/date-input';
@@ -35,7 +36,10 @@ export const EmployeeFilterSchema = v.object({
     employment_type: v.picklist(['', 'permanent', 'contract', 'daily'], 'Status kepegawaian tidak valid.'),
 });
 
-export function createEmployeeSchema(options: { religions: EnumOption[]; relationships: EnumOption[] }) {
+export function createEmployeeSchema(
+    options: { religions: EnumOption[]; relationships: EnumOption[] },
+    policy: UploadPolicy = defaultUploadPolicy('employee'),
+) {
     const other = String(options.relationships.find((option) => option.label === 'Lainnya')?.id ?? '');
     return v.pipe(
         v.object({
@@ -84,13 +88,7 @@ export function createEmployeeSchema(options: { religions: EnumOption[]; relatio
             copy_account_email: v.boolean(),
             confirm_deactivation: v.boolean(),
             confirm_account_change: v.boolean(),
-            photo: v.nullable(
-                v.pipe(
-                    v.file('Pilih berkas foto.'),
-                    v.mimeType(['image/webp'], 'Foto hasil crop harus WebP.'),
-                    v.maxSize(5 * 1024 * 1024, 'Foto maksimal 5 MB.'),
-                ),
-            ),
+            photo: v.nullable(createUploadFileSchema(policy, 'Foto pegawai')),
             photo_removed: v.boolean(),
             _method: v.picklist(['post', 'put']),
         }),
