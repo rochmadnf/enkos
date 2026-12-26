@@ -127,7 +127,7 @@ describe('cashier business validation', () => {
     it('rejects duplicate account assignees and empty physical audit reasons', () => {
         expect(
             validate(CashAccountSchema, { name: 'Kas Toko', type: 'cash', is_active: true, user_ids: [id, id] }),
-        ).toMatchObject({ success: false, errors: { user_ids: 'Kasir yang diizinkan tidak boleh berulang.' } });
+        ).toMatchObject({ success: false, errors: { user_ids: 'Pengguna penerima pembayaran tidak boleh berulang.' } });
         expect(
             validate(StockAdjustmentSchema, {
                 submission_id: id,

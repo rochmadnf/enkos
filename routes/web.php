@@ -85,6 +85,8 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/cash-accounts/{cash_account}/edit', [CashAccountController::class, 'edit'])->name('cash-accounts.edit');
         Route::put('/cash-accounts/{cash_account}', [CashAccountController::class, 'update'])->name('cash-accounts.update');
     });
+    Route::get('/cash-accounts/{cash_account}', [CashAccountController::class, 'show'])->name('cash-accounts.show')->can('finance.view');
+    Route::get('/cash-accounts/{cash_account}/openings', [CashAccountController::class, 'openings'])->name('cash-accounts.openings')->can('finance.view');
     Route::get('/deliveries/options', [DeliveryController::class, 'options'])->name('deliveries.options');
     Route::middleware('can:deliveries.view')->group(function (): void {
         Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');

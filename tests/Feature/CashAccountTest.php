@@ -17,7 +17,7 @@ it('lets owner create a receiving account with selected cashiers and retain thei
     $cashier = User::factory()->create();
     $cashier->syncRoles('Kasir');
 
-    $this->actingAs($owner)->post(route('cash-accounts.store'), ['name' => ' BCA Penjualan ', 'type' => 'bank', 'is_active' => true, 'user_ids' => [$cashier->uuid]])->assertRedirectToRoute('cash-accounts.index');
+    $this->actingAs($owner)->post(route('cash-accounts.store'), ['name' => ' BCA Penjualan ', 'type' => 'bank', 'is_active' => true, 'user_ids' => [$cashier->uuid]])->assertRedirectToRoute('cash-accounts.show', CashAccount::firstOrFail()->uuid);
 
     $account = CashAccount::firstOrFail();
     expect($account->name)->toBe('BCA Penjualan')->and($account->type)->toBe('bank');
@@ -48,7 +48,7 @@ it('lets owner use all active sources and removes cashier access immediately on 
     $account = CashAccount::factory()->create();
     $account->users()->attach($cashier);
 
-    $this->actingAs($owner)->put(route('cash-accounts.update', $account), ['name' => $account->name, 'type' => 'cash', 'is_active' => true, 'user_ids' => []])->assertRedirectToRoute('cash-accounts.index');
+    $this->actingAs($owner)->put(route('cash-accounts.update', $account), ['name' => $account->name, 'type' => 'cash', 'is_active' => true, 'user_ids' => []])->assertRedirectToRoute('cash-accounts.show', $account->uuid);
 
     expect($account->users()->count())->toBe(0);
     $this->getJson(route('cash-accounts.options'))->assertJsonCount(1, 'data');

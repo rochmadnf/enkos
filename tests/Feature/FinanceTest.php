@@ -41,7 +41,7 @@ function financeObligationData(string $kind = 'supplier', bool $opening = false)
 
 it('records balanced transfers and separate fees once without inventing sales', function () {
     $s = financeSetup();
-    $this->actingAs($s['owner'])->post(route('finance.store'), $s['data'])->assertSessionHasNoErrors()->assertRedirect(route('finance.index'));
+    $this->actingAs($s['owner'])->post(route('finance.store'), $s['data'])->assertSessionHasNoErrors()->assertRedirect(route('finance.show', FinanceTransaction::firstOrFail()->uuid));
     $this->post(route('finance.store'), $s['data'])->assertSessionHasNoErrors();
     $this->get(route('finance.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('finance/index')->has('resources.data', 3));
     expect(FinanceTransaction::count())->toBe(1);
@@ -82,6 +82,9 @@ it('keeps supplier debt separate from cash and prevents overpayment', function (
     expect($row['outstanding'])->toBe('300000');
     expect($row['status'])->toBe('Bayar Sebagian');
     expect((int) DB::table('cash_movements')->sum('amount'))->toBe(-200000);
+    $this->get(route('finance.obligation', $obligation))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('financial.paid', '200000')->where('financial.outstanding', '300000')
+        ->has('settlements', 1)->where('settlements.0.amount', '200000'));
     $record = FinanceTransaction::firstOrFail();
     $this->post(route('finance.void'), ['submission_id' => (string) Str::uuid(), 'type' => 'transaction', 'record_id' => $record->uuid, 'revision' => 1, 'reason' => 'Transfer supplier sebenarnya belum dilakukan'])->assertSessionHasNoErrors();
     expect(app(FinanceReport::class)->obligations('2026-12-22')->first()['outstanding'])->toBe('500000');

@@ -104,8 +104,17 @@ class FinanceController extends Controller
 
     public function store(SaveFinanceRequest $request, SaveFinance $save): RedirectResponse
     {
-        $save->save($request->user(), $request->validated());
+        $data = $request->validated();
+        $save->save($request->user(), $data);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pencatatan keuangan berhasil disahkan. Saldo negatif diizinkan; periksa peringatannya pada laporan saldo.']);
+
+        if ($data['operation'] === 'opening') {
+            return to_route('cash-accounts.show', $data['account_id']);
+        }
+        $table = in_array($data['operation'], ['correction', 'obligation_correction'], true) ? null : ($data['operation'] === 'obligation' ? 'finance_obligations' : ($data['operation'] === 'transaction' ? 'finance_transactions' : null));
+        if ($table && $uuid = DB::table($table)->where('submission_id', $data['submission_id'])->value('uuid')) {
+            return to_route($table === 'finance_obligations' ? 'finance.obligation' : 'finance.show', $uuid);
+        }
 
         return to_route('finance.index');
     }

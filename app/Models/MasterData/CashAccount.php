@@ -9,10 +9,19 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['name', 'type', 'is_active'])]
+#[Fillable(['name', 'type', 'is_active', 'submission_id', 'request_payload', 'created_by', 'revision'])]
 class CashAccount extends Model
 {
     use HasFactory, HasUuids;
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $account): void {
+            if ($account->isDirty(['submission_id', 'request_payload', 'created_by'])) {
+                throw new \LogicException('Identitas pembuatan kas/rekening tidak dapat diubah.');
+            }
+        });
+    }
 
     public function uniqueIds(): array
     {
@@ -26,7 +35,7 @@ class CashAccount extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'request_payload' => 'array', 'revision' => 'integer', 'created_by' => 'integer'];
     }
 
     public function users(): BelongsToMany

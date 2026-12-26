@@ -28,7 +28,7 @@ const groups: Record<string, string> = {
     settings: 'Pengaturan aplikasi',
 };
 const actions: Record<string, string> = {
-    manage: 'Kelola sumber uang dan akses kasir',
+    manage: 'Kelola kas/rekening dan pengguna penerima pembayaran',
     'openings.manage': 'Sahkan saldo awal kas/rekening',
     'master.manage': 'Kelola kategori biaya dan perusahaan',
     'expenses.create': 'Catat biaya operasional',
