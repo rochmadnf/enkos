@@ -46,8 +46,8 @@ export function Select({
                 </Primitive.Icon>
             </Primitive.Trigger>
             <Primitive.Portal>
-                <Primitive.Positioner className="z-50" sideOffset={4}>
-                    <Primitive.Popup className="max-h-80 min-w-(--anchor-width) overflow-auto rounded-xl border border-border bg-popover p-2 text-foreground shadow-float">
+                <Primitive.Positioner className="z-50" side="bottom" alignItemWithTrigger={false} sideOffset={4}>
+                    <Primitive.Popup className="max-h-(--available-height) min-w-(--anchor-width) overflow-auto rounded-xl border border-border bg-popover p-2 text-foreground shadow-float">
                         {options.map((option) => (
                             <Primitive.Item
                                 key={option.value}

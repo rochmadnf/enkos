@@ -164,7 +164,7 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
     return (
         <ComboboxPrimitive.Empty
             data-slot="combobox-empty"
-            className={cn('p-3 type-body-sm text-muted-foreground', className)}
+            className={cn('p-3 type-body-sm text-muted-foreground empty:p-0', className)}
             {...props}
         />
     );
