@@ -1,3 +1,4 @@
+import type { GenericSchema } from 'valibot';
 import { validate, focusFirstError } from '@/lib/validation';
 import { ListingSchema } from '@/schemas/listing';
 import type { RowData, TableOptions } from '@tanstack/react-table';
@@ -14,6 +15,7 @@ import { ReloadIcon } from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 export type ListingFilters = {
+    [key: string]: string | number | undefined;
     location_id?: string;
     type?: string;
     job_position_id?: string;
@@ -49,6 +51,7 @@ export function ResourceDataTable<T extends RowData>({
     inlineFeedback = false,
     stackToolbarOnMobile = false,
     emptyMessage,
+    filterSchema = ListingSchema,
 }: {
     data: T[];
     columns: TableOptions<DataTableFeatures, T>['columns'];
@@ -65,6 +68,7 @@ export function ResourceDataTable<T extends RowData>({
     inlineFeedback?: boolean;
     stackToolbarOnMobile?: boolean;
     emptyMessage?: ReactNode;
+    filterSchema?: GenericSchema;
 }) {
     const searchErrorId = useId();
     const { url: currentUrl } = usePage();
@@ -86,7 +90,7 @@ export function ResourceDataTable<T extends RowData>({
     function visit(changes: Record<string, string | number | undefined>, onSuccess?: () => void, focusErrors = false) {
         activeRequest.current?.cancel();
         const id = ++generation.current;
-        const result = validate(ListingSchema, { ...filters, keyword, ...changes });
+        const result = validate(filterSchema, { ...filters, keyword, ...changes });
         setErrors(result.success ? {} : result.errors);
         if (!result.success) {
             activeRequest.current = null;
@@ -94,7 +98,7 @@ export function ResourceDataTable<T extends RowData>({
             if (focusErrors) focusFirstError(result.errors);
             return;
         }
-        const query = result.data;
+        const query = result.data as Record<string, string | number | undefined>;
         lastRequest.current = query;
         setRequestError('');
         router.get(

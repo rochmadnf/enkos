@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ComponentProps, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ResourceDataTable } from '@/components/resource-data-table';
+import { FinanceFilterSchema } from '@/schemas/finance';
 import type { DataTableSearch } from '@/components/data-table/search';
 
 const state = vi.hoisted(() => ({
@@ -84,6 +85,34 @@ beforeEach(() => {
 });
 
 describe('resource table optional feedback', () => {
+    it('validates and preserves feature filters through search pagination and retry', () => {
+        const filters = { period: 'all', account_id: '00000000-0000-4000-8000-000000000001', page: 1 };
+        render({
+            filters,
+            filterSchema: FinanceFilterSchema,
+            reloadProps: ['filters', 'report'],
+            inlineFeedback: true,
+        });
+        state.table.mock.lastCall![0].footer.props.onChange({ page: 2 });
+        expect(state.get.mock.lastCall![1]).toEqual({ ...filters, page: 2 });
+        expect(state.get.mock.lastCall![2].only).toEqual(['resources', 'filters', 'report']);
+        state.get.mock.lastCall![2].onNetworkError();
+        state.get.mock.lastCall![2].onFinish();
+        render({
+            filters,
+            filterSchema: FinanceFilterSchema,
+            reloadProps: ['filters', 'report'],
+            inlineFeedback: true,
+        });
+        state.retry();
+        expect(state.get.mock.lastCall![1]).toEqual({ ...filters, page: 2 });
+    });
+
+    it('refuses an invalid feature filter before sending a search', () => {
+        render({ filters: { period: 'date_range' }, filterSchema: FinanceFilterSchema });
+        state.search.mock.lastCall![0].onSubmit();
+        expect(state.get).not.toHaveBeenCalled();
+    });
     it('validates search before sending a request', () => {
         render();
         state.search.mock.calls[0][0].onChange('a'.repeat(256));
