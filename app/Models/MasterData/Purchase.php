@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['supplier', 'supplier_name', 'destination_id', 'submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
+#[Fillable(['supplier', 'supplier_name', 'receiver_name', 'destination_id', 'submission_id', 'order_date', 'departure_date', 'letter_classification_id', 'driver_id', 'truck_id', 'note', 'created_by'])]
 class Purchase extends Model
 {
     use HasUuids;

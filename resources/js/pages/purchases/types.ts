@@ -1,4 +1,9 @@
-export type Option = { id: string; name: string; costs?: Record<string, { total: number; quantity: number }> };
+export type Option = {
+    id: string;
+    name: string;
+    type?: string;
+    costs?: Record<string, { total: number; quantity: number }>;
+};
 export type PurchaseLine = {
     id: string;
     product: Option;
@@ -31,6 +36,7 @@ export type PurchaseRecord = {
     id: string;
     supplier?: 'direct' | 'pertamina';
     supplier_name?: string | null;
+    receiver_name?: string | null;
     destination?: Option | null;
     order_date: string;
     departure_date: string | null;

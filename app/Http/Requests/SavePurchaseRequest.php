@@ -24,6 +24,7 @@ class SavePurchaseRequest extends FormRequest
         return [
             'supplier' => FluentRule::string('Penjual')->sometimes()->in(['direct', 'pertamina']),
             'supplier_name' => FluentRule::string('Nama penjual')->excludeIf(! $direct)->required()->max(255),
+            'receiver_name' => FluentRule::string('Nama penerima')->excludeIf(! $direct)->required()->max(255),
             'destination_id' => FluentRule::uuid('Lokasi penerimaan')->excludeIf(! $direct)->required()->exists('locations', 'uuid'),
             'lines' => FluentRule::array(label: 'Rincian produk')->required()->list()->min(1)->max(100),
             'lines.*.id' => FluentRule::uuid('Identitas rincian')->required()->distinct(), 'lines.*.product_id' => FluentRule::uuid('Produk')->required()->exists('products', 'uuid'),

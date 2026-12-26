@@ -196,8 +196,17 @@ class PurchaseController extends Controller
     public function options(PurchaseListingRequest $request): AnonymousResourceCollection
     {
         $kind = $request->validated('kind') ?? 'products';
+        if ($kind === 'sellers') {
+            $sellers = Purchase::query()->where('supplier', 'direct')->whereNotNull('supplier_name')->where('supplier_name', '!=', '');
+            if ($keyword = $request->validated('keyword')) {
+                $sellers->where('supplier_name', 'like', '%'.$keyword.'%');
+            }
+            $page = $sellers->select('supplier_name')->distinct()->orderBy('supplier_name')->paginate(20);
+
+            return JsonResource::collection($page->through(fn ($purchase) => ['id' => $purchase->supplier_name, 'name' => $purchase->supplier_name]));
+        }
         $query = match ($kind) {
-            'partners' => Partner::where('is_active', true), 'products' => Product::query(), 'drivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
+            'partners' => Partner::where('is_active', true), 'products' => Product::query(), 'drivers', 'receivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
         };
         if ($keyword = $request->validated('keyword')) {
             $query->where(function ($q) use ($kind, $keyword): void {
@@ -226,7 +235,7 @@ class PurchaseController extends Controller
     {
         $can = $financial && $request->user()->can('purchases.capital.view');
         $option = fn ($r) => $r ? ['id' => $r->uuid, 'name' => $r->name] : null;
-        $data = ['supplier' => $p->supplier, 'supplier_name' => $p->supplier_name, 'destination' => $option($p->destination), 'id' => $p->uuid, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date?->format('Y-m-d'), 'classification' => ! $p->classification ? null : ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
+        $data = ['supplier' => $p->supplier, 'supplier_name' => $p->supplier_name, 'receiver_name' => $p->receiver_name, 'destination' => $p->destination ? [...$option($p->destination), 'type' => $p->destination->type] : null, 'id' => $p->uuid, 'order_date' => $p->order_date->format('Y-m-d'), 'departure_date' => $p->departure_date?->format('Y-m-d'), 'classification' => ! $p->classification ? null : ['id' => $p->classification->uuid, 'name' => $p->classification->code.' · '.$p->classification->name, 'code' => $p->classification->code], 'driver' => $option($p->driver), 'truck' => $option($p->truck), 'number' => $p->number, 'status' => $p->status, 'note' => $p->note, 'receipt_date' => $p->receipt_date?->format('Y-m-d'), 'receipt_note' => $p->receipt_note, 'has_discrepancy' => $p->has_discrepancy, 'received_at' => $p->received_at?->toIso8601String(), 'resolved_at' => $p->resolved_at?->toIso8601String(), 'closed_at' => $p->closed_at?->toIso8601String(), 'resolution' => $p->resolution];
         if ($p->relationLoaded('lines')) {
             $costs = $can ? $this->costs($p->lines->pluck('product_id')->all()) : [];
             $loans = DB::table('cylinder_loans as l')->join('partners as m', 'm.id', '=', 'l.partner_id')

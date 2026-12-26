@@ -473,7 +473,7 @@ it('receives a direct purchase once without issuing a letter or moving stock thr
     $product = Product::factory()->create();
     $location = Location::factory()->create();
     $data = ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-01', 'supplier' => 'direct',
-        'supplier_name' => 'Pemasok Makassar', 'destination_id' => $location->uuid, 'lines' => [
+        'supplier_name' => 'Pemasok Makassar', 'receiver_name' => 'Budi', 'destination_id' => $location->uuid, 'lines' => [
             ['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'empty' => 2, 'added' => 3, 'empty_capital' => 50000, 'filled_capital' => 240000],
         ]];
     $this->actingAs(purchaseActor('Kasir'))->post(route('purchases.store'), [...$data, 'approve' => true])->assertForbidden();
@@ -551,4 +551,58 @@ it('keeps refill ownership separate and creates only new debt on departure', fun
     $this->get(route('purchases.print', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.2.price'));
     $this->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->where('record.lines.2.price', 29000));
     $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.1.price')->missing('record.lines.2.price'));
+});
+
+it('stores free text receiver names without linking them to employees', function () {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $location = Location::factory()->create(['type' => 'truck', 'name' => 'DN 1234 XX']);
+    $employee = Employee::factory()->create(['name' => 'Budi']);
+    $data = purchasePayload($product, $location, ['supplier' => 'direct', 'supplier_name' => 'Ucok Simpang Tiga', 'receiver_name' => 'Budi', 'destination_id' => $location->uuid,
+        'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'empty' => 5, 'added' => 0, 'empty_capital' => 450000, 'filled_capital' => 0]],
+    ]);
+
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
+    $purchase = Purchase::sole();
+    $employee->update(['name' => 'Nama baru']);
+    $this->get(route('purchases.edit', $purchase))->assertInertia(fn (Assert $page) => $page->where('record.receiver_name', 'Budi'));
+    $this->put(route('purchases.update', $purchase), [...$data, 'supplier_name' => 'Ucok Pala Botak', 'receiver_name' => 'Penerima nonpegawai'])
+        ->assertRedirect(route('purchases.show', $purchase))->assertSessionHasNoErrors();
+    expect($purchase->refresh()->receiver_name)->toBe('Penerima nonpegawai');
+    expect($purchase->supplier_name)->toBe('Ucok Pala Botak');
+    expect(Employee::where('name', 'Penerima nonpegawai')->exists())->toBeFalse();
+});
+
+it('requires a receiver when saving new or legacy direct drafts', function (string $name) {
+    $actor = purchaseActor();
+    $product = Product::factory()->create();
+    $location = Location::factory()->create();
+    $data = purchasePayload($product, $location, ['supplier' => 'direct', 'supplier_name' => 'Alex', 'receiver_name' => $name, 'destination_id' => $location->uuid,
+        'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'empty' => 5, 'added' => 0, 'empty_capital' => 450000, 'filled_capital' => 0]],
+    ]);
+
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertInvalid('receiver_name');
+    $this->assertDatabaseCount('purchases', 0);
+    $legacy = Purchase::factory()->create(['supplier' => 'direct', 'supplier_name' => 'Alex', 'destination_id' => $location->id]);
+    $this->put(route('purchases.update', $legacy), $data)->assertInvalid('receiver_name');
+    expect($legacy->refresh()->receiver_name)->toBeNull();
+})->with(['empty' => '', 'whitespace' => '  ', 'too long' => str_repeat('x', 256)]);
+
+it('paginates distinct seller suggestions and active employee suggestions with purchase access', function () {
+    $this->getJson(route('purchases.options', ['kind' => 'sellers']))->assertUnauthorized();
+    $this->actingAs(purchaseActor('Finance'))->flushSession()->getJson(route('purchases.options', ['kind' => 'receivers']))->assertForbidden();
+    $this->actingAs(purchaseActor('Kasir'))->flushSession();
+    Purchase::factory()->count(2)->create(['supplier' => 'direct', 'supplier_name' => 'Ucok Simpang Tiga']);
+    Purchase::factory()->create(['supplier' => 'direct', 'supplier_name' => 'Ucok Pala Botak']);
+    Purchase::factory()->create(['supplier' => 'pertamina', 'supplier_name' => 'Ucok Pertamina']);
+    $this->getJson(route('purchases.options', ['kind' => 'sellers', 'keyword' => 'Ucok']))->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.name', 'Ucok Pala Botak');
+    foreach (range(1, 21) as $i) {
+        Purchase::factory()->create(['supplier' => 'direct', 'supplier_name' => sprintf('Penjual %02d', $i)]);
+    }
+    $this->getJson(route('purchases.options', ['kind' => 'sellers', 'keyword' => 'Penjual', 'page' => 2]))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.last_page', 2);
+    Employee::factory()->create(['name' => 'Budi aktif', 'is_active' => true]);
+    Employee::factory()->create(['name' => 'Budi nonaktif', 'is_active' => false]);
+    $this->getJson(route('purchases.options', ['kind' => 'receivers', 'keyword' => 'Budi']))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budi aktif');
+    $this->getJson(route('purchases.options', ['kind' => 'sellers', 'keyword' => str_repeat('x', 256)]))->assertUnprocessable()->assertJsonValidationErrors('keyword');
+    $this->getJson(route('purchases.options', ['kind' => 'receivers', 'page' => 0]))->assertUnprocessable()->assertJsonValidationErrors('page');
 });

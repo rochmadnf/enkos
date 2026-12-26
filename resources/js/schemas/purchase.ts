@@ -28,6 +28,9 @@ export const purchaseSchema = (direct: boolean) =>
             supplier_name: direct
                 ? v.pipe(required('Nama penjual'), v.maxLength(255, 'Nama penjual maksimal 255 karakter.'))
                 : v.optional(v.string()),
+            receiver_name: direct
+                ? v.pipe(required('Nama penerima'), v.maxLength(255, 'Nama penerima maksimal 255 karakter.'))
+                : v.optional(v.string()),
             destination_id: direct ? required('Lokasi penerimaan') : v.optional(v.string()),
             submission_id: required('Identitas formulir'),
             order_date: date(direct ? 'Tanggal pembelian' : 'Tanggal pesanan'),

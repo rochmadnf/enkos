@@ -96,6 +96,7 @@ it('accepts direct receipts without trip fields and checks separate capital amou
         ...draft,
         supplier: 'direct',
         supplier_name: 'Makassar',
+        receiver_name: 'Budi',
         destination_id: 'gudang',
         departure_date: '',
         driver_id: '',
@@ -104,6 +105,13 @@ it('accepts direct receipts without trip fields and checks separate capital amou
         lines: [{ ...line, origin_id: null, damaged: '0', empty: '0', empty_capital: '0', filled_capital: '90000' }],
     };
     expect(validate(purchaseSchema(true), direct).success).toBe(true);
+    for (const receiver_name of ['', '   ', 'x'.repeat(256)]) {
+        expect(validate(purchaseSchema(true), { ...direct, receiver_name })).toMatchObject({
+            success: false,
+            errors: { receiver_name: expect.any(String) },
+        });
+    }
+    expect(validate(purchaseSchema(true), { ...direct, receiver_name: 'Bukan pegawai' }).success).toBe(true);
     expect(
         validate(purchaseSchema(true), { ...direct, lines: [{ ...direct.lines[0], empty_capital: '500' }] }),
     ).toMatchObject({ success: false, errors: { 'lines.0.empty_capital': expect.any(String) } });

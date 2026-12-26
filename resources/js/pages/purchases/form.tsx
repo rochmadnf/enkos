@@ -1,5 +1,5 @@
+import { NameSuggestions } from './name-suggestions';
 import { BackButton } from '@/components/back-button';
-import { FormField } from '@/components/form-field';
 import { Select } from '@/components/ui/select';
 import { options as loanOptions } from '@/routes/cylinder-loans';
 import { QuantityField } from '@/components/quantity-field';
@@ -7,7 +7,7 @@ import { CurrencyField } from '@/components/currency-field';
 import { useRef, useState } from 'react';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, HelpCircleIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, Delete02Icon, HelpCircleIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -47,9 +47,10 @@ export default function PurchaseForm({
     const canApprove = !!auth.can['purchases.approve'] && financial;
     const [direct, setDirect] = useState(record?.supplier === 'direct');
     const schema = purchaseSchema(direct);
-    const { form, submit, bind } = useValibotForm(schema, {
+    const { form, submit } = useValibotForm(schema, {
         supplier: record?.supplier ?? 'pertamina',
         supplier_name: record?.supplier_name ?? '',
+        receiver_name: record?.receiver_name ?? '',
         destination_id: record?.destination?.id ?? '',
         submission_id: submissionId,
         order_date: record?.order_date ?? localDate(),
@@ -245,10 +246,13 @@ export default function PurchaseForm({
                                     />
                                     {direct ? (
                                         <>
-                                            <FormField
-                                                {...bind('supplier_name')}
+                                            <NameSuggestions
+                                                id="supplier_name"
+                                                kind="sellers"
+                                                value={form.data.supplier_name ?? ''}
+                                                onChange={(value) => form.setData('supplier_name', value)}
+                                                disabled={form.processing}
                                                 label="Nama penjual"
-                                                required
                                                 error={errors.supplier_name}
                                             />
                                             <RemoteChoice
@@ -260,6 +264,17 @@ export default function PurchaseForm({
                                                 onChange={(o) => form.setData('destination_id', remember(o))}
                                                 error={errors.destination_id}
                                             />
+                                            <div className="md:col-span-2">
+                                                <NameSuggestions
+                                                    id="receiver_name"
+                                                    label="Nama penerima"
+                                                    kind="receivers"
+                                                    value={form.data.receiver_name ?? ''}
+                                                    onChange={(value) => form.setData('receiver_name', value)}
+                                                    error={errors.receiver_name}
+                                                    disabled={form.processing}
+                                                />
+                                            </div>
                                         </>
                                     ) : (
                                         <>
@@ -313,10 +328,18 @@ export default function PurchaseForm({
                                 const total = indexes.reduce((sum, i) => sum + Number(lines[i].empty), 0);
                                 return (
                                     <Frame stacked key={lines[first].id}>
-                                        <FrameHeader className="flex-row items-center justify-between gap-4">
-                                            <FrameTitle>Rincian produk {g + 1}</FrameTitle>
-                                            <Button type="button" variant="ghost" onClick={() => remove(indexes)}>
-                                                Hapus
+                                        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-4">
+                                            <FrameTitle>
+                                                Rincian produk{groups.length > 1 ? ` ${g + 1}` : ''}
+                                            </FrameTitle>
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                appearance="solid"
+                                                onClick={() => remove(indexes)}
+                                            >
+                                                <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                                                Hapus rincian{groups.length > 1 ? ` ${g + 1}` : ''}
                                             </Button>
                                         </FrameHeader>
                                         <FramePanel className="flex flex-col gap-4">
