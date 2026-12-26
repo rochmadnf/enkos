@@ -1,27 +1,31 @@
 import { useState } from 'react';
-import * as v from 'valibot';
-import { FormField } from '@/components/form-field';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { AppHead } from '@/components/app-head';
 import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { ResourceDataTable, type ListingFilters, type ListingPage } from '@/components/resource-data-table';
+import { SearchableCombobox } from '@/components/searchable-combobox';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { FieldError } from '@/components/ui/field';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { Field, FieldLabel, FieldError } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { validate, focusFirstError } from '@/lib/validation';
-import { FinanceFilterSchema, FinanceMonthSchema } from '@/schemas/finance';
-import { index, create, show, obligation, documents } from '@/routes/finance';
-import { edit as paymentEdit } from '@/routes/partner-payments';
+import type { OptionRoute } from '@/lib/remote-options';
+import { FinanceFilterSchema, type FinancePeriod } from '@/schemas/finance';
+import { index, create, show, documents, options } from '@/routes/finance';
+import { index as obligationIndex } from '@/routes/finance/obligations';
+import { show as accountShow } from '@/routes/cash-accounts';
+import { show as paymentShow } from '@/routes/partner-payments';
 import { show as saleShow } from '@/routes/counter-sales';
 import type { AppLayoutProps } from '@/types/ui';
-import { DateField, money, financeLabels } from './components';
+import { formatDate } from '@/pages/purchases/components';
+import { DateField, money, financeLabels, type Choice } from './components';
 
 type Movement = {
     payment_id: string | null;
     id: number;
+    account_id?: string;
     account: string;
     occurred_date: string;
     amount: string;
@@ -31,58 +35,92 @@ type Movement = {
     transaction_id: string | null;
     sale_id: string | null;
 };
-type Obligation = {
+type Account = {
     id: string;
-    kind: string;
-    reference: string;
-    party: string;
-    date: string;
-    due_date: string | null;
-    amount: string;
-    principal: string;
-    paid: string;
-    outstanding: string;
-    status: string;
+    name: string;
+    active: boolean;
+    cutoff_date: string | null;
+    basis_date?: string | null;
+    beginning: string | null;
+    balance: string | null;
+    negative: boolean;
+    established_during_period?: boolean;
+    adjustment_total?: string;
+    adjustments?: { id: number; date: string; amount: string; reason: string }[];
 };
 type Report = {
+    accounts: Account[];
     expenses: { name: string; amount: string }[];
-    accounts: {
-        id: string;
-        name: string;
-        active: boolean;
-        cutoff_date: string | null;
-        beginning: string | null;
-        balance: string | null;
-        negative: boolean;
-    }[];
+    flows: { category: string; incoming: string; outgoing: string }[];
     combined: string | null;
+    beginning?: string | null;
+    verified_balance?: string;
+    unreconciled_count?: number;
+    coverage_start?: string | null;
+    coverage_end?: string | null;
+    adjustment_total?: string;
+    transfer_net?: string;
     incoming: string;
     outgoing: string;
-    flows: { category: string; incoming: string; outgoing: string }[];
-    receivables: { id: string; partner: string; due_date: string | null; outstanding: string }[];
-    obligations: Obligation[];
+    receivables?: { id: string; partner: string; due_date: string | null; outstanding: string }[];
+    obligations?: {
+        id: string;
+        kind: string;
+        reference: string;
+        party: string;
+        date: string;
+        due_date: string | null;
+        amount: string;
+        principal: string;
+        paid: string;
+        outstanding: string;
+        status: string;
+    }[];
 };
+type Filters = Pick<ListingFilters, 'keyword' | 'page' | 'per_page'> & {
+    period?: FinancePeriod;
+    start_date: string | null;
+    end_date: string | null;
+    account_id?: string;
+};
+const accountRoute: OptionRoute = (query) => options.url({ query: { ...query, kind: 'report_accounts' } });
+const balance = (value: string | null | undefined) => (value == null ? 'Belum diketahui' : money(value));
+
 export default function Finance({
     filters,
     resources,
     report,
+    selectedAccount = null,
 }: {
-    filters: ListingFilters & { start_date: string; end_date: string };
+    filters: Filters;
     resources: ListingPage<Movement>;
     report: Report;
+    selectedAccount?: Choice | null;
 }) {
-    setLayoutProps<AppLayoutProps>({ breadcrumbs: [{ title: 'Keuangan', href: index() }] });
-    const { auth } = usePage().props;
-    const [filterFailure, setFilterFailure] = useState('');
-    const [month, setMonth] = useState(filters.end_date.slice(0, 7));
-    const { form } = useValibotForm(FinanceFilterSchema, {
-        start_date: filters.start_date,
-        end_date: filters.end_date,
+    setLayoutProps<AppLayoutProps>({
+        breadcrumbs: [
+            { title: 'Keuangan', href: index() },
+            { title: 'Arus Kas', href: index() },
+        ],
     });
+    const { auth } = usePage().props;
     const helper = createDataTableColumnHelper<Movement>();
     const columns = helper.columns([
-        helper.accessor('occurred_date', { header: 'Tanggal' }),
-        helper.accessor('account', { header: 'Kas/rekening' }),
+        helper.accessor('occurred_date', {
+            header: 'Tanggal',
+            cell: ({ row }) => formatDate(row.original.occurred_date),
+        }),
+        helper.accessor('account', {
+            header: 'Kas/rekening',
+            cell: ({ row }) =>
+                row.original.account_id ? (
+                    <Link className="type-link underline" href={accountShow(row.original.account_id)}>
+                        {row.original.account}
+                    </Link>
+                ) : (
+                    row.original.account
+                ),
+        }),
         helper.accessor('category', {
             header: 'Jenis',
             cell: ({ row }) => financeLabels[row.original.category] ?? row.original.category,
@@ -94,12 +132,12 @@ export default function Finance({
         }),
         helper.accessor('actor', { header: 'Pencatat' }),
         helper.display({
-            id: 'actions',
+            id: 'document',
             header: 'Dokumen',
             cell: ({ row }) =>
-                row.original.payment_id && auth.can['finance.correct'] ? (
-                    <Link className="type-link underline" href={paymentEdit(row.original.payment_id)}>
-                        Koreksi pembayaran
+                row.original.payment_id ? (
+                    <Link className="type-link underline" href={paymentShow(row.original.payment_id)}>
+                        Bukti penerimaan
                     </Link>
                 ) : row.original.transaction_id ? (
                     <Link className="type-link underline" href={show(row.original.transaction_id)}>
@@ -114,353 +152,393 @@ export default function Finance({
                 ),
         }),
     ]);
-    const receivableHelper = createDataTableColumnHelper<Report['receivables'][number]>();
-    const receivableTable = useDataTable({
-        data: report.receivables,
-        columns: receivableHelper.columns([
-            receivableHelper.accessor('partner', { header: 'Mitra' }),
-            receivableHelper.accessor('due_date', {
-                header: 'Jatuh tempo',
-                cell: ({ row }) => row.original.due_date ?? '—',
-            }),
-            receivableHelper.accessor('outstanding', {
-                header: 'Sisa tagihan',
-                cell: ({ row }) => money(row.original.outstanding),
-            }),
-            receivableHelper.display({
-                id: 'document',
-                header: 'Dokumen',
-                cell: ({ row }) =>
-                    auth.can['sales.view'] ? (
-                        <Link className="type-link underline" href={saleShow(row.original.id)}>
-                            Tagihan
+    const accountHelper = createDataTableColumnHelper<Account>();
+    const accountsTable = useDataTable({
+        data: report.accounts,
+        columns: accountHelper.columns([
+            accountHelper.accessor('name', {
+                header: 'Kas/rekening',
+                cell: ({ row }) => (
+                    <div className="flex flex-col gap-1">
+                        <Link className="type-link underline" href={accountShow(row.original.id)}>
+                            {row.original.name}
                         </Link>
+                        {!row.original.active && (
+                            <span className="type-caption-sm text-muted-foreground">Tidak aktif</span>
+                        )}
+                    </div>
+                ),
+            }),
+            accountHelper.accessor('beginning', {
+                header: 'Saldo awal periode',
+                cell: ({ row }) => balance(row.original.beginning),
+            }),
+            accountHelper.display({
+                id: 'adjustment',
+                header: 'Penyesuaian',
+                cell: ({ row }) => money(row.original.adjustment_total ?? '0'),
+            }),
+            accountHelper.accessor('balance', {
+                header: 'Saldo akhir periode',
+                cell: ({ row }) => (
+                    <div className="flex flex-col gap-1">
+                        <span>{balance(row.original.balance)}</span>
+                        {row.original.negative && <Badge variant="secondary">Saldo negatif</Badge>}
+                    </div>
+                ),
+            }),
+            accountHelper.display({
+                id: 'basis',
+                header: 'Dasar rekonsiliasi',
+                cell: ({ row }) =>
+                    row.original.basis_date ? (
+                        <div className="flex flex-col gap-1">
+                            <span>Mulai {formatDate(row.original.basis_date)}</span>
+                            {row.original.beginning === null && (
+                                <span className="type-caption-sm text-muted-foreground">
+                                    Saldo awal periode belum diketahui
+                                </span>
+                            )}
+                        </div>
                     ) : (
-                        '—'
+                        <Badge variant="secondary">Belum direkonsiliasi</Badge>
                     ),
             }),
         ]),
         getRowId: (row) => row.id,
         manualPagination: true,
     });
-    const obligationHelper = createDataTableColumnHelper<Obligation>();
-    const obligationTable = useDataTable({
-        data: report.obligations,
-        columns: obligationHelper.columns([
-            obligationHelper.accessor('reference', {
-                header: 'Referensi / pihak',
-                cell: ({ row }) => (
-                    <>
-                        <Link className="type-link underline" href={obligation(row.original.id)}>
-                            {row.original.reference}
-                        </Link>
-                        <p className="type-body-sm text-muted-foreground">{row.original.party}</p>
-                    </>
-                ),
+    const flowHelper = createDataTableColumnHelper<Report['flows'][number]>();
+    const flowsTable = useDataTable({
+        data: report.flows,
+        columns: flowHelper.columns([
+            flowHelper.accessor('category', {
+                header: 'Kategori',
+                cell: ({ row }) => financeLabels[row.original.category] ?? row.original.category,
             }),
-            obligationHelper.accessor('kind', {
-                header: 'Jenis',
-                cell: ({ row }) =>
-                    row.original.kind === 'supplier' ? 'Utang supplier' : financeLabels[row.original.kind],
-            }),
-            obligationHelper.accessor('due_date', {
-                header: 'Jatuh tempo',
-                cell: ({ row }) => row.original.due_date ?? '—',
-            }),
-            obligationHelper.accessor('amount', {
-                header: 'Tagihan / perjanjian',
-                cell: ({ row }) => money(row.original.amount),
-            }),
-            obligationHelper.accessor('principal', {
-                header: 'Pokok aktual',
-                cell: ({ row }) => money(row.original.principal),
-            }),
-            obligationHelper.accessor('paid', {
-                header: 'Dibayar / dikembalikan',
-                cell: ({ row }) => money(row.original.paid),
-            }),
-            obligationHelper.accessor('outstanding', {
-                header: 'Sisa',
-                cell: ({ row }) => money(row.original.outstanding),
-            }),
-            obligationHelper.accessor('status', { header: 'Status' }),
+            flowHelper.accessor('incoming', { header: 'Penerimaan', cell: ({ row }) => money(row.original.incoming) }),
+            flowHelper.accessor('outgoing', { header: 'Pengeluaran', cell: ({ row }) => money(row.original.outgoing) }),
         ]),
-        getRowId: (row) => row.id,
+        getRowId: (row) => row.category,
         manualPagination: true,
     });
-    const totalDebt = report.obligations
-        .filter((row) => row.kind === 'supplier')
-        .reduce((sum, row) => sum + Number(row.outstanding), 0);
-    const totalReceivable =
-        report.receivables.reduce((sum, row) => sum + Number(row.outstanding), 0) +
-        report.obligations
-            .filter((row) => row.kind === 'receivable')
-            .reduce((sum, row) => sum + Number(row.outstanding), 0);
+    const expenseHelper = createDataTableColumnHelper<Report['expenses'][number]>();
+    const expensesTable = useDataTable({
+        data: report.expenses,
+        columns: expenseHelper.columns([
+            expenseHelper.accessor('name', { header: 'Kategori biaya' }),
+            expenseHelper.accessor('amount', { header: 'Pengeluaran', cell: ({ row }) => money(row.original.amount) }),
+        ]),
+        getRowId: (row) => row.name,
+        manualPagination: true,
+    });
+    const period = filters.period ?? 'date_range';
+    const start = report.coverage_start ?? filters.start_date;
+    const end = report.coverage_end ?? filters.end_date;
+    const adjustments = report.accounts.flatMap((account) =>
+        (account.adjustments ?? []).map((row) => ({ ...row, account: account.name })),
+    );
+    const tableFilters = { ...filters, start_date: filters.start_date ?? '', end_date: filters.end_date ?? '' };
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <AppHead title="Keuangan & Cash Flow" />
+            <AppHead title="Arus Kas" />
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="type-display-lg">Keuangan & Cash Flow</h1>
-                <Button render={<Link href={create()} />} nativeButton={false}>
-                    Pencatatan keuangan
-                </Button>
-            </div>
-            <Button variant="outline" className="self-start" render={<Link href={documents()} />} nativeButton={false}>
-                Dokumen aktif dan dibatalkan
-            </Button>
-            <form
-                noValidate
-                aria-busy={form.processing}
-                className="grid gap-4 rounded-xl border border-border p-4 md:grid-cols-3 md:p-5"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    const result = validate(FinanceFilterSchema, form.data);
-                    form.clearErrors();
-                    if (!result.success) {
-                        form.setError(result.errors);
-                        focusFirstError(result.errors);
-                        return;
-                    }
-                    setFilterFailure('');
-                    form.get(index.url(), {
-                        onNetworkError: () => {
-                            setFilterFailure('Laporan gagal dimuat. Isian periode tetap tersedia; coba lagi.');
-                            return false;
-                        },
-                    });
-                }}
-            >
-                <FormField
-                    id="report_month"
-                    name="report_month"
-                    type="month"
-                    label="Pilih bulan (opsional)"
-                    value={month}
-                    disabled={form.processing}
-                    onChange={(event) => {
-                        setMonth(event.target.value);
-                        const result = v.safeParse(FinanceMonthSchema, event.target.value);
-                        if (!result.success) return;
-                        const [year, selectedMonth] = result.output.split('-').map(Number);
-                        const lastDay = new Date(year, selectedMonth, 0).getDate();
-                        form.setData({ start_date: `${result.output}-01`, end_date: `${result.output}-${lastDay}` });
-                    }}
-                />
-                <DateField
-                    id="start_date"
-                    title="Tanggal awal"
-                    value={form.data.start_date}
-                    onChange={(value) => form.setData('start_date', value)}
-                    error={form.errors.start_date}
-                    disabled={form.processing}
-                />
-                <DateField
-                    id="end_date"
-                    title="Tanggal akhir"
-                    value={form.data.end_date}
-                    onChange={(value) => form.setData('end_date', value)}
-                    error={form.errors.end_date}
-                    disabled={form.processing}
-                />
-                <div className="flex flex-wrap items-end gap-4">
-                    <Button type="submit" disabled={form.processing}>
-                        Terapkan periode
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={form.processing}
-                        onClick={() => {
-                            const end = new Date(`${form.data.end_date}T12:00:00`);
-                            form.setData(
-                                'start_date',
-                                `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-01`,
-                            );
-                        }}
-                    >
-                        Awal bulan
-                    </Button>
-                </div>
-                {filterFailure && (
-                    <p role="alert" className="type-body-sm text-destructive">
-                        {filterFailure}
+                <div className="flex flex-col gap-2">
+                    <h1 className="type-display-lg">Arus Kas</h1>
+                    <p className="type-body-sm text-muted-foreground">
+                        Penerimaan dan pengeluaran aktual, serta saldo uang usaha pada periode yang dipilih.
                     </p>
-                )}
-                {form.hasErrors && <FieldError>Periksa periode laporan.</FieldError>}
-            </form>
-            <p className="type-body-sm text-muted-foreground">
-                Saldo uang, utang, piutang dan pinjaman dihitung terpisah. HPP/laba belum tersedia. Koreksi menyajikan
-                ulang periode terkait sesuai versi aktif.
+                </div>
+                <div className="flex flex-wrap gap-4">
+                    {auth.can['finance.transfers.create'] && (
+                        <Button
+                            variant="outline"
+                            render={<Link href={create({ query: { operation: 'transaction', kind: 'transfer' } })} />}
+                            nativeButton={false}
+                        >
+                            Transfer internal
+                        </Button>
+                    )}
+                    {auth.can['finance.expenses.create'] && (
+                        <Button
+                            render={<Link href={create({ query: { operation: 'transaction', kind: 'expense' } })} />}
+                            nativeButton={false}
+                        >
+                            Catat pengeluaran
+                        </Button>
+                    )}
+                </div>
+            </div>
+            <CashFlowFilters key={JSON.stringify(filters)} filters={tableFilters} selectedAccount={selectedAccount} />
+            <p className="type-body-sm" role="status">
+                {period === 'all'
+                    ? 'Seluruh periode'
+                    : period === 'current_month'
+                      ? 'Bulan berjalan'
+                      : 'Rentang tanggal'}
+                {start && end ? ` · ${formatDate(start)}–${formatDate(end)}` : ' · Belum ada histori'}. Cakupan:{' '}
+                {selectedAccount?.label ?? 'Seluruh rekening'}
+                {filters.keyword ? ` dengan nama “${filters.keyword}”` : ''}.
             </p>
             <div className="grid gap-4 md:grid-cols-3">
                 {[
-                    [
-                        'Saldo gabungan akhir',
-                        report.combined === null ? 'Belum direkonsiliasi lengkap' : money(report.combined),
-                    ],
-                    ['Piutang Mitra akhir', money(totalReceivable)],
-                    ['Utang supplier akhir', money(totalDebt)],
-                ].map(([label, value]) => (
-                    <Card key={label}>
+                    ['Penerimaan eksternal', report.incoming],
+                    ['Pengeluaran eksternal', report.outgoing],
+                    ['Perubahan kas bersih', String(Number(report.incoming) - Number(report.outgoing))],
+                ].map(([title, value]) => (
+                    <Card key={title}>
                         <CardHeader>
-                            <CardTitle>{label}</CardTitle>
+                            <CardTitle>{title}</CardTitle>
                         </CardHeader>
-                        <CardContent>
-                            <p className="type-title-md">{value}</p>
-                        </CardContent>
+                        <CardContent className="type-display-xl tabular-nums">{money(value)}</CardContent>
                     </Card>
                 ))}
             </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Saldo kas dan rekening</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Kas/rekening</TableHead>
-                                <TableHead>Cutoff</TableHead>
-                                <TableHead>Saldo awal periode</TableHead>
-                                <TableHead>Saldo akhir periode</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {report.accounts.map((account) => (
-                                <TableRow key={account.id}>
-                                    <TableCell>
-                                        {account.name}
-                                        {!account.active && ' (Tidak Aktif)'}
-                                    </TableCell>
-                                    <TableCell>{account.cutoff_date ?? 'Belum ditetapkan'}</TableCell>
-                                    <TableCell>
-                                        {account.beginning === null ? 'Belum tersedia' : money(account.beginning)}
-                                    </TableCell>
-                                    <TableCell>
-                                        {account.balance === null ? 'Belum direkonsiliasi' : money(account.balance)}{' '}
-                                        {account.negative && (
-                                            <Badge
-                                                variant="outline"
-                                                className="border-warning bg-warning/15 text-foreground"
-                                            >
-                                                Saldo negatif
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {!report.accounts.length && (
-                                <TableRow>
-                                    <TableCell colSpan={4}>
-                                        Belum ada kas/rekening. Tambahkan sumber uang dan rekonsiliasi saldo awal.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Cash Flow aktual selama periode</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                    <p className="type-body-sm">
-                        Transfer internal dikecualikan; biaya transfer tetap pengeluaran. Saldo awal bukan pendapatan
-                        dan perubahan kas bukan laba. Mutasi sebelum cutoff tetap dapat dilihat pada histori periode
-                        asal.
-                    </p>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Kelompok</TableHead>
-                                <TableHead>Masuk</TableHead>
-                                <TableHead>Keluar</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {report.flows.map((flow) => (
-                                <TableRow key={flow.category}>
-                                    <TableCell>{financeLabels[flow.category] ?? flow.category}</TableCell>
-                                    <TableCell>{money(flow.incoming)}</TableCell>
-                                    <TableCell>{money(flow.outgoing)}</TableCell>
-                                </TableRow>
-                            ))}
-                            {!report.flows.length && (
-                                <TableRow>
-                                    <TableCell colSpan={3}>Belum ada arus uang pada periode ini.</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                    <p className="type-caption">
-                        Masuk {money(report.incoming)} · Keluar {money(report.outgoing)} · Perubahan kas eksternal{' '}
-                        {money(Number(report.incoming) - Number(report.outgoing))}
-                    </p>
-                </CardContent>
-            </Card>
-            {report.expenses.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Rincian biaya per kategori</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Kategori biaya</TableHead>
-                                    <TableHead>Pengeluaran aktual</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {report.expenses.map((row) => (
-                                    <TableRow key={row.name}>
-                                        <TableCell>{row.name}</TableCell>
-                                        <TableCell>{money(row.amount)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+            {!report.accounts.length ? (
+                <p className="rounded-xl border border-border p-4 type-body-sm">
+                    Tidak ada rekening yang sesuai pencarian atau filter.
+                </p>
+            ) : (
+                report.combined === null && (
+                    <div
+                        role="status"
+                        className="flex flex-col gap-2 rounded-xl border border-border bg-muted p-4 md:p-5"
+                    >
+                        <h2 className="type-title-md">Saldo gabungan belum lengkap</h2>
+                        <p className="type-body-sm">
+                            {report.unreconciled_count ??
+                                report.accounts.filter((account) => account.balance === null).length}{' '}
+                            rekening belum direkonsiliasi. Subtotal terverifikasi{' '}
+                            {money(
+                                report.verified_balance ??
+                                    report.accounts.reduce((sum, account) => sum + Number(account.balance ?? 0), 0),
+                            )}{' '}
+                            hanya mencakup rekening dengan dasar saldo yang memadai.
+                        </p>
+                    </div>
+                )
             )}
-            <h2 className="type-title-md">Buku kas masuk dan keluar</h2>
-            <ResourceDataTable
-                data={resources.data}
-                meta={resources.meta}
-                columns={columns}
-                getRowId={(row) => String(row.id)}
-                url={index.url({ query: { start_date: filters.start_date, end_date: filters.end_date } })}
-                filters={filters}
-                inlineFeedback
-                caption="Buku kas aktual"
-                placeholder="Cari nama kas/rekening"
-            />
-            <Card>
-                <CardHeader>
-                    <CardTitle>Piutang dari penjualan sampai akhir periode</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <DataTable
-                        table={receivableTable}
-                        caption="Piutang dari penjualan sampai akhir periode"
-                        emptyMessage="Tidak ada piutang penjualan."
-                    />
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Utang supplier, piutang awal dan pinjaman</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <DataTable
-                        table={obligationTable}
-                        caption="Utang supplier, piutang awal dan pinjaman"
-                        emptyMessage="Belum ada tagihan atau pinjaman yang dicatat manual."
-                    />
-                </CardContent>
-            </Card>
+            <section className="flex min-w-0 flex-col gap-4">
+                <h2 className="type-title-md">Dari saldo awal ke saldo akhir</h2>
+                <DataTable
+                    table={accountsTable}
+                    caption="Rekonsiliasi saldo per rekening"
+                    emptyMessage="Belum ada rekening dalam cakupan laporan."
+                />
+                <dl className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-2 md:p-5 lg:grid-cols-3">
+                    {[
+                        ['Saldo awal periode', balance(report.beginning)],
+                        ['Perubahan kas bersih', money(Number(report.incoming) - Number(report.outgoing))],
+                        ['Transfer internal bersih', money(report.transfer_net ?? '0')],
+                        ['Penyesuaian rekonsiliasi', money(report.adjustment_total ?? '0')],
+                        ['Saldo akhir periode', balance(report.combined)],
+                    ].map(([label, value]) => (
+                        <div key={label}>
+                            <dt className="type-body-sm text-muted-foreground">{label}</dt>
+                            <dd className="type-title-md tabular-nums">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+                {report.accounts.some((account) => account.beginning === null) && (
+                    <p className="type-body-sm text-muted-foreground">
+                        Dasar saldo sebagian rekening belum tersedia pada awal periode. Mutasi sebelum dasar saldo tetap
+                        ditampilkan; saldo awal dan rekonsiliasi gabungan belum dapat dipastikan.
+                    </p>
+                )}
+            </section>
+            <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted p-4 md:p-5">
+                <h2 className="type-title-md">Transfer internal bukan penerimaan atau pengeluaran eksternal</h2>
+                <p className="type-body-sm">
+                    Pokok transfer tampil pada mutasi sumber dan tujuan. Pada gabungan seluruh rekening kedua sisi
+                    saling meniadakan; pada sebagian rekening selisihnya tampil sebagai transfer internal bersih. Biaya
+                    transfer tetap termasuk pengeluaran.
+                </p>
+            </div>
+            {adjustments.length > 0 && (
+                <section className="flex flex-col gap-4">
+                    <h2 className="type-title-md">Penyesuaian rekonsiliasi</h2>
+                    {adjustments.map((row) => (
+                        <div key={row.id} className="rounded-xl border border-border p-4 md:p-5">
+                            <p className="type-caption">
+                                {row.account} · {formatDate(row.date)} · {money(row.amount)}
+                            </p>
+                            <p className="type-body-sm text-muted-foreground">
+                                {row.reason}. Penyesuaian saldo, bukan penerimaan atau pengeluaran.
+                            </p>
+                        </div>
+                    ))}
+                </section>
+            )}
+            <section className="flex min-w-0 flex-col gap-4">
+                <h2 className="type-title-md">Rincian kategori arus kas</h2>
+                <DataTable
+                    table={flowsTable}
+                    caption="Penerimaan dan pengeluaran menurut kategori"
+                    emptyMessage="Belum ada penerimaan atau pengeluaran pada periode ini."
+                />
+            </section>
+            {report.expenses.length > 0 && (
+                <section className="flex min-w-0 flex-col gap-4">
+                    <h2 className="type-title-md">Rincian biaya operasional</h2>
+                    <DataTable table={expensesTable} caption="Biaya operasional menurut kategori" />
+                </section>
+            )}
+            <section className="flex min-w-0 flex-col gap-4">
+                <h2 className="type-title-md">Mutasi rekening</h2>
+                <ResourceDataTable
+                    data={resources.data}
+                    meta={resources.meta}
+                    columns={columns}
+                    getRowId={(row) => String(row.id)}
+                    url={index.url()}
+                    filters={tableFilters}
+                    filterSchema={FinanceFilterSchema}
+                    reloadProps={['filters', 'report', 'selectedAccount']}
+                    caption="Mutasi rekening dalam periode aktif"
+                    placeholder="Cari nama kas/rekening"
+                    inlineFeedback
+                />
+            </section>
+            <div className="flex flex-wrap gap-4">
+                <Button variant="outline" render={<Link href={obligationIndex()} />} nativeButton={false}>
+                    Utang & Piutang
+                </Button>
+                <Button variant="outline" render={<Link href={documents()} />} nativeButton={false}>
+                    Dokumen aktif dan dibatalkan
+                </Button>
+                <Button variant="outline" render={<Link href={create()} />} nativeButton={false}>
+                    Pencatatan keuangan lainnya
+                </Button>
+            </div>
         </div>
     );
 }
-Finance.layout = { title: 'Keuangan & Cash Flow' };
+
+function CashFlowFilters({ filters, selectedAccount }: { filters: ListingFilters; selectedAccount: Choice | null }) {
+    const [account, setAccount] = useState(selectedAccount);
+    const [failure, setFailure] = useState('');
+    const { form } = useValibotForm(FinanceFilterSchema, {
+        keyword: filters.keyword,
+        page: filters.page,
+        per_page: filters.per_page,
+        period: (filters.period ?? 'current_month') as FinancePeriod,
+        start_date: String(filters.start_date ?? ''),
+        end_date: String(filters.end_date ?? ''),
+        account_id: String(filters.account_id ?? ''),
+    });
+    const errors = form.errors as Record<string, string | undefined>;
+    function apply(reset = false) {
+        if (form.processing) return;
+        const result = validate(
+            FinanceFilterSchema,
+            reset ? { period: 'current_month', per_page: filters.per_page, page: 1 } : { ...form.data, page: 1 },
+        );
+        form.clearErrors();
+        if (!result.success) {
+            form.setError(result.errors);
+            focusFirstError(result.errors);
+            return;
+        }
+        setFailure('');
+        form.transform(() => result.data);
+        form.get(index.url(), {
+            preserveScroll: true,
+            onNetworkError: () => {
+                setFailure('Laporan gagal dimuat. Isian tetap tersedia; coba lagi.');
+                return false;
+            },
+            onHttpException: (response) => {
+                if (response.status === 403 || response.status === 404) return;
+                setFailure('Laporan gagal dimuat. Isian tetap tersedia; coba lagi.');
+                return false;
+            },
+        });
+    }
+    return (
+        <form
+            noValidate
+            aria-busy={form.processing}
+            onSubmit={(event) => {
+                event.preventDefault();
+                apply();
+            }}
+            className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5"
+        >
+            <div className="grid items-start gap-4 md:grid-cols-2">
+                <Field>
+                    <FieldLabel htmlFor="period">Periode laporan</FieldLabel>
+                    <Select
+                        id="period"
+                        label="Periode laporan"
+                        value={form.data.period ?? 'current_month'}
+                        options={[
+                            { value: 'current_month', label: 'Bulan berjalan' },
+                            { value: 'date_range', label: 'Rentang tanggal' },
+                            { value: 'all', label: 'Seluruh periode' },
+                        ]}
+                        onChange={(value) => form.setData('period', value as FinancePeriod)}
+                        disabled={form.processing}
+                        invalid={!!errors.period}
+                        describedBy="period-error"
+                    />
+                    {errors.period && <FieldError id="period-error">{errors.period}</FieldError>}
+                </Field>
+                <Field>
+                    <FieldLabel htmlFor="account_id">Kas/rekening</FieldLabel>
+                    <SearchableCombobox
+                        id="account_id"
+                        label="Kas/rekening"
+                        value={account}
+                        route={accountRoute}
+                        getLabel={(item: Choice) => item.label}
+                        onChange={(value) => {
+                            setAccount(value);
+                            form.setData('account_id', value?.id ?? '');
+                        }}
+                        disabled={form.processing}
+                        invalid={!!errors.account_id}
+                        describedBy="account_id-error account_id-help"
+                    />
+                    <p id="account_id-help" className="type-caption-sm text-muted-foreground">
+                        Kosongkan untuk seluruh rekening, termasuk rekening historis yang tidak aktif.
+                    </p>
+                    {errors.account_id && <FieldError id="account_id-error">{errors.account_id}</FieldError>}
+                </Field>
+                {form.data.period === 'date_range' && (
+                    <>
+                        <DateField
+                            id="start_date"
+                            title="Tanggal awal"
+                            value={form.data.start_date ?? ''}
+                            onChange={(value) => form.setData('start_date', value)}
+                            error={errors.start_date}
+                            disabled={form.processing}
+                        />
+                        <DateField
+                            id="end_date"
+                            title="Tanggal akhir"
+                            value={form.data.end_date ?? ''}
+                            onChange={(value) => form.setData('end_date', value)}
+                            error={errors.end_date}
+                            disabled={form.processing}
+                        />
+                    </>
+                )}
+            </div>
+            {failure && (
+                <p role="alert" className="type-body-sm text-destructive">
+                    {failure}
+                </p>
+            )}
+            <div className="flex flex-wrap gap-4">
+                <Button type="submit" disabled={form.processing}>
+                    {form.processing ? 'Memuat…' : failure ? 'Coba lagi' : 'Terapkan filter'}
+                </Button>
+                <Button type="button" variant="secondary" disabled={form.processing} onClick={() => apply(true)}>
+                    Reset filter
+                </Button>
+            </div>
+        </form>
+    );
+}
+Finance.layout = { title: 'Arus Kas' };

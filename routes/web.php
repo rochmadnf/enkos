@@ -9,6 +9,7 @@ use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOfflineController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\FinanceObligationController;
 use App\Http\Controllers\JobPositionController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\OpeningStockController;
@@ -57,6 +58,8 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/finance/options', [FinanceController::class, 'options'])->name('finance.options')->can('finance.view');
     Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store')->can('finance.view');
     Route::get('/finance/transactions/{transaction}', [FinanceController::class, 'show'])->name('finance.show')->can('finance.view');
+    Route::get('/finance/obligations', [FinanceObligationController::class, 'index'])->name('finance.obligations.index')->can('finance.view');
+    Route::get('/finance/obligations/parties/{party}', [FinanceObligationController::class, 'show'])->name('finance.obligations.show')->can('finance.view');
     Route::get('/finance/obligations/{obligation}', [FinanceController::class, 'obligation'])->name('finance.obligation')->can('finance.view');
     Route::get('/finance/evidence/{kind}/{uuid}', [FinanceController::class, 'evidence'])->name('finance.evidence')->can('finance.view');
     Route::get('/sales', [DeliveryController::class, 'sales'])->name('sales.index')->can('sales.view');

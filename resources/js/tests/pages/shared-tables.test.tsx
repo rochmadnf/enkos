@@ -190,25 +190,20 @@ function financeProps(): ComponentProps<typeof Finance> {
         },
     };
 }
-it('shows every finance row starting at one without adding pagination and preserves sales permissions', () => {
-    const props = financeProps();
-    const html = renderToStaticMarkup(<Finance {...props} />);
-    const receivables = html.slice(html.indexOf('<table', html.indexOf('Piutang dari penjualan sampai akhir periode')));
-    expect(receivables).toContain('Mitra 16');
-    expect(receivables).toContain('UT-16');
-    expect(receivables.match(/tabular-nums">17\.<\/td>/g)).toHaveLength(2);
-    expect(receivables.match(/tabular-nums">1\.<\/td>/g)).toHaveLength(2);
-    expect(receivables).not.toContain('Navigasi halaman tabel');
-    expect(receivables).not.toContain('/counter-sales/');
-    state.can['sales.view'] = true;
-    const allowed = renderToStaticMarkup(<Finance {...props} />);
-    expect(allowed).toContain('/counter-sales/sale-16');
+it('separates obligations from cash flow and links to the dedicated debt destination', () => {
+    const html = renderToStaticMarkup(<Finance {...financeProps()} />);
+    expect(html).toContain('Arus Kas');
+    expect(html).toContain('/finance/obligations');
+    expect(html).toContain('/finance/documents');
+    expect(html).not.toContain('Mitra 16');
+    expect(html).not.toContain('UT-16');
 });
-it('renders empty finance states across all columns including row numbers', () => {
+it('renders empty cash flow tables across all columns including row numbers', () => {
     const props = financeProps();
     props.report.receivables = [];
     props.report.obligations = [];
     const html = renderToStaticMarkup(<Finance {...props} />);
-    expect(html).toMatch(/colSpan="5"[^>]*>Tidak ada piutang penjualan\./);
-    expect(html).toMatch(/colSpan="9"[^>]*>Belum ada tagihan atau pinjaman yang dicatat manual\./);
+    expect(html).toMatch(/colSpan="6"[^>]*>Belum ada rekening dalam cakupan laporan\./);
+    expect(html).toContain('Belum ada penerimaan atau pengeluaran pada periode ini.');
+    expect(html).toContain('Tidak ada rekening yang sesuai pencarian atau filter.');
 });

@@ -1,3 +1,4 @@
+import { index as obligationIndex } from '@/routes/finance/obligations';
 import { index as financeIndex } from '@/routes/finance';
 import { create as partnerPaymentCreate } from '@/routes/partner-payments';
 import { index as deliveryIndex } from '@/routes/deliveries';
@@ -156,16 +157,16 @@ export const navigationItems = [
         placement: 'main',
     },
     {
-        title: 'Pembayaran Mitra',
-        href: partnerPaymentCreate(),
+        title: 'Kas & Rekening',
+        href: cashAccountsIndex(),
         icon: Wallet01Icon,
-        permission: 'sales.payments.create',
+        permission: 'cash-accounts.manage',
         section: 'Keuangan',
         group: true,
         placement: 'main',
     },
     {
-        title: 'Keuangan & Cash Flow',
+        title: 'Arus Kas',
         href: financeIndex(),
         icon: Wallet01Icon,
         permission: 'finance.view',
@@ -174,10 +175,19 @@ export const navigationItems = [
         placement: 'main',
     },
     {
-        title: 'Kas & rekening',
-        href: cashAccountsIndex(),
+        title: 'Utang & Piutang',
+        href: obligationIndex(),
         icon: Wallet01Icon,
-        permission: 'cash-accounts.manage',
+        permission: 'finance.view',
+        section: 'Keuangan',
+        group: true,
+        placement: 'main',
+    },
+    {
+        title: 'Pembayaran Mitra',
+        href: partnerPaymentCreate(),
+        icon: Wallet01Icon,
+        permission: 'sales.payments.create',
         section: 'Keuangan',
         group: true,
         placement: 'main',
@@ -195,5 +205,10 @@ export const navigationItems = [
 ];
 export function isNavigationActive(url: string, item: (typeof navigationItems)[number]): boolean {
     const path = url.split(/[?#]/)[0];
-    return path === item.href.url || (item.group && path.startsWith(`${item.href.url}/`));
+    const matches = (candidate: (typeof navigationItems)[number]) =>
+        path === candidate.href.url || (candidate.group && path.startsWith(`${candidate.href.url}/`));
+    return (
+        matches(item) &&
+        !navigationItems.some((candidate) => candidate.href.url.length > item.href.url.length && matches(candidate))
+    );
 }

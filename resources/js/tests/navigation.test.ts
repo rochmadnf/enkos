@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { navigationItems, isNavigationActive } from '@/navigation';
 
+it('marks only the most specific finance destination active', () => {
+    const cashFlow = navigationItems.find((item) => item.title === 'Arus Kas')!;
+    const debts = navigationItems.find((item) => item.title === 'Utang & Piutang')!;
+    expect(isNavigationActive('/finance/obligations/parties/uuid?kind=supplier', debts)).toBe(true);
+    expect(isNavigationActive('/finance/obligations/parties/uuid?kind=supplier', cashFlow)).toBe(false);
+    expect(isNavigationActive('/finance?period=all', cashFlow)).toBe(true);
+});
+
 describe('job position navigation', () => {
     it('places the active master page after user management and before settings', () => {
         const titles = navigationItems.map((item) => item.title);
@@ -24,4 +32,15 @@ describe('job position navigation', () => {
         expect(isNavigationActive('/job-positions/create', position)).toBe(true);
         expect(isNavigationActive('/job-positions-other', position)).toBe(false);
     });
+});
+
+it('groups finance destinations in the approved order with independent permissions', () => {
+    expect(
+        navigationItems.filter((item) => item.section === 'Keuangan').map((item) => [item.title, item.permission]),
+    ).toEqual([
+        ['Kas & Rekening', 'cash-accounts.manage'],
+        ['Arus Kas', 'finance.view'],
+        ['Utang & Piutang', 'finance.view'],
+        ['Pembayaran Mitra', 'sales.payments.create'],
+    ]);
 });

@@ -1,3 +1,5 @@
+import { formatDate } from '@/pages/purchases/components';
+import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { validate, focusFirstError } from '@/lib/validation';
 import { useUploadPolicy } from '@/hooks/use-upload-policy';
 import { policyAccept, policyDescription, validateUploadDimensions } from '@/lib/upload-policy';
@@ -12,7 +14,7 @@ import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { useValibotForm } from '@/hooks/use-valibot-form';
 import { createFinanceSchema } from '@/schemas/finance';
-import { index, create, store, evidence } from '@/routes/finance';
+import { index, create, store, evidence, obligation as obligationShow } from '@/routes/finance';
 import type { AppLayoutProps } from '@/types/ui';
 import { FinanceRemote, localDate, DateField, money, financeLabels, type Choice } from './components';
 
@@ -59,16 +61,33 @@ export default function FinanceForm({
     audit,
     openings,
     openingVersions,
+    prefill,
+    settlements = [],
+    financial = null,
 }: {
     submissionId: string;
     record: RecordData | null;
     audit: Audit[];
     openings: Opening[];
     openingVersions: Record<string, number>;
+    prefill?: { operation?: string; kind?: string; choices?: Record<string, Choice> };
+    settlements?: {
+        id: string;
+        date: string;
+        account: string;
+        amount: string;
+        kind: string;
+        actor: string;
+        voided_at: string | null;
+    }[];
+    financial?: { amount: string; principal: string; paid: string; outstanding: string } | null;
 }) {
-    const [operation, setOperation] = useState(
-        record ? `${record.type}_correction`.replace('transaction_correction', 'correction') : 'transaction',
-    );
+    const [selectedOperation, setOperation] = useState(prefill?.operation ?? 'transaction');
+    const operation = record
+        ? record.type === 'transaction'
+            ? 'correction'
+            : 'obligation_correction'
+        : selectedOperation;
     const { auth } = usePage().props;
     const permitted = operations.filter((item) =>
         item.value === 'transaction'
@@ -83,27 +102,72 @@ export default function FinanceForm({
               ? auth.can['finance.obligations.manage'] || auth.can['finance.suppliers.pay']
               : auth.can[item.value === 'opening' ? 'finance.openings.manage' : 'finance.master.manage'],
     );
-    const title = record ? 'Detail dan koreksi keuangan' : 'Pencatatan keuangan';
+    const contextual = !!prefill?.operation;
+    const title = record
+        ? record.type === 'obligation'
+            ? 'Detail utang, piutang, dan pinjaman'
+            : 'Detail transaksi keuangan'
+        : contextual
+          ? operation === 'opening'
+              ? 'Tetapkan saldo awal'
+              : prefill?.kind === 'transfer'
+                ? 'Transfer internal'
+                : prefill?.kind === 'expense'
+                  ? 'Catat pengeluaran'
+                  : prefill?.kind === 'settlement'
+                    ? 'Catat pembayaran/pengembalian'
+                    : prefill?.kind === 'loan_principal'
+                      ? 'Pencairan pokok pinjaman'
+                      : operation === 'category'
+                        ? 'Tambah kategori biaya'
+                        : operation === 'party'
+                          ? 'Tambah perusahaan/supplier'
+                          : 'Catat tagihan atau pinjaman'
+          : 'Pencatatan keuangan';
     setLayoutProps<AppLayoutProps>({
         breadcrumbs: [
             { title: 'Keuangan', href: index() },
             { title, href: create() },
         ],
     });
+    const settlementHelper = createDataTableColumnHelper<(typeof settlements)[number]>();
+    const settlementTable = useDataTable({
+        data: settlements,
+        columns: settlementHelper.columns([
+            settlementHelper.accessor('date', {
+                header: 'Tanggal',
+                cell: ({ row }) => formatDate(row.original.date.slice(0, 10)),
+            }),
+            settlementHelper.accessor('account', { header: 'Kas/rekening' }),
+            settlementHelper.accessor('kind', {
+                header: 'Jenis',
+                cell: ({ row }) => financeLabels[row.original.kind] ?? row.original.kind,
+            }),
+            settlementHelper.accessor('amount', { header: 'Nominal', cell: ({ row }) => money(row.original.amount) }),
+            settlementHelper.accessor('actor', { header: 'Pencatat' }),
+            settlementHelper.display({
+                id: 'status',
+                header: 'Status',
+                cell: ({ row }) => (row.original.voided_at ? 'Dibatalkan' : 'Disahkan'),
+            }),
+        ]),
+        getRowId: (row) => row.id,
+        manualPagination: true,
+    });
     return (
         <div className="flex min-w-0 flex-col gap-4">
             <AppHead title={title} />
             <h1 className="type-display-lg">{title}</h1>
             <p className="type-body-sm text-muted-foreground">
-                Pencatatan disahkan saat disimpan. Gunakan nominal aktual dan bukti rekonsiliasi. HPP/laba belum
-                tersedia sampai kebijakan penilaian disepakati.
+                Isi data sesuai transaksi nyata, tinjau kembali, lalu sahkan. Koreksi menyimpan alasan dan histori
+                pencatatan.
             </p>
             {record && (
                 <p className="type-caption-sm text-muted-foreground">
                     Dicatat oleh {record.author} · {record.created_label}
                 </p>
             )}
-            {!record && (
+            {!record && !contextual && (
                 <Field>
                     <FieldLabel htmlFor="operation">Jenis pencatatan</FieldLabel>
                     <Select
@@ -117,9 +181,87 @@ export default function FinanceForm({
                     />
                 </Field>
             )}
+            {financial && (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                        ['Tagihan / perjanjian', financial.amount],
+                        ['Pokok aktual', financial.principal],
+                        ['Dibayar / dikembalikan', financial.paid],
+                        ['Sisa pokok / tagihan', financial.outstanding],
+                    ].map(([label, amount]) => (
+                        <div key={label} className="rounded-xl border border-border p-4 md:p-5">
+                            <p className="type-body-sm text-muted-foreground">{label}</p>
+                            <p className="type-title-md">{money(amount)}</p>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {record?.type === 'obligation' && financial && (
+                <div className="flex flex-wrap gap-4">
+                    {Number(financial.outstanding) > 0 &&
+                        auth.can[
+                            record.values.kind === 'supplier' ? 'finance.suppliers.pay' : 'finance.obligations.manage'
+                        ] && (
+                            <Button
+                                render={
+                                    <Link
+                                        href={create({
+                                            query: {
+                                                operation: 'transaction',
+                                                kind: 'settlement',
+                                                obligation_id: record.id,
+                                            },
+                                        })}
+                                    />
+                                }
+                                nativeButton={false}
+                            >
+                                Catat pembayaran/pengembalian
+                            </Button>
+                        )}
+                    {['loan_given', 'loan_received'].includes(asText(record.values.kind)) &&
+                        !record.values.is_opening &&
+                        Number(financial.principal) < Number(financial.amount) &&
+                        auth.can['finance.obligations.manage'] && (
+                            <Button
+                                variant="outline"
+                                render={
+                                    <Link
+                                        href={create({
+                                            query: {
+                                                operation: 'transaction',
+                                                kind: 'loan_principal',
+                                                obligation_id: record.id,
+                                            },
+                                        })}
+                                    />
+                                }
+                                nativeButton={false}
+                            >
+                                Catat pencairan pokok
+                            </Button>
+                        )}
+                </div>
+            )}
+            {record?.type === 'transaction' && record.choices.obligation_id && (
+                <Button
+                    variant="outline"
+                    className="self-start"
+                    render={<Link href={obligationShow(record.choices.obligation_id.id)} />}
+                    nativeButton={false}
+                >
+                    Lihat tagihan/pinjaman terkait
+                </Button>
+            )}
+            {settlements.length > 0 && (
+                <section className="flex min-w-0 flex-col gap-4">
+                    <h2 className="type-title-md">Riwayat pembayaran dan pencairan</h2>
+                    <DataTable table={settlementTable} caption="Riwayat pembayaran dan pencairan dokumen" />
+                </section>
+            )}
             {record || permitted.length > 0 ? (
                 <Editor
-                    key={operation}
+                    key={`${operation}:${record?.id ?? 'new'}:${Number(record?.values.revision ?? 0)}`}
                     operation={
                         record
                             ? operation
@@ -130,6 +272,7 @@ export default function FinanceForm({
                     submissionId={submissionId}
                     record={record}
                     openingVersions={openingVersions}
+                    prefill={prefill}
                 />
             ) : (
                 <p className="type-body-sm">Anda hanya memiliki akses laporan.</p>
@@ -148,7 +291,7 @@ export default function FinanceForm({
                     dokumen ini.
                 </p>
             ) : null}
-            {openings.length > 0 && (
+            {operation === 'opening' && openings.length > 0 && (
                 <section className="flex flex-col gap-4">
                     <h2 className="type-title-md">Riwayat rekonsiliasi saldo awal (100 terbaru)</h2>
                     {openings.map((row) => (
@@ -231,17 +374,20 @@ function Editor({
     submissionId,
     record,
     openingVersions,
+    prefill,
 }: {
     operation: string;
     submissionId: string;
     record: RecordData | null;
     openingVersions: Record<string, number>;
+    prefill?: { operation?: string; kind?: string; choices?: Record<string, Choice> };
 }) {
     const { auth } = usePage().props;
     const policy = useUploadPolicy('finance');
     const values = record?.values;
-    const [choices, setChoices] = useState<Record<string, Choice | null>>(record?.choices ?? {});
+    const [choices, setChoices] = useState<Record<string, Choice | null>>(record?.choices ?? prefill?.choices ?? {});
     const [failure, setFailure] = useState('');
+    const [reviewing, setReviewing] = useState(false);
     const [checkingEvidence, setCheckingEvidence] = useState(false);
     const checking = useRef(false);
     const initialKind = operation.includes('obligation')
@@ -260,8 +406,8 @@ function Editor({
         submission_id: submissionId,
         record_id: record?.id ?? '',
         revision: Number(values?.revision ?? 1),
-        kind: asText(values?.kind, initialKind),
-        method: (values?.method ?? 'cash') as 'cash' | 'transfer',
+        kind: asText(values?.kind, prefill?.kind ?? initialKind),
+        method: (values?.method ?? (prefill?.kind === 'transfer' ? 'transfer' : 'cash')) as 'cash' | 'transfer',
         name: '',
         account_id: choices.account_id?.id ?? '',
         destination_id: choices.destination_id?.id ?? '',
@@ -277,8 +423,8 @@ function Editor({
         cutoff_date: localDate(),
         amount: asText(values?.amount, '0'),
         fee: asText(values?.fee, '0'),
-        expected_id: 0,
-        is_opening: Boolean(values?.is_opening ?? initialKind === 'receivable'),
+        expected_id: openingVersions[choices.account_id?.id ?? ''] ?? 0,
+        is_opening: Boolean(values?.is_opening ?? (prefill?.kind ?? initialKind) === 'receivable'),
         reference: asText(values?.reference),
         reason: '',
         note: asText(values?.note),
@@ -371,7 +517,23 @@ function Editor({
                         return;
                     }
                 }
-                submit('post', store.url(), {
+                if (!reviewing) {
+                    setReviewing(true);
+                    return;
+                }
+                checking.current = true;
+                const sent = submit('post', store.url(), {
+                    onFinish: () => {
+                        checking.current = false;
+                    },
+                    onError: () => setReviewing(false),
+                    onHttpException: (response) => {
+                        if (response.status === 403 || response.status === 404) return;
+                        setFailure(
+                            'Pencatatan gagal disahkan. Isian dan identitas pengiriman tetap tersedia; coba lagi.',
+                        );
+                        return false;
+                    },
                     onNetworkError: () => {
                         setFailure(
                             'Koneksi gagal. Isian tetap tersedia; kirim ulang tanpa mengganti identitas pencatatan.',
@@ -379,13 +541,14 @@ function Editor({
                         return false;
                     },
                 });
+                if (!sent) checking.current = false;
             }}
         >
             <fieldset
                 disabled={form.processing || checkingEvidence || readonly}
-                className="flex min-w-0 flex-col gap-4"
+                className={reviewing ? 'hidden' : 'flex min-w-0 flex-col gap-4'}
             >
-                {(transaction || obligation) && (
+                {(transaction || obligation) && !prefill?.kind && (
                     <Field>
                         <FieldLabel htmlFor="kind">Jenis {transaction ? 'transaksi' : 'tagihan/pinjaman'}</FieldLabel>
                         <Select
@@ -529,6 +692,61 @@ function Editor({
                     </>
                 )}
             </fieldset>
+            {reviewing && (
+                <section className="flex flex-col gap-4" aria-label="Tinjau pencatatan">
+                    <h2 className="type-display-sm">Tinjau sebelum mengesahkan</h2>
+                    <dl className="grid gap-4 sm:grid-cols-2">
+                        {[
+                            [
+                                'Jenis',
+                                financeLabels[form.data.kind] ??
+                                    operations.find((item) => item.value === operation)?.label ??
+                                    'Pencatatan',
+                            ],
+                            [
+                                'Tanggal',
+                                operation === 'opening'
+                                    ? form.data.cutoff_date
+                                    : obligation
+                                      ? form.data.document_date
+                                      : form.data.occurred_date,
+                            ],
+                            ['Kas/rekening', choices.account_id?.label],
+                            ['Tujuan', choices.destination_id?.label],
+                            ['Tagihan/pinjaman', choices.obligation_id?.label],
+                            [
+                                'Nominal',
+                                !['category', 'party'].includes(operation) ? money(form.data.amount) : undefined,
+                            ],
+                            [
+                                'Biaya transfer',
+                                transaction && form.data.kind === 'transfer' ? money(form.data.fee) : undefined,
+                            ],
+                            ['Keterangan', form.data.reason || form.data.note || form.data.reference || form.data.name],
+                        ]
+                            .filter(([, value]) => !!value)
+                            .map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="type-body-sm text-muted-foreground">{label}</dt>
+                                    <dd className="type-caption break-words">{value}</dd>
+                                </div>
+                            ))}
+                    </dl>
+                    <p className="type-body-sm text-muted-foreground">
+                        Pengesahan memperbarui dokumen dan mutasi rekening secara bersama. Saldo awal dan perjanjian
+                        tagihan tidak dihitung sebagai penerimaan baru.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="self-start"
+                        disabled={form.processing}
+                        onClick={() => setReviewing(false)}
+                    >
+                        Ubah isian
+                    </Button>
+                </section>
+            )}
             {record && values?.evidence_path ? (
                 <a
                     className="type-link underline"
@@ -579,9 +797,11 @@ function Editor({
                     <Button type="submit" disabled={form.processing || checkingEvidence}>
                         {form.processing
                             ? 'Menyimpan…'
-                            : correction
-                              ? 'Sahkan koreksi dengan audit'
-                              : 'Sahkan pencatatan'}
+                            : !reviewing
+                              ? 'Tinjau pencatatan'
+                              : correction
+                                ? 'Sahkan koreksi dengan audit'
+                                : 'Sahkan pencatatan'}
                     </Button>
                 )}
                 <Button variant="outline" render={<Link href={index()} />} nativeButton={false}>

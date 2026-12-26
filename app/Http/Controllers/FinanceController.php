@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CashFlowReportRequest;
+use App\Http\Requests\FinanceCreateRequest;
 use App\Http\Requests\FinanceReportRequest;
 use App\Http\Requests\ListingRequest;
 use App\Http\Requests\SaveFinanceRequest;
@@ -16,7 +17,6 @@ use App\Support\SaveFinance;
 use App\Support\VoidFinance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -68,9 +68,21 @@ class FinanceController extends Controller
         return back();
     }
 
-    public function create(Request $request): Response
+    public function create(FinanceCreateRequest $request): Response
     {
-        return inertia('finance/form', ['submissionId' => (string) Str::uuid(), 'record' => null, 'audit' => [], 'openings' => DB::table('cash_openings')->join('cash_accounts', 'cash_accounts.id', '=', 'cash_openings.cash_account_id')->join('users', 'users.id', '=', 'cash_openings.created_by')->orderByDesc('cash_openings.id')->limit(100)->get(['cash_openings.id', 'cash_accounts.uuid as account_id', 'cash_accounts.name as account', 'cutoff_date', 'amount', 'reason', 'users.name as actor', 'cash_openings.created_at']), 'openingVersions' => DB::table('cash_openings')->join('cash_accounts', 'cash_accounts.id', '=', 'cash_openings.cash_account_id')->selectRaw('cash_accounts.uuid, MAX(cash_openings.id) as version')->groupBy('cash_accounts.uuid')->pluck('version', 'uuid')]);
+        $prefill = $request->safe()->only(['operation', 'kind']);
+        $choices = [];
+        if ($id = $request->validated('account_id')) {
+            $account = CashAccount::where('uuid', $id)->firstOrFail();
+            $choices['account_id'] = ['id' => $account->uuid, 'label' => $account->name];
+        }
+        if ($id = $request->validated('obligation_id')) {
+            $obligation = FinanceObligation::where('uuid', $id)->firstOrFail();
+            $choices['obligation_id'] = ['id' => $obligation->uuid, 'label' => $obligation->reference];
+        }
+        $prefill['choices'] = $choices;
+
+        return inertia('finance/form', ['prefill' => $prefill, 'submissionId' => (string) Str::uuid(), 'record' => null, 'audit' => [], 'openings' => DB::table('cash_openings')->join('cash_accounts', 'cash_accounts.id', '=', 'cash_openings.cash_account_id')->join('users', 'users.id', '=', 'cash_openings.created_by')->orderByDesc('cash_openings.id')->limit(100)->get(['cash_openings.id', 'cash_accounts.uuid as account_id', 'cash_accounts.name as account', 'cutoff_date', 'amount', 'reason', 'users.name as actor', 'cash_openings.created_at']), 'openingVersions' => DB::table('cash_openings')->join('cash_accounts', 'cash_accounts.id', '=', 'cash_openings.cash_account_id')->selectRaw('cash_accounts.uuid, MAX(cash_openings.id) as version')->groupBy('cash_accounts.uuid')->pluck('version', 'uuid')]);
     }
 
     public function options(FinanceReportRequest $request): JsonResponse
@@ -119,17 +131,17 @@ class FinanceController extends Controller
         return to_route('finance.index');
     }
 
-    public function show(FinanceTransaction $transaction): Response
+    public function show(FinanceTransaction $transaction, FinanceReport $report): Response
     {
-        return $this->detail($transaction, 'transaction');
+        return $this->detail($transaction, 'transaction', $report);
     }
 
-    public function obligation(FinanceObligation $obligation): Response
+    public function obligation(FinanceObligation $obligation, FinanceReport $report): Response
     {
-        return $this->detail($obligation, 'obligation');
+        return $this->detail($obligation, 'obligation', $report);
     }
 
-    private function detail(FinanceTransaction|FinanceObligation $record, string $type): Response
+    private function detail(FinanceTransaction|FinanceObligation $record, string $type, FinanceReport $report): Response
     {
         $choices = [];
         foreach (['cash_account_id' => ['cash_accounts', 'account_id', 'name'], 'destination_id' => ['cash_accounts', 'destination_id', 'name'], 'expense_category_id' => ['expense_categories', 'category_id', 'name'], 'finance_obligation_id' => ['finance_obligations', 'obligation_id', 'reference'], 'finance_party_id' => ['finance_parties', 'party_id', 'name'], 'partner_id' => ['partners', 'partner_id', 'name'], 'purchase_id' => ['purchases', 'purchase_id', 'number'], 'delivery_id' => ['deliveries', 'delivery_id', 'uuid']] as $field => [$table, $key, $label]) {
@@ -142,7 +154,10 @@ class FinanceController extends Controller
         $auditLines = fn (array $payload) => collect($payload['movements'] ?? [])->map(fn ($movement) => ['account' => $accountNames->get($movement['cash_account_id']), 'date' => $movement['occurred_date'], 'method' => $movement['method'], 'amount' => (string) $movement['amount']])->values();
         $audit = DB::table('finance_corrections')->join('users', 'users.id', '=', 'finance_corrections.created_by')->where($type === 'transaction' ? 'finance_transaction_id' : 'finance_obligation_id', $record->id)->orderByDesc('finance_corrections.id')->get(['reason', 'before_payload', 'after_payload', 'users.name as actor', 'finance_corrections.created_at'])->map(fn ($row) => ['reason' => $row->reason, 'actor' => $row->actor, 'date' => $row->created_at, 'before' => json_decode($row->before_payload, true), 'after' => json_decode($row->after_payload, true), 'before_movements' => $auditLines(json_decode($row->before_payload, true)), 'after_movements' => $auditLines(json_decode($row->after_payload, true))]);
 
-        return inertia('finance/form', ['submissionId' => (string) Str::uuid(), 'record' => ['id' => $record->uuid, 'type' => $type, 'values' => $record->toArray(), 'author' => DB::table('users')->where('id', $record->created_by)->value('name'), 'created_label' => $record->created_at?->format('d/m/Y H:i'), 'choices' => $choices], 'audit' => $audit, 'openings' => [], 'openingVersions' => []]);
+        $settlements = $type === 'obligation' ? DB::table('finance_transactions')->join('cash_accounts', 'cash_accounts.id', '=', 'finance_transactions.cash_account_id')->join('users', 'users.id', '=', 'finance_transactions.created_by')->where('finance_obligation_id', $record->id)->orderByDesc('occurred_date')->orderByDesc('finance_transactions.id')->get(['finance_transactions.uuid as id', 'occurred_date as date', 'cash_accounts.name as account', 'amount', 'kind', 'users.name as actor', 'voided_at'])->map(fn ($row) => [...(array) $row, 'amount' => (string) $row->amount]) : collect();
+        $financial = $type === 'obligation' ? $report->obligations(today()->format('Y-m-d'))->firstWhere('id', $record->uuid) : null;
+
+        return inertia('finance/form', ['settlements' => $settlements, 'financial' => $financial, 'submissionId' => (string) Str::uuid(), 'record' => ['id' => $record->uuid, 'type' => $type, 'values' => $record->toArray(), 'author' => DB::table('users')->where('id', $record->created_by)->value('name'), 'created_label' => $record->created_at?->format('d/m/Y H:i'), 'choices' => $choices], 'audit' => $audit, 'openings' => [], 'openingVersions' => []]);
     }
 
     public function evidence(string $kind, string $uuid): BinaryFileResponse
