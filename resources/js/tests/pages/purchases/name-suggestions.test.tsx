@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { NameSuggestions } from '@/pages/purchases/name-suggestions';
 import { Autocomplete, AutocompleteInput } from '@/components/ui/autocomplete';
 import { Button } from '@/components/ui/button';
+import type { Option } from '@/pages/purchases/types';
 import type { OptionPage } from '@/lib/remote-options';
 import { loadRemoteOptions } from '@/lib/remote-options';
 
@@ -48,6 +49,7 @@ function nodes(tree: ReactNode): Node[] {
     return [tree as Node, ...nodes((tree as Node).props.children)];
 }
 let value = '';
+let selected: Option | null | undefined = null;
 function render() {
     hooks.index = 0;
     const tree = NameSuggestions({
@@ -55,8 +57,9 @@ function render() {
         label: 'Nama penjual',
         kind: 'sellers',
         value,
-        onChange: (next) => {
+        onChange: (next, option) => {
             value = next;
+            selected = option;
         },
     });
     hooks.effects.splice(0).forEach((effect) => effect());
@@ -91,6 +94,7 @@ beforeEach(() => {
     hooks.effects = [];
     hooks.cleanups = [];
     value = '';
+    selected = null;
     vi.resetAllMocks();
     vi.useFakeTimers();
 });
@@ -167,4 +171,16 @@ it('keeps searching while an empty dropdown is hidden and enables clearing typed
     tree = render();
     expect(nodes(tree).find((node) => node.type === AutocompleteInput)?.props.showClear).toBe(false);
     expect(value).toBe('');
+});
+
+it('distinguishes choosing an existing seller from typing the same name and clears selection on edits', async () => {
+    vi.mocked(loadRemoteOptions).mockResolvedValue(page(['Ucok']));
+    let tree = await search('Ucok');
+    expect(selected).toBeNull();
+    root(tree).props.onValueChange('Ucok', { reason: 'item-press' });
+    expect(selected).toEqual({ id: 'Ucok', name: 'Ucok' });
+    tree = render();
+    root(tree).props.onValueChange('uCoK', { reason: 'input-change' });
+    expect(selected).toBeNull();
+    expect(value).toBe('uCoK');
 });

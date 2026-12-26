@@ -28,7 +28,7 @@ export function NameSuggestions({
     label: string;
     kind: 'sellers' | 'receivers';
     value: string;
-    onChange: (value: string) => void;
+    onChange: (value: string, selected?: Option | null) => void;
     error?: string;
     disabled?: boolean;
 }) {
@@ -116,8 +116,9 @@ export function NameSuggestions({
             <Autocomplete
                 items={items.map((item) => ({ value: item.name, label: item.name }))}
                 value={value}
-                onValueChange={(next) => {
-                    onChange(next);
+                onValueChange={(next, details) => {
+                    const selected = details?.reason === 'item-press' ? items.find((item) => item.name === next) : null;
+                    onChange(next, selected);
                     setOpen(true);
                 }}
                 open={open && items.length > 0}
@@ -165,10 +166,18 @@ export function NameSuggestions({
                         Memuat saran…
                     </p>
                 )}
+                {!busy && !failure && result.query === value && result.page > 0 && items.length === 0 && (
+                    <p className="type-body-sm text-muted-foreground">
+                        Belum ada saran yang sesuai. Nama baru tetap boleh diketik.
+                    </p>
+                )}
                 {failure && (
                     <div className="flex flex-wrap items-center gap-2">
                         <p role="alert" className="type-body-sm text-muted-foreground">
-                            {failure} Nama tetap boleh diketik dan disimpan.
+                            {failure}{' '}
+                            {kind === 'sellers'
+                                ? 'Nama baru tetap boleh diketik. Penjual terdaftar harus dipilih dari saran.'
+                                : 'Nama tetap boleh diketik dan disimpan.'}
                         </p>
                         <Button
                             type="button"

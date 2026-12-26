@@ -11,10 +11,12 @@ use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseAllocation;
 use App\Models\MasterData\PurchaseLine;
+use App\Models\MasterData\Seller;
 use App\Models\MasterData\StockBalance;
 use App\Models\MasterData\StockBatch;
 use App\Models\MasterData\StockMovement;
 use App\Models\MasterData\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +47,7 @@ class SavePurchase
                 throw ValidationException::withMessages(['supplier' => 'Lepaskan pembelian dari pengiriman terlebih dahulu.']);
             }
             $identity = $direct ? [
-                'supplier' => 'direct', 'supplier_name' => $data['supplier_name'], 'receiver_name' => $data['receiver_name'],
+                ...$this->seller($data), 'supplier' => 'direct', 'receiver_name' => $data['receiver_name'],
                 'destination_id' => Location::where('uuid', $data['destination_id'])->lockForUpdate()->firstOrFail()->id,
                 'departure_date' => null, 'letter_classification_id' => null, 'driver_id' => null, 'truck_id' => null,
             ] : $this->trip($data);
@@ -109,7 +111,34 @@ class SavePurchase
             throw ValidationException::withMessages(['truck_id' => 'Pilih lokasi bertipe Truk.']);
         }
 
-        return ['receiver_name' => null, 'supplier' => 'pertamina', 'supplier_name' => null, 'destination_id' => null, 'departure_date' => $data['departure_date'], 'letter_classification_id' => $classification->id, 'driver_id' => $driver->id, 'truck_id' => $truck->id];
+        return ['seller_id' => null, 'receiver_name' => null, 'supplier' => 'pertamina', 'supplier_name' => null, 'destination_id' => null, 'departure_date' => $data['departure_date'], 'letter_classification_id' => $classification->id, 'driver_id' => $driver->id, 'truck_id' => $truck->id];
+    }
+
+    /** @param array<string, mixed> $data
+     * @return array{seller_id: int, supplier_name: string}
+     */
+    private function seller(array $data): array
+    {
+        $name = Str::squish($data['supplier_name']);
+        $key = Seller::normalizeName($name);
+        if ($uuid = $data['seller_id'] ?? null) {
+            $seller = Seller::where('uuid', $uuid)->first();
+            if (! $seller || $seller->normalized_name !== $key) {
+                throw ValidationException::withMessages(['supplier_name' => 'Nama penjual berubah. Pilih kembali penjual dari saran.']);
+            }
+        } else {
+            $existing = Seller::where('normalized_name', $key)->first();
+            if ($existing) {
+                throw ValidationException::withMessages(['supplier_name' => 'Penjual “'.$existing->name.'” sudah terdaftar. Pilih penjual tersebut dari saran.']);
+            }
+            try {
+                $seller = DB::transaction(fn (): Seller => Seller::create(['name' => $name]));
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['supplier_name' => 'Nama penjual sudah terdaftar. Pilih penjual tersebut dari saran.']);
+            }
+        }
+
+        return ['seller_id' => $seller->id, 'supplier_name' => $seller->name];
     }
 
     /** @param array<string,mixed> $line */

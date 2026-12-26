@@ -82,12 +82,15 @@ describe('purchase data before requests', () => {
         expect(validate(PurchaseReceiptSchema, { ...receipt, entries: [entry] }).success).toBe(true);
     });
     it('rejects invalid filters before sending search requests', () => {
-        expect(validate(PurchaseListingSchema, { keyword: 'x'.repeat(101), status: 'draft', period: '' }).success).toBe(
-            false,
-        );
-        expect(validate(PurchaseListingSchema, { keyword: '', status: 'draft', period: '2026-13' }).success).toBe(
-            false,
-        );
+        expect(validate(PurchaseListingSchema, { keyword: 'x'.repeat(101), status: 'draft' }).success).toBe(false);
+        expect(
+            validate(PurchaseListingSchema, {
+                keyword: '',
+                status: 'draft',
+                start_date: '2026-02-30',
+                end_date: '2026-03-01',
+            }).success,
+        ).toBe(false);
     });
 });
 
@@ -129,4 +132,27 @@ it('requires a partner and price for a new loan or an existing loan at the locat
     expect(
         validate(PurchaseSchema, { ...draft, lines: [{ ...line, source: 'loan', partner_id: 'mitra' }] }),
     ).toMatchObject({ success: false, errors: { 'lines.0.loan_id': expect.any(String) } });
+});
+
+const listing = { keyword: '', status: '', seller_id: '', start_date: '', end_date: '' };
+it.each([
+    { start_date: '', end_date: '' },
+    { start_date: '2026-12-01', end_date: '2026-12-01' },
+    { start_date: '2026-12-01', end_date: '2026-12-31' },
+    { seller_id: 'pertamina' },
+    { seller_id: '019b5e44-1234-7123-8123-123456789abc' },
+])('accepts valid purchase filters %o', (change) => {
+    expect(validate(PurchaseListingSchema, { ...listing, ...change }).success).toBe(true);
+});
+it.each([
+    [{ start_date: '2026-12-01' }, 'end_date'],
+    [{ end_date: '2026-12-01' }, 'start_date'],
+    [{ start_date: '2026-12-31', end_date: '2026-12-01' }, 'end_date'],
+    [{ start_date: '2026-02-30', end_date: '2026-03-01' }, 'start_date'],
+    [{ seller_id: 'invalid' }, 'seller_id'],
+] as const)('rejects invalid purchase filters %o', (change, field) => {
+    expect(validate(PurchaseListingSchema, { ...listing, ...change })).toMatchObject({
+        success: false,
+        errors: { [field]: expect.any(String) },
+    });
 });

@@ -3,15 +3,13 @@ import { DirectPurchaseDialog } from './direct-purchase-dialog';
 import { useRef, useState, useEffect } from 'react';
 import { Link, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, FilterHorizontalIcon, PackageOpenIcon, MailsIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, PackageOpenIcon, MailsIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
-import { Select } from '@/components/ui/select';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { PurchaseFilterDialog, type PurchaseFilters, type FilterCallbacks } from './filter-dialog';
 import { Classifications } from './classifications';
 import { DataTableSearch } from '@/components/data-table/search';
 import { DataTableFooter } from '@/components/data-table/footer';
@@ -20,16 +18,18 @@ import { validate } from '@/lib/validation';
 import { PurchaseListingSchema } from '@/schemas/purchase';
 import { index, create, show } from '@/routes/purchases';
 import type { AppLayoutProps } from '@/types/ui';
-import type { PurchaseRecord, Classification } from './types';
-import { statuses, formatDate } from './components';
+import type { PurchaseRecord, Classification, Option } from './types';
+import { formatDate } from './components';
 export default function Purchases({
     resources,
     filters,
     classifications,
     detail = null,
+    selectedSeller = null,
 }: {
     resources: { data: PurchaseRecord[]; meta: PaginationMeta };
-    filters: { keyword?: string; status?: string; period?: string; page?: number; per_page?: number };
+    filters: PurchaseFilters;
+    selectedSeller?: Option | null;
     classifications: Classification[];
     detail?: PurchaseRecord | null;
 }) {
@@ -117,7 +117,6 @@ export default function Purchases({
             </Button>
         );
     const [keyword, setKeyword] = useState(filters.keyword ?? ''),
-        [filterOpen, setFilterOpen] = useState(false),
         [classOpen, setClassOpen] = useState(false),
         [busy, setBusy] = useState(false),
         [error, setError] = useState(''),
@@ -129,12 +128,19 @@ export default function Purchases({
         },
         [],
     );
-    const visit = (next: Record<string, string | number | undefined> = {}) => {
+    const visit = (next: Record<string, string | number | undefined> = {}, callbacks: FilterCallbacks = {}) => {
         if (timer.current) {
             clearTimeout(timer.current);
             timer.current = null;
         }
-        const raw = { keyword, status: filters.status ?? '', period: filters.period ?? '', ...next };
+        const raw = {
+            keyword,
+            status: filters.status ?? '',
+            seller_id: filters.seller_id ?? '',
+            start_date: filters.start_date ?? '',
+            end_date: filters.end_date ?? '',
+            ...next,
+        };
         const parsed = validate(PurchaseListingSchema, raw);
         if (!parsed.success) {
             setError(Object.values(parsed.errors)[0] ?? 'Filter tidak valid.');
@@ -150,13 +156,24 @@ export default function Purchases({
                 ...next,
                 ...parsed.data,
                 status: parsed.data.status || undefined,
-                period: parsed.data.period || undefined,
+                seller_id: parsed.data.seller_id || undefined,
+                start_date: parsed.data.start_date || undefined,
+                end_date: parsed.data.end_date || undefined,
             },
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
                 onStart: () => setBusy(true),
+                onSuccess: callbacks.onSuccess,
+                onError: (errors) => {
+                    if (callbacks.onError) callbacks.onError(errors);
+                    else setError(Object.values(errors)[0] ?? 'Filter tidak valid.');
+                },
+                onHttpException: () => {
+                    setFailure('Daftar gagal dimuat. Silakan coba lagi.');
+                    return false;
+                },
                 onNetworkError: () => {
                     setFailure('Daftar gagal dimuat. Silakan coba lagi.');
                     return false;
@@ -171,7 +188,9 @@ export default function Purchases({
         const p = validate(PurchaseListingSchema, {
             keyword: s,
             status: filters.status ?? '',
-            period: filters.period ?? '',
+            seller_id: filters.seller_id ?? '',
+            start_date: filters.start_date ?? '',
+            end_date: filters.end_date ?? '',
         });
         if (!p.success) {
             setError(Object.values(p.errors)[0] ?? 'Pencarian tidak valid.');
@@ -266,7 +285,7 @@ export default function Purchases({
                         )}
                     </div>
                 </div>
-                <div className="flex flex-col gap-4 md:flex-row md:items-start">
+                <div className="flex items-center gap-4">
                     <DataTableSearch
                         value={keyword}
                         onChange={search}
@@ -279,53 +298,18 @@ export default function Purchases({
                         errorId="purchase-search-error"
                         placeholder="Cari nomor surat jalan atau nama penjual"
                     />
-                    {error && (
-                        <p id="purchase-search-error" role="alert" className="type-body-sm text-destructive">
-                            {error}
-                        </p>
-                    )}
-                    <Button variant="outline" onClick={() => setFilterOpen(!filterOpen)}>
-                        <HugeiconsIcon icon={FilterHorizontalIcon} />
-                        Filter{filters.status || filters.period ? ' aktif' : ''}
-                    </Button>
+                    <PurchaseFilterDialog
+                        filters={filters}
+                        selectedSeller={selectedSeller}
+                        busy={busy}
+                        failure={failure}
+                        applyFilters={(values, callbacks) => visit({ ...values, page: 1 }, callbacks)}
+                    />
                 </div>
-                {filterOpen && (
-                    <Card>
-                        <CardContent className="gap-4">
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <Field>
-                                    <FieldLabel htmlFor="purchase-status">Status pembelian</FieldLabel>
-                                    <Select
-                                        id="purchase-status"
-                                        label="Status pembelian"
-                                        value={filters.status ?? ''}
-                                        options={[
-                                            { value: '', label: 'Semua' },
-                                            ...Object.entries(statuses).map(([value, label]) => ({ value, label })),
-                                        ]}
-                                        onChange={(status) => visit({ status, page: 1 })}
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel htmlFor="purchase-period">Periode pesanan</FieldLabel>
-                                    <Input
-                                        id="purchase-period"
-                                        aria-label="Periode pesanan"
-                                        type="month"
-                                        value={filters.period ?? ''}
-                                        onChange={(e) => visit({ period: e.target.value, page: 1 })}
-                                    />
-                                </Field>
-                            </div>
-                            <Button
-                                variant="warning"
-                                className="self-start"
-                                onClick={() => visit({ status: '', period: '', page: 1 })}
-                            >
-                                Bersihkan filter
-                            </Button>
-                        </CardContent>
-                    </Card>
+                {error && (
+                    <p id="purchase-search-error" role="alert" className="type-body-sm text-destructive">
+                        {error}
+                    </p>
                 )}
                 {failure && (
                     <div role="alert" className="flex flex-wrap items-center gap-4">
@@ -346,7 +330,11 @@ export default function Purchases({
                                     <HugeiconsIcon icon={PackageOpenIcon} />
                                 </EmptyMedia>
                                 <EmptyDescription>
-                                    {keyword || filters.status || filters.period
+                                    {keyword ||
+                                    filters.status ||
+                                    filters.seller_id ||
+                                    filters.start_date ||
+                                    filters.end_date
                                         ? 'Tidak ada pembelian yang sesuai pencarian atau filter.'
                                         : 'Belum ada pembelian. Tambahkan pembelian pertama.'}
                                 </EmptyDescription>

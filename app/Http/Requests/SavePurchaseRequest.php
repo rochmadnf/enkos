@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
 use SanderMuller\FluentValidation\FluentRule;
 use SanderMuller\FluentValidation\HasFluentRules;
@@ -10,6 +11,13 @@ use SanderMuller\FluentValidation\HasFluentRules;
 class SavePurchaseRequest extends FormRequest
 {
     use HasFluentRules;
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('supplier_name'))) {
+            $this->merge(['supplier_name' => Str::squish($this->input('supplier_name'))]);
+        }
+    }
 
     public function authorize(): bool
     {
@@ -24,6 +32,7 @@ class SavePurchaseRequest extends FormRequest
         return [
             'supplier' => FluentRule::string('Penjual')->sometimes()->in(['direct', 'pertamina']),
             'supplier_name' => FluentRule::string('Nama penjual')->excludeIf(! $direct)->required()->max(255),
+            'seller_id' => FluentRule::uuid('Penjual')->excludeIf(! $direct)->nullable()->exists('sellers', 'uuid'),
             'receiver_name' => FluentRule::string('Nama penerima')->excludeIf(! $direct)->required()->max(255),
             'destination_id' => FluentRule::uuid('Lokasi penerimaan')->excludeIf(! $direct)->required()->exists('locations', 'uuid'),
             'lines' => FluentRule::array(label: 'Rincian produk')->required()->list()->min(1)->max(100),

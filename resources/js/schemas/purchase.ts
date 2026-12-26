@@ -1,3 +1,4 @@
+import { parseIsoDate } from '@/lib/date-input';
 import * as v from 'valibot';
 const required = (label: string) => v.pipe(v.string(), v.trim(), v.nonEmpty(`${label} wajib diisi.`));
 const quantity = (label: string) =>
@@ -25,6 +26,7 @@ export const purchaseSchema = (direct: boolean) =>
     v.pipe(
         v.object({
             supplier: v.optional(v.picklist(['pertamina', 'direct'])),
+            seller_id: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid('Penjual tidak valid.'))])),
             supplier_name: direct
                 ? v.pipe(required('Nama penjual'), v.maxLength(255, 'Nama penjual maksimal 255 karakter.'))
                 : v.optional(v.string()),
@@ -188,12 +190,47 @@ export const PurchaseReceiptSchema = v.object({
         v.maxLength(300, 'Rincian penerimaan maksimal 300.'),
     ),
 });
-export const PurchaseListingSchema = v.object({
+const PurchaseListingFields = v.object({
     keyword: v.pipe(v.string(), v.maxLength(100, 'Pencarian maksimal 100 karakter.')),
     status: v.picklist(['', 'draft', 'transit', 'received', 'closed']),
-    period: v.pipe(v.string(), v.regex(/^(?:\d{4}-(?:0[1-9]|1[0-2]))?$/, 'Periode tidak valid.')),
+    seller_id: v.optional(
+        v.union([v.literal(''), v.literal('pertamina'), v.pipe(v.string(), v.uuid('Penjual tidak valid.'))]),
+        '',
+    ),
+    start_date: v.optional(
+        v.pipe(
+            v.string(),
+            v.check((value) => value === '' || !!parseIsoDate(value), 'Tanggal mulai tidak valid.'),
+        ),
+        '',
+    ),
+    end_date: v.optional(
+        v.pipe(
+            v.string(),
+            v.check((value) => value === '' || !!parseIsoDate(value), 'Tanggal akhir tidak valid.'),
+        ),
+        '',
+    ),
 });
-export const LetterClassificationListingSchema = v.object({ keyword: PurchaseListingSchema.entries.keyword });
+export const PurchaseListingSchema = v.pipe(
+    PurchaseListingFields,
+    v.forward(
+        v.check((data) => !data.end_date || !!data.start_date, 'Tanggal mulai wajib diisi bersama tanggal akhir.'),
+        ['start_date'],
+    ),
+    v.forward(
+        v.check((data) => !data.start_date || !!data.end_date, 'Tanggal akhir wajib diisi bersama tanggal mulai.'),
+        ['end_date'],
+    ),
+    v.forward(
+        v.check(
+            (data) => !data.start_date || !data.end_date || data.end_date >= data.start_date,
+            'Tanggal akhir harus sama dengan atau setelah tanggal mulai.',
+        ),
+        ['end_date'],
+    ),
+);
+export const LetterClassificationListingSchema = v.object({ keyword: PurchaseListingFields.entries.keyword });
 export const LetterClassificationSchema = v.object({
     code: v.pipe(
         required('Kode klasifikasi'),

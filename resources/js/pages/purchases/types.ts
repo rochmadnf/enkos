@@ -36,6 +36,7 @@ export type PurchaseRecord = {
     id: string;
     supplier?: 'direct' | 'pertamina';
     supplier_name?: string | null;
+    seller?: Option | null;
     receiver_name?: string | null;
     destination?: Option | null;
     order_date: string;

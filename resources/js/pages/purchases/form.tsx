@@ -50,6 +50,7 @@ export default function PurchaseForm({
     const { form, submit } = useValibotForm(schema, {
         supplier: record?.supplier ?? 'pertamina',
         supplier_name: record?.supplier_name ?? '',
+        seller_id: record?.seller?.id ?? '',
         receiver_name: record?.receiver_name ?? '',
         destination_id: record?.destination?.id ?? '',
         submission_id: submissionId,
@@ -250,7 +251,10 @@ export default function PurchaseForm({
                                                 id="supplier_name"
                                                 kind="sellers"
                                                 value={form.data.supplier_name ?? ''}
-                                                onChange={(value) => form.setData('supplier_name', value)}
+                                                onChange={(value, selected) => {
+                                                    form.setData('supplier_name', value);
+                                                    form.setData('seller_id', selected?.id ?? '');
+                                                }}
                                                 disabled={form.processing}
                                                 label="Nama penjual"
                                                 error={errors.supplier_name}
