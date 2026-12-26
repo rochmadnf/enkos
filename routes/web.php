@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessUnavailableController;
 use App\Http\Controllers\ApplicationSettingController;
 use App\Http\Controllers\CashAccountController;
+use App\Http\Controllers\CredentialController;
 use App\Http\Controllers\CylinderLoanController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOfflineController;
@@ -134,6 +135,9 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::put('/products/{product}/opening-stock', [OpeningStockController::class, 'update'])->name('products.opening-stock.update');
         Route::post('/products/{product}/opening-stock/approve', [OpeningStockController::class, 'approve'])->name('products.opening-stock.approve');
     });
+    Route::get('/credentials', [CredentialController::class, 'edit'])->name('credentials.edit');
+    Route::patch('/credentials/identity', [CredentialController::class, 'updateIdentity'])->name('credentials.identity.update');
+    Route::put('/credentials/password', [CredentialController::class, 'updatePassword'])->name('credentials.password.update')->middleware('throttle:6,1');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');

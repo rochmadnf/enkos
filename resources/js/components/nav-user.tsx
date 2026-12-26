@@ -9,10 +9,11 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { logout } from '@/routes';
+import { edit as editCredentials } from '@/routes/credentials';
 import { edit as editProfile } from '@/actions/App/Http/Controllers/ProfileController';
 import { useSidebar } from '@/components/ui/sidebar';
 import type { User } from '@/types/auth';
-import { Logout01Icon, MoreVerticalCircle01Icon, UserCircleIcon } from '@hugeicons/core-free-icons';
+import { AuthorizedIcon, Logout01Icon, MoreVerticalCircle01Icon, UserCircleIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -81,6 +82,11 @@ export function NavUser() {
                     <HugeiconsIcon icon={UserCircleIcon} aria-hidden="true" />
                     Profil Saya
                 </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href={editCredentials()} />} nativeButton={false} className="min-h-11">
+                    <HugeiconsIcon icon={AuthorizedIcon} aria-hidden="true" />
+                    Kredensial
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant="destructive"
                     disabled={processing}
