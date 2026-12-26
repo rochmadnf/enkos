@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CylinderLoanRequest;
 use App\Support\CylinderLoans;
+use App\Support\PurchaseStock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,10 @@ class CylinderLoanController extends Controller
                     $query->orWhere('o.uuid', $data['purchase_id']);
                 }
             });
+        if (isset($data['departure_date'], $data['product_id'], $data['location_id'])) {
+            $eligible = PurchaseStock::loans($data['product_id'], $data['location_id'], $data['departure_date'])->select('l.id');
+            $loans->whereIn('l.id', $eligible);
+        }
         if ($request->boolean('missing')) {
             $loans->whereNull('l.price');
         }

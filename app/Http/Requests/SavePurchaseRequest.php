@@ -53,6 +53,8 @@ class SavePurchaseRequest extends FormRequest
             'lines.*.empty' => FluentRule::integer('Jumlah tabung kosong')->required()->min(0)->max(1000000000),
             'lines.*.damaged' => FluentRule::integer('Jumlah bocor untuk diganti')->requiredIf(! $direct)->min(0)->max(1000000000),
             'lines.*.added' => FluentRule::integer($direct ? 'Jumlah tabung isi' : 'Jumlah tabung dan gas baru')->required()->min(0)->max(1000000000),
+            'lines.*.refill_unit_capital' => FluentRule::integer('Modal refill per tabung')->excludeIf($direct)->prohibitedIf($hideCapital)->nullable()->min(0)->max(999999999999),
+            'lines.*.new_unit_capital' => FluentRule::integer('Modal tabung dan gas per tabung')->excludeIf($direct)->prohibitedIf($hideCapital)->nullable()->min(0)->max(999999999999),
             'lines.*.capital' => FluentRule::integer('Total modal barang')->prohibitedIf($hideCapital)->min(0)->max(999999999999),
         ];
     }

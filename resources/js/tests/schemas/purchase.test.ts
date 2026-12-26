@@ -156,3 +156,60 @@ it.each([
         errors: { [field]: expect.any(String) },
     });
 });
+
+it('requires unit capital for new paid types and preserves unchanged legacy totals', () => {
+    const schema = purchaseSchema(false, true);
+    expect(validate(schema, draft)).toMatchObject({
+        success: false,
+        errors: { 'lines.0.refill_unit_capital': expect.any(String), 'lines.0.new_unit_capital': expect.any(String) },
+    });
+    expect(validate(schema, { ...draft, lines: [{ ...line, legacy_capital: true }] }).success).toBe(true);
+    expect(
+        validate(schema, { ...draft, lines: [{ ...line, refill_unit_capital: '150000', new_unit_capital: '500000' }] })
+            .success,
+    ).toBe(true);
+    expect(validate(schema, { ...draft, lines: [{ ...line, empty: '0', added: '0', damaged: '1' }] }).success).toBe(
+        true,
+    );
+});
+it('validates stock limits and keeps new loan cylinders exempt from origin stock', () => {
+    expect(
+        validate(PurchaseSchema, { ...draft, lines: [{ ...line, empty_limit: 180, damaged_limit: 1 }] }).success,
+    ).toBe(true);
+    expect(validate(PurchaseSchema, { ...draft, lines: [{ ...line, empty_limit: 179 }] })).toMatchObject({
+        success: false,
+        errors: { 'lines.0.empty': expect.any(String) },
+    });
+    expect(validate(PurchaseSchema, { ...draft, lines: [{ ...line, damaged_limit: 0 }] })).toMatchObject({
+        success: false,
+        errors: { 'lines.0.damaged': expect.any(String) },
+    });
+    expect(
+        validate(PurchaseSchema, {
+            ...draft,
+            lines: [
+                { ...line, source: 'new_loan', partner_id: 'mitra', price: '15000', damaged: '0', origin_id: null },
+            ],
+        }).success,
+    ).toBe(true);
+});
+it('rejects a total capital beyond the supported amount before submission', () => {
+    expect(
+        validate(purchaseSchema(false, true), {
+            ...draft,
+            lines: [{ ...line, refill_unit_capital: '999999999999', new_unit_capital: '0' }],
+        }),
+    ).toMatchObject({ success: false, errors: { 'lines.0.refill_unit_capital': 'Total modal barang terlalu besar.' } });
+});
+
+it.each([{ refill_unit_capital: 'abc' }, { empty: 'abc' }, { new_unit_capital: '1.5' }])(
+    'reports malformed quantities and unit capital without interrupting validation %o',
+    (patch) => {
+        expect(
+            validate(purchaseSchema(false, true), {
+                ...draft,
+                lines: [{ ...line, refill_unit_capital: '150000', new_unit_capital: '500000', ...patch }],
+            }).success,
+        ).toBe(false);
+    },
+);

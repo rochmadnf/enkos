@@ -81,16 +81,49 @@ class SavePurchase
                 $productId = $products[$line['product_id']];
                 $originId = $direct || ! $origin ? null : $locations[$origin];
                 $loanId = $source === 'own' ? null : $this->loan($purchase, $previous, $line, $i, $productId, $originId);
-                $purchase->lines()->create([
+                $refillUnit = null;
+                $newUnit = null;
+                $unitCapitalPending = false;
+                $capital = $direct ? $emptyCapital + $filledCapital : (int) ($previous?->capital ?? 0);
+                if (! $direct) {
+                    $unchanged = $sameProduct && $previous->empty === (int) $line['empty'] && $previous->damaged === (int) $line['damaged'] && $previous->added === (int) $line['added'];
+                    foreach (['empty' => 'refill_unit_capital', 'added' => 'new_unit_capital'] as $quantity => $field) {
+                        $unit = $financial ? ($line[$field] ?? ($unchanged ? $previous?->$field : null)) : ($unchanged ? $previous?->$field : null);
+                        if ((int) $line[$quantity] === 0) {
+                            $unit = 0;
+                        }
+                        if ($financial && $unit === null && (! $unchanged || $previous?->unit_capital_pending)) {
+                            throw ValidationException::withMessages(["lines.$i.$field" => 'Rincikan modal per tabung setelah mengubah jumlah atau jenis pengisian.']);
+                        }
+                        if ($field === 'refill_unit_capital') {
+                            $refillUnit = $unit;
+                        } else {
+                            $newUnit = $unit;
+                        }
+                    }
+                    $unitCapitalPending = ($previous?->unit_capital_pending || ! $unchanged) && ($refillUnit === null || $newUnit === null);
+                    if ($refillUnit !== null && $newUnit !== null) {
+                        $total = (int) $line['empty'] * (int) $refillUnit + (int) $line['added'] * (int) $newUnit;
+                        if ($total > 999999999999) {
+                            throw ValidationException::withMessages(["lines.$i.refill_unit_capital" => 'Total modal barang terlalu besar.']);
+                        }
+                        $capital = $total;
+                    }
+                }
+                $purchase->lines()->create(['unit_capital_pending' => $unitCapitalPending, 'refill_unit_capital' => $refillUnit, 'new_unit_capital' => $newUnit,
                     'uuid' => $line['id'], 'product_id' => $productId, 'origin_id' => $originId,
                     'source' => $source, 'cylinder_loan_id' => $loanId,
                     'empty' => (int) $line['empty'], 'damaged' => (int) ($line['damaged'] ?? 0), 'added' => (int) $line['added'],
                     'empty_capital' => $emptyCapital, 'filled_capital' => $filledCapital,
-                    'capital' => $direct ? $emptyCapital + $filledCapital : ($financial ? (int) ($line['capital'] ?? 0) : (int) ($previous?->capital ?? 0)),
+                    'capital' => $capital,
                 ]);
             }
             DB::table('cylinder_loans')->where('purchase_id', $purchase->id)->where('active', false)
                 ->whereNotIn('id', $purchase->lines()->whereNotNull('cylinder_loan_id')->select('cylinder_loan_id'))->delete();
+
+            if (! $direct) {
+                PurchaseStock::validate($purchase);
+            }
 
             return $purchase->refresh();
         }, attempts: 3);
@@ -102,7 +135,7 @@ class SavePurchase
     private function trip(array $data): array
     {
         $classification = LetterClassification::where('uuid', $data['classification_id'])->lockForUpdate()->firstOrFail();
-        $driver = Employee::where('uuid', $data['driver_id'])->where('is_active', true)->lockForUpdate()->first();
+        $driver = Employee::purchaseDrivers()->where('uuid', $data['driver_id'])->lockForUpdate()->first();
         if (! $driver) {
             throw ValidationException::withMessages(['driver_id' => 'Pilih supir yang masih aktif.']);
         }
@@ -239,7 +272,7 @@ class SavePurchase
             if ($purchase->departure_date->isFuture()) {
                 throw ValidationException::withMessages(['departure_date' => 'Keberangkatan tidak boleh disahkan sebelum tanggal berangkat.']);
             }
-            if (! Employee::whereKey($purchase->driver_id)->where('is_active', true)->lockForUpdate()->first() || ! Location::whereKey($purchase->truck_id)->where('type', 'truck')->lockForUpdate()->first()) {
+            if (! Employee::purchaseDrivers()->whereKey($purchase->driver_id)->lockForUpdate()->first() || ! Location::whereKey($purchase->truck_id)->where('type', 'truck')->lockForUpdate()->first()) {
                 throw ValidationException::withMessages(['driver_id' => 'Supir atau truk tidak lagi tersedia.']);
             }
             $lines = $purchase->lines()->orderBy('id')->get();
@@ -247,7 +280,11 @@ class SavePurchase
                 throw ValidationException::withMessages(['lines' => 'Isi minimal satu rincian produk.']);
             }
             Product::whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
+            PurchaseStock::validate($purchase);
             foreach ($lines as $index => $line) {
+                if ($line->unit_capital_pending) {
+                    throw ValidationException::withMessages(["lines.$index.".($line->empty && $line->refill_unit_capital === null ? 'refill_unit_capital' : 'new_unit_capital') => 'Rincikan modal per tabung sebelum mengesahkan pembelian.']);
+                }
                 $owner = $line->cylinder_loan_id ? $this->loadBorrowed($purchase, $line, $actor, $index) : null;
                 foreach (['empty', 'damaged'] as $condition) {
                     if ($condition === 'empty' && $line->source === 'new_loan') {
@@ -257,7 +294,7 @@ class SavePurchase
                     if (! $remaining) {
                         continue;
                     }
-                    $balances = StockBalance::with('batch')->where('location_id', $line->origin_id)->where('condition', $condition)->where('whereabouts', 'location')->where('quantity', '>', 0)->where('stock_batches.product_id', $line->product_id)
+                    $balances = StockBalance::with('batch')->where('location_id', $line->origin_id)->where('condition', $condition)->where('whereabouts', 'location')->where('quantity', '>', 0)->where('stock_batches.product_id', $line->product_id)->where(fn ($batches) => $batches->whereNull('stock_batches.owner_partner_id')->orWhere('stock_batches.received_date', '<=', $purchase->departure_date->toDateString()))
                         ->where('stock_batches.owner_partner_id', $condition === 'empty' ? $owner : null)
                         ->where('stock_batches.cylinder_loan_id', $condition === 'empty' ? $line->cylinder_loan_id : null)->join('stock_batches', 'stock_batches.id', '=', 'stock_balances.stock_batch_id')->orderBy('stock_batches.received_date')->orderBy('stock_batches.id')->select('stock_balances.*')->lockForUpdate()->get();
                     foreach ($balances as $balance) {

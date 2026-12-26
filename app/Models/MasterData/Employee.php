@@ -5,6 +5,7 @@ namespace App\Models\MasterData;
 use App\Enums\EmergencyRelationshipEnum;
 use App\Enums\ReligionEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,13 @@ class Employee extends Model
     {
         return ['religion' => ReligionEnum::class, 'emergency_relationship' => EmergencyRelationshipEnum::class,
             'birth_date' => 'date:Y-m-d', 'start_date' => 'date:Y-m-d', 'end_date' => 'date:Y-m-d', 'is_active' => 'boolean'];
+    }
+
+    public function scopePurchaseDrivers(Builder $query): void
+    {
+        $query->where('is_active', true)
+            ->whereHas('jobPosition', fn ($position) => $position->where('name', 'Sopir')->where('is_active', true))
+            ->whereHas('user', fn ($user) => $user->where('is_active', true)->permission('deliveries.tasks'));
     }
 
     public function location(): BelongsTo

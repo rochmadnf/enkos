@@ -27,6 +27,7 @@ class CylinderLoanRequest extends FormRequest
     {
         if ($this->routeIs('cylinder-loans.options')) {
             return [
+                'departure_date' => FluentRule::date('Rencana berangkat')->nullable()->format('Y-m-d'),
                 'missing' => FluentRule::boolean('Harga belum lengkap')->sometimes(),
                 'product_id' => FluentRule::uuid('Produk')->nullable(),
                 'partner_id' => FluentRule::uuid('Mitra')->nullable(),

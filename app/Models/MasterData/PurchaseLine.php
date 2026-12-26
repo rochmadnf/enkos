@@ -8,10 +8,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['source', 'cylinder_loan_id', 'filled_capital', 'empty_capital', 'uuid', 'purchase_id', 'product_id', 'origin_id', 'empty', 'damaged', 'added', 'capital'])]
+#[Fillable(['unit_capital_pending', 'refill_unit_capital', 'new_unit_capital', 'source', 'cylinder_loan_id', 'filled_capital', 'empty_capital', 'uuid', 'purchase_id', 'product_id', 'origin_id', 'empty', 'damaged', 'added', 'capital'])]
 class PurchaseLine extends Model
 {
     use HasUuids;
+
+    protected function casts(): array
+    {
+        return ['unit_capital_pending' => 'boolean'];
+    }
 
     public function uniqueIds(): array
     {

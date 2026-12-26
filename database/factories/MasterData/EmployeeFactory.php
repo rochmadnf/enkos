@@ -4,6 +4,7 @@ namespace Database\Factories\MasterData;
 
 use App\Enums\EmergencyRelationshipEnum;
 use App\Enums\ReligionEnum;
+use App\Models\MasterData\Employee;
 use App\Models\MasterData\JobPosition;
 use App\Models\MasterData\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -11,6 +12,15 @@ use Illuminate\Support\Facades\DB;
 
 class EmployeeFactory extends Factory
 {
+    public function purchaseDriver(): static
+    {
+        return $this->state(fn (): array => [
+            'job_position_id' => JobPosition::firstOrCreate(['name' => 'Sopir'], ['is_active' => true])->id,
+        ])->afterCreating(function (Employee $employee): void {
+            $employee->user->syncRoles('Supir');
+        });
+    }
+
     public function definition(): array
     {
         $number = DB::transaction(function (): int {

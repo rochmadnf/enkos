@@ -11,6 +11,9 @@ export type PurchaseLine = {
     partner?: Option;
     loan?: Option;
     price?: number | null;
+    unit_capital_pending?: boolean;
+    refill_unit_capital?: string | null;
+    new_unit_capital?: string | null;
     empty_capital?: string;
     filled_capital?: string;
     origin: Option | null;

@@ -22,7 +22,7 @@ const date = (label: string) =>
             return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
         }, `${label} tidak valid.`),
     );
-export const purchaseSchema = (direct: boolean) =>
+export const purchaseSchema = (direct: boolean, financial = false) =>
     v.pipe(
         v.object({
             supplier: v.optional(v.picklist(['pertamina', 'direct'])),
@@ -57,8 +57,67 @@ export const purchaseSchema = (direct: boolean) =>
                             empty: quantity('Jumlah kosong'),
                             damaged: quantity('Jumlah bocor'),
                             added: quantity(direct ? 'Jumlah tabung isi' : 'Jumlah tabung baru'),
+                            refill_unit_capital: v.optional(capital('Modal refill per tabung')),
+                            new_unit_capital: v.optional(capital('Modal tabung dan gas per tabung')),
+                            legacy_capital: v.optional(v.boolean()),
+                            empty_limit: v.optional(v.number()),
+                            damaged_limit: v.optional(v.number()),
                             capital: v.optional(capital('Total modal barang')),
                         }),
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    direct ||
+                                    !financial ||
+                                    l.legacy_capital ||
+                                    !Number(l.empty) ||
+                                    l.refill_unit_capital !== undefined,
+                                'Isi modal refill per tabung.',
+                            ),
+                            ['refill_unit_capital'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    direct ||
+                                    !financial ||
+                                    l.legacy_capital ||
+                                    !Number(l.added) ||
+                                    l.new_unit_capital !== undefined,
+                                'Isi modal tabung dan gas per tabung.',
+                            ),
+                            ['new_unit_capital'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) => direct || l.empty_limit === undefined || Number(l.empty) <= l.empty_limit,
+                                'Jumlah melebihi stok kosong yang tersedia untuk sumber ini.',
+                            ),
+                            ['empty'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) => direct || l.damaged_limit === undefined || Number(l.damaged) <= l.damaged_limit,
+                                'Jumlah melebihi stok bocor yang tersedia untuk sumber ini.',
+                            ),
+                            ['damaged'],
+                        ),
+                        v.forward(
+                            v.check(
+                                (l) =>
+                                    direct ||
+                                    l.refill_unit_capital === undefined ||
+                                    l.new_unit_capital === undefined ||
+                                    [l.empty, l.added, l.refill_unit_capital, l.new_unit_capital].some(
+                                        (value) => !/^\d+$/.test(value),
+                                    ) ||
+                                    BigInt(l.empty) * BigInt(l.refill_unit_capital) +
+                                        BigInt(l.added) * BigInt(l.new_unit_capital) <=
+                                        999999999999n,
+                                'Total modal barang terlalu besar.',
+                            ),
+                            ['refill_unit_capital'],
+                        ),
                         v.forward(
                             v.check(
                                 (l) => Number(l.empty) + Number(l.damaged) + Number(l.added) > 0,
@@ -241,4 +300,10 @@ export const LetterClassificationSchema = v.object({
 });
 export const PurchaseResolutionSchema = v.object({
     resolution: v.pipe(required('Catatan tindak lanjut'), v.maxLength(2000, 'Catatan maksimal 2.000 karakter.')),
+});
+
+export const PurchaseSourceQuerySchema = v.object({
+    product_id: v.pipe(v.string(), v.uuid('Pilih produk terlebih dahulu.')),
+    location_id: v.pipe(v.string(), v.uuid('Pilih lokasi asal terlebih dahulu.')),
+    departure_date: date('Rencana berangkat'),
 });

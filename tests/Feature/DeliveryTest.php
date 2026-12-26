@@ -37,7 +37,7 @@ function deliverySetup(): array
     $owner->syncRoles('Owner');
     $user = User::factory()->create();
     $user->syncRoles('Supir');
-    $driver = Employee::factory()->create(['user_id' => $user->id]);
+    $driver = Employee::factory()->purchaseDriver()->create(['user_id' => $user->id]);
     $product = Product::factory()->create();
     $product->prices()->create(['refill_base' => 150000, 'refill_retail' => 160000, 'full_base' => 700000, 'full_retail' => 750000, 'created_by' => $owner->id]);
     $origin = Location::factory()->create(['type' => 'warehouse']);
@@ -160,7 +160,7 @@ it('rolls back all departure stock movements on insufficient inventory', functio
 it('stores combined journey reports and automatically processes them at supplier receipt without duplicate stock', function () {
     $s = deliverySetup();
     $classification = LetterClassification::factory()->create();
-    $purchase = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'empty' => 0, 'damaged' => 0, 'added' => 5, 'capital' => 500000]]]);
+    $purchase = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'empty' => 0, 'damaged' => 0, 'added' => 5, 'refill_unit_capital' => 0, 'new_unit_capital' => 100000, 'capital' => 500000]]]);
     app(SavePurchase::class)->depart($purchase, $s['owner']);
     $s['payload']['purchase_id'] = $purchase->uuid;
     $s['payload']['origin_id'] = null;
@@ -208,7 +208,7 @@ it('shows unvalued exchange stock as unvalued instead of zero capital', function
 function deliveryCombinedConflict(array $s): array
 {
     $classification = LetterClassification::factory()->create();
-    $purchase = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'empty' => 0, 'damaged' => 0, 'added' => 5, 'capital' => 500000]]]);
+    $purchase = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'empty' => 0, 'damaged' => 0, 'added' => 5, 'refill_unit_capital' => 0, 'new_unit_capital' => 100000, 'capital' => 500000]]]);
     app(SavePurchase::class)->depart($purchase, $s['owner']);
     $s['payload']['purchase_id'] = $purchase->uuid;
     $s['payload']['origin_id'] = null;
@@ -286,7 +286,7 @@ it('keeps unknown empty cylinder capital null when that stock is later dispatche
     $batch = StockBatch::whereNotNull('delivery_report_id')->firstOrFail();
     app(SaveDeliveryReturn::class)->save($d, $s['owner'], ['approve' => true, 'entries' => [['batch_id' => $batch->uuid, 'condition' => 'empty', 'location_id' => $s['origin']->uuid, 'filled' => 0, 'empty' => 5, 'damaged' => 0]]]);
     $classification = LetterClassification::factory()->create();
-    $p = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => $s['origin']->uuid, 'empty' => 5, 'damaged' => 0, 'added' => 0, 'capital' => 500000]]]);
+    $p = app(SavePurchase::class)->draft(null, $s['owner'], ['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => $classification->uuid, 'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid, 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => $s['origin']->uuid, 'empty' => 5, 'damaged' => 0, 'added' => 0, 'refill_unit_capital' => 100000, 'new_unit_capital' => 0, 'capital' => 500000]]]);
     app(SavePurchase::class)->depart($p, $s['owner']);
     expect($p->lines->first()->allocations->first()->capital)->toBeNull();
     expect($batch->fresh()->empty_capital)->toBeNull();
@@ -427,7 +427,7 @@ it('links a draft purchase loan and waits for its actual receipt before owner ap
     $purchase = app(SavePurchase::class)->draft(null, $s['owner'], [
         'submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-22', 'departure_date' => '2026-12-22', 'classification_id' => LetterClassification::factory()->create()->uuid,
         'driver_id' => $s['driver']->uuid, 'truck_id' => $s['truck']->uuid,
-        'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'source' => 'new_loan', 'partner_id' => $s['partner']->uuid, 'price' => 125000, 'empty' => 5, 'damaged' => 0, 'added' => 0, 'capital' => 500000]],
+        'lines' => [['id' => (string) Str::uuid(), 'product_id' => $s['product']->uuid, 'origin_id' => null, 'source' => 'new_loan', 'partner_id' => $s['partner']->uuid, 'price' => 125000, 'empty' => 5, 'damaged' => 0, 'added' => 0, 'refill_unit_capital' => 100000, 'new_unit_capital' => 0, 'capital' => 500000]],
     ]);
     $loan = DB::table('cylinder_loans')->where('purchase_id', $purchase->id)->sole();
     $s['payload']['purchase_id'] = $purchase->uuid;

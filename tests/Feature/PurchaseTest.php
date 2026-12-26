@@ -36,7 +36,7 @@ function purchaseActor(string $role = 'Owner'): User
 /** @return array<string,mixed> */
 function purchasePayload(Product $product, Location $origin, array $overrides = []): array
 {
-    return array_replace(['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-01', 'departure_date' => '2026-12-02', 'classification_id' => LetterClassification::factory()->create(['code' => fake()->unique()->numerify('###')])->uuid, 'driver_id' => Employee::factory()->create()->uuid, 'truck_id' => Location::factory()->create(['type' => 'truck'])->uuid, 'note' => 'Pesanan contoh', 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'origin_id' => $origin->uuid, 'empty' => 5, 'damaged' => 1, 'added' => 2, 'capital' => 9000]]], $overrides);
+    return array_replace(['submission_id' => (string) Str::uuid(), 'order_date' => '2026-12-01', 'departure_date' => '2026-12-02', 'classification_id' => LetterClassification::factory()->create(['code' => fake()->unique()->numerify('###')])->uuid, 'driver_id' => Employee::factory()->purchaseDriver()->create()->uuid, 'truck_id' => Location::factory()->create(['type' => 'truck'])->uuid, 'note' => 'Pesanan contoh', 'lines' => [['id' => (string) Str::uuid(), 'product_id' => $product->uuid, 'origin_id' => $origin->uuid, 'empty' => 5, 'damaged' => 1, 'added' => 2, 'refill_unit_capital' => 1000, 'new_unit_capital' => 2000, 'capital' => 9000]]], $overrides);
 }
 function purchaseOpening(Product $product, Location $origin, User $actor): void
 {
@@ -99,13 +99,15 @@ it('saves a draft once without reserving stock or issuing a number', function ()
     $actor = purchaseActor();
     $product = Product::factory()->create();
     $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
     $data = purchasePayload($product, $origin);
-    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
     $p = Purchase::firstOrFail();
     $this->post(route('purchases.store'), $data)->assertRedirect(route('purchases.show', $p));
     $this->assertDatabaseCount('purchases', 1);
     $this->assertDatabaseCount('purchase_lines', 1);
-    $this->assertDatabaseCount('stock_movements', 0);
+    $this->assertDatabaseCount('stock_movements', 3);
+    expect((int) StockBalance::sum('quantity'))->toBe(7);
     expect($p->number)->toBeNull();
     $this->get(route('purchases.edit', $p))->assertInertia(fn (Assert $page) => $page->missing('record.reference')->where('record.lines.0.capital', '9000'));
 });
@@ -148,9 +150,9 @@ it('rolls back all allocations and numbering when departure stock is insufficien
     $origin = Location::factory()->create();
     purchaseOpening($product, $origin, $actor);
     $data = purchasePayload($product, $origin);
-    $data['lines'][0]['empty'] = 7;
-    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
+    $this->actingAs($actor)->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
     $p = Purchase::firstOrFail();
+    $p->lines()->firstOrFail()->forceFill(['empty' => 7])->save();
     $this->post(route('purchases.depart', $p))->assertInvalid();
     expect($p->fresh()->number)->toBeNull();
     $this->assertDatabaseCount('purchase_allocations', 0);
@@ -352,7 +354,7 @@ it('preserves exact source capital across free replacements from multiple FIFO b
         ['location_id' => $origin->uuid, 'received_date' => '2026-11-02', 'filled' => 0, 'empty' => 0, 'damaged' => 1, 'filled_capital' => 0, 'empty_capital' => 0, 'damaged_capital' => 999],
     ]]);
     $data = purchasePayload($product, $origin, ['approve' => true]);
-    $data['lines'][0] = [...$data['lines'][0], 'empty' => 0, 'damaged' => 3, 'added' => 0, 'capital' => 0];
+    $data['lines'][0] = [...$data['lines'][0], 'empty' => 0, 'damaged' => 3, 'added' => 0, 'refill_unit_capital' => 0, 'new_unit_capital' => 0, 'capital' => 0];
     $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
     $p = Purchase::firstOrFail();
     $line = $p->lines()->first();
@@ -381,6 +383,7 @@ it('keeps used classification codes immutable and allows owner updates to their 
     $this->post(route('purchases.classifications.store'), ['code' => 'PEMB-001', 'name' => 'Kode duplikat'])->assertInvalid('code');
     $product = Product::factory()->create();
     $origin = Location::factory()->create();
+    purchaseOpening($product, $origin, $actor);
     $data = purchasePayload($product, $origin);
     $this->actingAs($actor)->post(route('purchases.store'), $data)->assertRedirect();
     $c = LetterClassification::where('uuid', $data['classification_id'])->firstOrFail();

@@ -25,6 +25,9 @@ class PurchaseListingRequest extends ListingRequest
     public function rules(): array
     {
         return [
+            'product_id' => FluentRule::uuid('Produk')->nullable()->requiredIf('kind', 'loan_partners', 'availability'),
+            'location_id' => FluentRule::uuid('Lokasi asal')->nullable()->requiredIf('kind', 'loan_partners', 'availability'),
+            'departure_date' => FluentRule::date('Rencana berangkat')->nullable()->requiredIf('kind', 'loan_partners', 'availability')->format('Y-m-d'),
             'detail' => FluentRule::uuid('Detail pembelian')->nullable(),
             'keyword' => FluentRule::string('Pencarian')->nullable()->max(in_array($this->input('kind'), ['sellers', 'seller_filters', 'receivers'], true) ? 255 : 100),
             'page' => FluentRule::integer('Halaman')->nullable()->min(1),
@@ -34,7 +37,7 @@ class PurchaseListingRequest extends ListingRequest
             'start_date' => FluentRule::date('Tanggal mulai')->nullable()->requiredWith('end_date')->format('Y-m-d'),
             'end_date' => FluentRule::date('Tanggal akhir')->nullable()->requiredWith('start_date')->format('Y-m-d')->afterOrEqual('start_date'),
             'seller_id' => FluentRule::string('Penjual')->nullable()->when($this->input('seller_id') !== 'pertamina', fn ($rule) => $rule->uuid()->exists('sellers', 'uuid')),
-            'kind' => FluentRule::string('Jenis pilihan')->nullable()->in(['partners', 'products', 'locations', 'drivers', 'trucks', 'classifications', 'sellers', 'seller_filters', 'receivers']),
+            'kind' => FluentRule::string('Jenis pilihan')->nullable()->in(['partners', 'products', 'locations', 'drivers', 'trucks', 'classifications', 'sellers', 'seller_filters', 'receivers', 'loan_partners', 'availability']),
         ];
     }
 

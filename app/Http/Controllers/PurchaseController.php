@@ -16,6 +16,7 @@ use App\Models\MasterData\Product;
 use App\Models\MasterData\Purchase;
 use App\Models\MasterData\PurchaseReceiptEntry;
 use App\Models\MasterData\Seller;
+use App\Support\PurchaseStock;
 use App\Support\SavePurchase;
 use App\Support\SavePurchaseReceipt;
 use Illuminate\Http\JsonResponse;
@@ -237,8 +238,22 @@ class PurchaseController extends Controller
             return JsonResource::collection($sellers->orderBy('normalized_name')->paginate(20)
                 ->through(fn (Seller $seller): array => ['id' => $seller->uuid, 'name' => $seller->name]));
         }
+        if ($kind === 'availability') {
+            $product = Product::where('uuid', $request->validated('product_id'))->firstOrFail();
+            $location = Location::where('uuid', $request->validated('location_id'))->firstOrFail();
+
+            return response()->json(['data' => [['id' => $product->uuid, 'name' => $product->name, ...PurchaseStock::available($product->id, $location->id, $request->validated('departure_date'))]]])->header('Cache-Control', 'private, no-store');
+        }
+        if ($kind === 'loan_partners') {
+            $loans = PurchaseStock::loans($request->validated('product_id'), $request->validated('location_id'), $request->validated('departure_date'));
+            if ($keyword = $request->validated('keyword')) {
+                $loans->where('m.name', 'like', '%'.$keyword.'%');
+            }
+
+            return JsonResource::collection($loans->select('m.uuid as id', 'm.name')->distinct()->orderBy('m.name')->orderBy('m.uuid')->paginate(20)->through(fn ($partner): array => ['id' => $partner->id, 'name' => $partner->name]));
+        }
         $query = match ($kind) {
-            'partners' => Partner::where('is_active', true), 'products' => Product::query(), 'drivers' => Employee::where('is_active', true), 'receivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
+            'partners' => Partner::where('is_active', true), 'products' => Product::query(), 'drivers' => Employee::purchaseDrivers(), 'receivers' => Employee::where('is_active', true), 'trucks' => Location::where('type', 'truck'), 'classifications' => LetterClassification::query(), default => Location::query()
         };
         if ($keyword = $request->validated('keyword')) {
             $query->where(function ($q) use ($kind, $keyword): void {
@@ -276,6 +291,7 @@ class PurchaseController extends Controller
             $showPrice = $financial && $request->user()->hasRole('Owner');
             $data['lines'] = $p->lines->map(fn ($l) => [
                 'source' => $l->source,
+                ...($can && $p->supplier !== 'direct' ? ['unit_capital_pending' => (bool) $l->unit_capital_pending, 'refill_unit_capital' => $l->refill_unit_capital === null ? null : (string) $l->refill_unit_capital, 'new_unit_capital' => $l->new_unit_capital === null ? null : (string) $l->new_unit_capital] : []),
                 ...($l->cylinder_loan_id ? [
                     'partner' => ['id' => $loans[$l->cylinder_loan_id]->partner_uuid, 'name' => $loans[$l->cylinder_loan_id]->partner],
                     'loan' => ['id' => $loans[$l->cylinder_loan_id]->uuid, 'name' => '#'.$l->cylinder_loan_id.' · '.$loans[$l->cylinder_loan_id]->partner.' · '.$loans[$l->cylinder_loan_id]->loan_date],
