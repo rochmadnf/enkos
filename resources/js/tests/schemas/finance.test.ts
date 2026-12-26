@@ -44,6 +44,32 @@ const payment = {
     ],
 };
 describe('finance input validation', () => {
+    it('distinguishes all history from the current month and requires both range dates', () => {
+        expect(validate(FinanceFilterSchema, { period: 'all', keyword: 'BCA', page: 2 })).toMatchObject({
+            success: true,
+            data: { period: 'all', keyword: 'BCA', page: 2 },
+        });
+        expect(validate(FinanceFilterSchema, { period: 'current_month' })).toMatchObject({ success: true });
+        expect(validate(FinanceFilterSchema, { period: 'date_range', end_date: '2026-12-26' })).toMatchObject({
+            success: false,
+            errors: { start_date: expect.any(String) },
+        });
+        expect(validate(FinanceFilterSchema, { period: 'scenario' }).success).toBe(false);
+    });
+    it.each(['all', 'current_month'])('ignores inactive date inputs before validating %s', (period) => {
+        expect(
+            validate(FinanceFilterSchema, { period, start_date: '2026-12-26', end_date: '2026-12-01' }),
+        ).toMatchObject({ success: true, data: { period, start_date: undefined, end_date: undefined } });
+        expect(validate(FinanceFilterSchema, { period, start_date: 'invalid', end_date: 'invalid' }).success).toBe(
+            true,
+        );
+    });
+    it('omits cleared optional report filters from the URL payload', () => {
+        expect(validate(FinanceFilterSchema, { period: 'all', account_id: '', keyword: '' })).toMatchObject({
+            success: true,
+            data: { period: 'all', account_id: undefined, keyword: undefined },
+        });
+    });
     it('requires an audited reason before voiding a financial document', () => {
         expect(
             validate(VoidFinanceSchema, {

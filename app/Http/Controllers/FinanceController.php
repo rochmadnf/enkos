@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CashFlowReportRequest;
 use App\Http\Requests\FinanceReportRequest;
 use App\Http\Requests\ListingRequest;
 use App\Http\Requests\SaveFinanceRequest;
 use App\Http\Requests\VoidFinanceRequest;
+use App\Models\MasterData\CashAccount;
 use App\Models\MasterData\FinanceObligation;
 use App\Models\MasterData\FinanceTransaction;
 use App\Models\MasterData\Purchase;
@@ -19,28 +21,30 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class FinanceController extends Controller
 {
-    public function index(FinanceReportRequest $request, FinanceReport $report): Response
+    public function index(CashFlowReportRequest $request, FinanceReport $report): Response
     {
-        $start = $request->validated('start_date') ?? today()->startOfMonth()->format('Y-m-d');
-        $end = $request->validated('end_date') ?? today()->format('Y-m-d');
-        if ($end < $start) {
-            throw ValidationException::withMessages(['end_date' => 'Tanggal akhir harus sama atau sesudah tanggal awal.']);
-        }
-        $filters = [...$request->safe()->only(['keyword', 'page', 'per_page']), 'start_date' => $start, 'end_date' => $end];
-        $query = $report->movements()->join('cash_accounts', 'cash_accounts.id', '=', 'cash_movements.cash_account_id')->join('users', 'users.id', '=', 'cash_movements.created_by')->leftJoin('finance_transactions', 'finance_transactions.id', '=', 'cash_movements.finance_transaction_id')->leftJoin('sale_payment_entries', 'sale_payment_entries.id', '=', 'cash_movements.sale_payment_entry_id')->leftJoin('sale_payments', 'sale_payments.id', '=', 'sale_payment_entries.sale_payment_id')->leftJoin('sales', 'sales.id', '=', 'cash_movements.sale_id')->whereBetween('cash_movements.occurred_date', [$start, $end]);
-        if ($keyword = $request->validated('keyword')) {
-            $query->where('cash_accounts.name', 'like', '%'.$keyword.'%');
-        }
-        $rows = $query->orderByDesc('cash_movements.occurred_date')->orderByDesc('cash_movements.id')->select(['cash_movements.id', 'cash_accounts.name as account', 'cash_movements.amount', 'cash_movements.method', 'cash_movements.category', 'cash_movements.occurred_date', 'users.name as actor', 'finance_transactions.uuid as transaction_id', 'sales.uuid as sale_id', 'sale_payments.uuid as payment_id'])->paginate($filters['per_page'] ?? 15)->appends($filters)->through(fn ($row) => (array) $row);
+        return DB::transaction(function () use ($request, $report): Response {
+            $filters = $request->filters();
+            $accountIds = CashAccount::query()
+                ->when($filters['account_id'] ?? null, fn ($query, $id) => $query->where('uuid', $id))
+                ->when($filters['keyword'] ?? null, fn ($query, $keyword) => $query->where('name', 'like', '%'.$keyword.'%'))
+                ->pluck('id')->all();
+            $summary = $report->summary($filters['start_date'], $filters['end_date'], $accountIds);
+            $query = $report->movements()->join('cash_accounts', 'cash_accounts.id', '=', 'cash_movements.cash_account_id')->join('users', 'users.id', '=', 'cash_movements.created_by')->leftJoin('finance_transactions', 'finance_transactions.id', '=', 'cash_movements.finance_transaction_id')->leftJoin('sale_payment_entries', 'sale_payment_entries.id', '=', 'cash_movements.sale_payment_entry_id')->leftJoin('sale_payments', 'sale_payments.id', '=', 'sale_payment_entries.sale_payment_id')->leftJoin('sales', 'sales.id', '=', 'cash_movements.sale_id')
+                ->whereIn('cash_movements.cash_account_id', $accountIds)
+                ->when($filters['start_date'], fn ($query, $date) => $query->where('cash_movements.occurred_date', '>=', $date))
+                ->when($filters['end_date'], fn ($query, $date) => $query->where('cash_movements.occurred_date', '<=', $date));
+            $rows = $query->orderByDesc('cash_movements.occurred_date')->orderByDesc('cash_movements.id')->select(['cash_movements.id', 'cash_accounts.uuid as account_id', 'cash_accounts.name as account', 'cash_movements.amount', 'cash_movements.method', 'cash_movements.category', 'cash_movements.occurred_date', 'users.name as actor', 'finance_transactions.uuid as transaction_id', 'sales.uuid as sale_id', 'sale_payments.uuid as payment_id'])->paginate($filters['per_page'] ?? ListingRequest::DEFAULT_PER_PAGE)->appends($filters)->through(fn ($row) => (array) $row);
+            $selected = ! empty($filters['account_id']) ? CashAccount::where('uuid', $filters['account_id'])->first() : null;
 
-        return inertia('finance/index', ['filters' => $filters, 'report' => $report->summary($start, $end), 'resources' => JsonResource::collection($rows)]);
+            return inertia('finance/index', ['filters' => $filters, 'report' => $summary, 'resources' => JsonResource::collection($rows), 'selectedAccount' => $selected ? ['id' => $selected->uuid, 'label' => $selected->name] : null]);
+        });
     }
 
     public function documents(ListingRequest $request): Response
@@ -73,7 +77,7 @@ class FinanceController extends Controller
     {
         $kind = $request->validated('kind');
         $table = match ($kind) {
-            'accounts' => 'cash_accounts', 'parties' => 'finance_parties', 'partners' => 'partners', 'purchases' => 'purchases', 'deliveries' => 'deliveries', 'categories' => 'expense_categories', 'obligations' => 'finance_obligations', default => abort(422),
+            'accounts', 'report_accounts' => 'cash_accounts', 'parties' => 'finance_parties', 'partners' => 'partners', 'purchases' => 'purchases', 'deliveries' => 'deliveries', 'categories' => 'expense_categories', 'obligations' => 'finance_obligations', default => abort(422),
         };
         $label = match ($kind) {
             'purchases' => 'number', 'deliveries' => 'uuid', 'obligations' => 'reference', default => 'name'

@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\MasterData\CashAccount;
 use App\Models\MasterData\FinanceObligation;
 use App\Models\MasterData\Sale;
 use Illuminate\Database\Query\Builder;
@@ -16,27 +15,51 @@ class FinanceReport
         return DB::table('cash_movements')->whereNull('cash_movements.superseded_at');
     }
 
-    /** @return array<string,mixed> */
-    public function summary(string $start, string $end): array
-    {
-        $openings = DB::table('cash_openings')->whereIn('id', DB::table('cash_openings')->selectRaw('MAX(id)')->groupBy('cash_account_id'))->get()->keyBy('cash_account_id');
-        $totals = $this->movements()->where('occurred_date', '<=', $end)->selectRaw('cash_account_id, occurred_date, SUM(amount) as total')->groupBy('cash_account_id', 'occurred_date')->get()->groupBy('cash_account_id');
-        $accounts = CashAccount::orderBy('name')->orderBy('id')->get()->map(function ($account) use ($openings, $totals, $start, $end): array {
-            $opening = $openings->get($account->id);
-            $rows = $totals->get($account->id, collect());
-            $balance = $opening && $opening->cutoff_date <= $end ? (int) $opening->amount + (int) $rows->where('occurred_date', '>=', $opening->cutoff_date)->sum('total') : null;
-            $beginning = $opening && $opening->cutoff_date <= $start ? (int) $opening->amount + (int) $rows->where('occurred_date', '>=', $opening->cutoff_date)->where('occurred_date', '<', $start)->sum('total') : null;
+    public function __construct(public CashAccountBalance $balances) {}
 
-            return ['id' => $account->uuid, 'name' => $account->name, 'active' => $account->is_active, 'opening_id' => $opening?->id ?? 0, 'cutoff_date' => $opening?->cutoff_date, 'opening_amount' => $opening ? (string) $opening->amount : null, 'beginning' => $beginning === null ? null : (string) $beginning, 'balance' => $balance === null ? null : (string) $balance, 'negative' => $balance !== null && $balance < 0];
-        });
-        $flows = $this->movements()->whereBetween('occurred_date', [$start, $end])->where('category', '!=', 'transfer')->selectRaw('category, SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as incoming, SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) as outgoing')->groupBy('category')->orderBy('category')->get()->map(fn ($row) => ['category' => $row->category, 'incoming' => (string) $row->incoming, 'outgoing' => (string) $row->outgoing]);
-        $expenses = $this->movements()->join('finance_transactions', 'finance_transactions.id', '=', 'cash_movements.finance_transaction_id')->join('expense_categories', 'expense_categories.id', '=', 'finance_transactions.expense_category_id')->whereBetween('cash_movements.occurred_date', [$start, $end])->where('cash_movements.category', 'expense')->selectRaw('expense_categories.name, SUM(-cash_movements.amount) as total')->groupBy('expense_categories.id', 'expense_categories.name')->orderBy('expense_categories.name')->get()->map(fn ($row) => ['name' => $row->name, 'amount' => (string) $row->total]);
+    /** @param list<int>|null $accountIds @return array{start:?string,end:?string} */
+    public function bounds(?array $accountIds = null): array
+    {
+        $movements = $this->movements()->when($accountIds !== null, fn ($query) => $query->whereIn('cash_account_id', $accountIds))->selectRaw('MIN(occurred_date) as first_date, MAX(occurred_date) as last_date');
+        $openings = DB::table('cash_openings')->when($accountIds !== null, fn ($query) => $query->whereIn('cash_account_id', $accountIds))->selectRaw('MIN(cutoff_date) as first_date, MAX(cutoff_date) as last_date');
+        $row = DB::query()->fromSub($movements->unionAll($openings), 'history')->selectRaw('MIN(first_date) as first_date, MAX(last_date) as last_date')->first();
+
+        return ['start' => $row->first_date, 'end' => $row->last_date];
+    }
+
+    /** @param list<int>|null $accountIds @return array<string,mixed> */
+    public function summary(?string $start, ?string $end, ?array $accountIds = null): array
+    {
+        $bounds = $this->bounds($accountIds);
+        $coverageStart = $start ?? $bounds['start'];
+        $coverageEnd = $end ?? $bounds['end'];
+        $start ??= $bounds['start'] ?? today()->format('Y-m-d');
+        $end ??= $bounds['end'] ?? today()->format('Y-m-d');
+        $accounts = $this->balances->accounts($start, $end, $accountIds);
+        $scoped = $this->movements()->when($accountIds !== null, fn ($query) => $query->whereIn('cash_movements.cash_account_id', $accountIds))->whereBetween('cash_movements.occurred_date', [$start, $end]);
+        $flows = (clone $scoped)->where('category', '!=', 'transfer')->selectRaw('category, SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as incoming, SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) as outgoing')->groupBy('category')->orderBy('category')->get()->map(fn ($row) => ['category' => $row->category, 'incoming' => (string) $row->incoming, 'outgoing' => (string) $row->outgoing]);
+        $transferNet = (string) (clone $scoped)->where('category', 'transfer')->sum('amount');
+        $expenses = (clone $scoped)->join('finance_transactions', 'finance_transactions.id', '=', 'cash_movements.finance_transaction_id')->join('expense_categories', 'expense_categories.id', '=', 'finance_transactions.expense_category_id')->where('cash_movements.category', 'expense')->selectRaw('expense_categories.name, SUM(-cash_movements.amount) as total')->groupBy('expense_categories.id', 'expense_categories.name')->orderBy('expense_categories.name')->get()->map(fn ($row) => ['name' => $row->name, 'amount' => (string) $row->total]);
         $receivables = Sale::query()->addSelect(['returned_total' => DB::table('sale_returns')->selectRaw('COALESCE(SUM(total), 0)')->whereColumn('sale_id', 'sales.id')->whereDate('return_date', '<=', $end), 'received_total' => $this->movements()->selectRaw('COALESCE(SUM(amount), 0)')->whereColumn('sale_id', 'sales.id')->where('occurred_date', '<=', $end)])->with('partner')->whereNotNull('partner_id')->whereDate('delivered_at', '<=', $end)->get()->map(function ($sale): array {
             return ['id' => $sale->uuid, 'partner' => $sale->partner->name, 'due_date' => $sale->due_date?->format('Y-m-d'), 'outstanding' => (string) ($sale->netTotal() - $sale->received())];
         })->filter(fn ($sale) => (int) $sale['outstanding'] > 0)->values();
         $obligations = $this->obligations($end);
 
-        return ['expenses' => $expenses, 'accounts' => $accounts, 'combined' => $accounts->isNotEmpty() && $accounts->every(fn ($account) => $account['balance'] !== null) ? (string) $accounts->sum(fn ($a) => (int) $a['balance']) : null, 'flows' => $flows, 'incoming' => (string) $flows->sum(fn ($flow) => (int) $flow['incoming']), 'outgoing' => (string) $flows->sum(fn ($flow) => (int) $flow['outgoing']), 'receivables' => $receivables, 'obligations' => $obligations];
+        $complete = $accounts->isNotEmpty() && $accounts->every(fn ($account) => $account['balance'] !== null);
+        $beginningComplete = $accounts->isNotEmpty() && $accounts->every(fn ($account) => $account['beginning'] !== null);
+        $incoming = (int) $flows->sum(fn ($flow) => (int) $flow['incoming']);
+        $outgoing = (int) $flows->sum(fn ($flow) => (int) $flow['outgoing']);
+
+        return ['expenses' => $expenses, 'accounts' => $accounts,
+            'combined' => $complete ? (string) $accounts->sum(fn ($account) => (int) $account['balance']) : null,
+            'beginning' => $beginningComplete ? (string) $accounts->sum(fn ($account) => (int) $account['beginning']) : null,
+            'verified_balance' => (string) $accounts->whereNotNull('balance')->sum(fn ($account) => (int) $account['balance']),
+            'unreconciled_count' => $accounts->whereNull('balance')->count(), 'complete' => $complete,
+            'coverage_start' => $coverageStart, 'coverage_end' => $coverageEnd,
+            'adjustment_total' => (string) $accounts->sum(fn ($account) => (int) $account['adjustment_total']),
+            'transfer_net' => $transferNet, 'net' => (string) ($incoming - $outgoing),
+            'flows' => $flows, 'incoming' => (string) $incoming, 'outgoing' => (string) $outgoing,
+            'receivables' => $receivables, 'obligations' => $obligations];
     }
 
     /** @return Collection<int,array<string,mixed>> */

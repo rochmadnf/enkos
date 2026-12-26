@@ -1,5 +1,6 @@
 import { createUploadFileSchema, defaultUploadPolicy, type UploadPolicy } from '@/lib/upload-policy';
 import * as v from 'valibot';
+import { ListingSchema } from './listing';
 import { saleDate, saleId, saleMoney } from './counter-sale';
 
 const optionalId = v.union([v.literal(''), saleId('Pilihan')]);
@@ -188,12 +189,75 @@ export const createFinanceSchema = (policy: UploadPolicy = defaultUploadPolicy('
 export const FinanceSchema = createFinanceSchema();
 
 export const FinanceFilterSchema = v.pipe(
-    v.object({ start_date: saleDate('Tanggal awal'), end_date: saleDate('Tanggal akhir') }),
+    v.object({
+        ...ListingSchema.entries,
+        period: v.optional(v.picklist(['current_month', 'date_range', 'all'], 'Periode tidak valid.')),
+        start_date: v.optional(v.string(), ''),
+        end_date: v.optional(v.string(), ''),
+        account_id: v.optional(v.union([v.literal(''), saleId('Kas/rekening')], 'Kas/rekening tidak valid.')),
+    }),
     v.forward(
-        v.check((d) => d.end_date >= d.start_date, 'Tanggal akhir harus sama atau sesudah tanggal awal.'),
+        v.check(
+            (d) => !(d.period === 'date_range' || (!d.period && !!(d.start_date || d.end_date))) || !!d.start_date,
+            'Tanggal awal wajib diisi.',
+        ),
+        ['start_date'],
+    ),
+    v.forward(
+        v.check(
+            (d) => !(d.period === 'date_range' || (!d.period && !!(d.start_date || d.end_date))) || !!d.end_date,
+            'Tanggal akhir wajib diisi.',
+        ),
         ['end_date'],
     ),
+    v.forward(
+        v.check(
+            (d) =>
+                d.period === 'all' ||
+                d.period === 'current_month' ||
+                !d.start_date ||
+                v.safeParse(saleDate('Tanggal awal'), d.start_date).success,
+            'Tanggal awal harus berupa tanggal yang valid.',
+        ),
+        ['start_date'],
+    ),
+    v.forward(
+        v.check(
+            (d) =>
+                d.period === 'all' ||
+                d.period === 'current_month' ||
+                !d.end_date ||
+                v.safeParse(saleDate('Tanggal akhir'), d.end_date).success,
+            'Tanggal akhir harus berupa tanggal yang valid.',
+        ),
+        ['end_date'],
+    ),
+    v.forward(
+        v.check(
+            (d) =>
+                d.period === 'all' ||
+                d.period === 'current_month' ||
+                !d.start_date ||
+                !d.end_date ||
+                d.end_date >= d.start_date,
+            'Tanggal akhir harus sama atau sesudah tanggal awal.',
+        ),
+        ['end_date'],
+    ),
+    v.transform((d) => {
+        const period = d.period ?? (d.start_date || d.end_date ? 'date_range' : 'current_month');
+        return {
+            ...d,
+            period,
+            account_id: d.account_id || undefined,
+            keyword: d.keyword || undefined,
+            start_date: period === 'date_range' ? d.start_date : undefined,
+            end_date: period === 'date_range' ? d.end_date : undefined,
+        };
+    }),
 );
+
+export type FinancePeriod = 'current_month' | 'date_range' | 'all';
 
 export const FinanceMonthSchema = v.pipe(v.string(), v.regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pilih bulan yang valid.'));
 
