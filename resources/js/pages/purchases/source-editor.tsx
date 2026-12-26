@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { InferOutput } from 'valibot';
 import { Button } from '@/components/ui/button';
-import { Frame, FrameHeader, FramePanel, FrameTitle } from '@/components/ui/frame';
+import { Frame, FrameHeader, FrameDescription, FramePanel } from '@/components/ui/frame';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Add01Icon, Delete02Icon } from '@hugeicons/core-free-icons';
+import { Progress } from '@/components/ui/progress';
+import { RemoveButton } from './remove-button';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { QuantityField } from '@/components/quantity-field';
@@ -146,225 +150,302 @@ export function SourceEditor({
         });
     };
     return (
-        <Frame>
-            <FrameHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
-                <FrameTitle>Sumber tabung {number}</FrameTitle>
-                {remove && (
-                    <Button type="button" variant="ghost" onClick={remove}>
-                        Hapus sumber
-                    </Button>
-                )}
-            </FrameHeader>
-            <FramePanel className="flex flex-col gap-4">
-                <p className="type-body-sm text-muted-foreground">{descriptions[source]}</p>
-                <div className="grid gap-4 md:grid-cols-2">
-                    <Field>
-                        <FieldLabel htmlFor={path('source')}>Sumber tabung</FieldLabel>
-                        <Select
-                            id={path('source')}
-                            label="Sumber tabung"
-                            value={source}
-                            options={sources}
-                            onChange={(value) =>
-                                patch({
-                                    source: value as Line['source'],
-                                    partner_id: undefined,
-                                    loan_id: undefined,
-                                    price: value === 'new_loan' ? '0' : undefined,
-                                })
-                            }
-                        />
-                        {errors[path('source')] && <FieldError>{errors[path('source')]}</FieldError>}
-                    </Field>
-                    {(!fresh || active.includes('damaged')) && (
-                        <RemoteChoice
-                            required={!fresh || Number(line.damaged) > 0}
-                            id={path('origin_id')}
-                            title={fresh ? 'Lokasi asal tabung bocor' : 'Lokasi asal'}
-                            kind="locations"
-                            value={option(line.origin_id)}
-                            onChange={(value) =>
-                                patch({ origin_id: remember(value) || null, partner_id: undefined, loan_id: undefined })
-                            }
-                            error={errors[path('origin_id')]}
-                        />
-                    )}
-                    {source !== 'own' && (
-                        <RemoteChoice
-                            required
-                            id={path('partner_id')}
-                            title={fresh ? 'Mitra pemberi pinjaman' : 'Mitra pemilik'}
-                            kind={fresh ? 'partners' : queryRoute('loan_partners')}
-                            disabled={!fresh && !ready}
-                            value={option(line.partner_id)}
-                            onChange={(value) => patch({ partner_id: remember(value), loan_id: undefined })}
-                            error={errors[path('partner_id')]}
-                        />
-                    )}
-                    {source === 'loan' && (
-                        <RemoteChoice
-                            required
-                            id={path('loan_id')}
-                            title="Pinjaman"
-                            disabled={!ready || !line.partner_id}
-                            kind={(search) => {
-                                const validated = validate(PurchaseSourceQuerySchema, query);
-                                if (!validated.success) throw new Error(Object.values(validated.errors)[0]);
-                                return loanOptions.url({
-                                    query: {
-                                        ...search,
-                                        ...validated.data,
-                                        partner_id: line.partner_id,
-                                        condition: 'empty',
-                                    },
-                                });
-                            }}
-                            value={option(line.loan_id)}
-                            onChange={(value) => patch({ loan_id: remember(value) })}
-                            error={errors[path('loan_id')]}
-                        />
-                    )}
-                    {fresh && (
-                        <CurrencyField
-                            {...field('price')}
-                            label="Harga gas kesepakatan per tabung"
-                            required={!line.loan_id || line.price !== undefined}
-                            placeholder="Harga tersimpan"
-                            value={line.price ?? ''}
-                            onValueChange={(value) => patch({ price: value })}
-                        />
-                    )}
-                </div>
-                {ready && !availability && !failure && (
-                    <p role="status" className="type-body-sm text-muted-foreground">
-                        Memuat stok tersedia…
-                    </p>
-                )}
-                {failure && (
-                    <div role="alert" className="type-body-sm text-destructive">
-                        {failure}{' '}
-                        <Button type="button" variant="outline" onClick={() => setRetry(retry + 1)}>
-                            Coba lagi
-                        </Button>
+        <section aria-label={`Sumber tabung ${number}`} className="min-w-0 px-4 py-3">
+            <Frame dense>
+                <FrameHeader className="gap-2 px-4 py-3">
+                    <h3 className="type-title-md">Sumber tabung {number}</h3>
+                    <FrameDescription>{descriptions[source]}</FrameDescription>
+                </FrameHeader>
+                <FramePanel className="flex min-w-0 flex-col gap-4 px-4 py-3">
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <Field className="min-w-0 gap-2">
+                            <FieldLabel htmlFor={path('source')}>Sumber tabung</FieldLabel>
+                            <Select
+                                id={path('source')}
+                                label="Sumber tabung"
+                                value={source}
+                                options={sources}
+                                onChange={(value) =>
+                                    patch({
+                                        source: value as Line['source'],
+                                        partner_id: undefined,
+                                        loan_id: undefined,
+                                        price: value === 'new_loan' ? '0' : undefined,
+                                    })
+                                }
+                            />
+                            {errors[path('source')] && <FieldError>{errors[path('source')]}</FieldError>}
+                        </Field>
+                        {(!fresh || active.includes('damaged')) && (
+                            <RemoteChoice
+                                required={!fresh || Number(line.damaged) > 0}
+                                id={path('origin_id')}
+                                title={fresh ? 'Lokasi asal tabung bocor' : 'Lokasi asal'}
+                                kind="locations"
+                                value={option(line.origin_id)}
+                                onChange={(value) =>
+                                    patch({
+                                        origin_id: remember(value) || null,
+                                        partner_id: undefined,
+                                        loan_id: undefined,
+                                    })
+                                }
+                                error={errors[path('origin_id')]}
+                            />
+                        )}
+                        {source !== 'own' && (
+                            <RemoteChoice
+                                required
+                                id={path('partner_id')}
+                                title={fresh ? 'Mitra pemberi pinjaman' : 'Mitra pemilik'}
+                                kind={fresh ? 'partners' : queryRoute('loan_partners')}
+                                disabled={!fresh && !ready}
+                                value={option(line.partner_id)}
+                                onChange={(value) => patch({ partner_id: remember(value), loan_id: undefined })}
+                                error={errors[path('partner_id')]}
+                            />
+                        )}
+                        {source === 'loan' && (
+                            <RemoteChoice
+                                required
+                                id={path('loan_id')}
+                                title="Pinjaman"
+                                disabled={!ready || !line.partner_id}
+                                kind={(search) => {
+                                    const validated = validate(PurchaseSourceQuerySchema, query);
+                                    if (!validated.success) throw new Error(Object.values(validated.errors)[0]);
+                                    return loanOptions.url({
+                                        query: {
+                                            ...search,
+                                            ...validated.data,
+                                            partner_id: line.partner_id,
+                                            condition: 'empty',
+                                        },
+                                    });
+                                }}
+                                value={option(line.loan_id)}
+                                onChange={(value) => patch({ loan_id: remember(value) })}
+                                error={errors[path('loan_id')]}
+                            />
+                        )}
+                        {fresh && (
+                            <CurrencyField
+                                {...field('price')}
+                                label="Harga gas kesepakatan per tabung"
+                                required={!line.loan_id || line.price !== undefined}
+                                placeholder="Harga tersimpan"
+                                value={line.price ?? ''}
+                                onValueChange={(value) => patch({ price: value })}
+                            />
+                        )}
                     </div>
-                )}
-                {active.map((kind) => {
-                    const unit = kind === 'empty' ? 'refill_unit_capital' : 'new_unit_capital';
-                    const limit = kind === 'empty' ? emptyLimit : kind === 'damaged' ? damagedLimit : undefined;
-                    const count = Number(line[kind]);
-                    return (
-                        <div key={kind} className="flex flex-col gap-4 border-t border-border pt-4">
-                            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-                                <Field className="min-w-0 flex-1">
-                                    <FieldLabel htmlFor={`${path(kind)}-kind`}>Jenis pengisian</FieldLabel>
-                                    <Select
-                                        id={`${path(kind)}-kind`}
-                                        label="Jenis pengisian"
-                                        value={kind}
-                                        options={kinds.filter(
-                                            (item) => item.value === kind || !active.includes(item.value),
-                                        )}
-                                        onChange={(next) => switchKind(kind, next as Kind)}
-                                    />
-                                </Field>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => {
-                                        setActive(active.filter((item) => item !== kind));
-                                        patch({
-                                            [kind]: '0',
-                                            ...(kind === 'damaged' ? {} : { [unit]: financial ? '0' : undefined }),
-                                        });
-                                    }}
-                                >
-                                    Hapus jenis
-                                </Button>
-                            </div>
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <QuantityField
-                                    {...field(kind)}
-                                    label="Jumlah"
-                                    value={line[kind]}
-                                    required
-                                    description={
-                                        limit === undefined
-                                            ? kind === 'added' || (fresh && kind === 'empty')
-                                                ? 'Tidak memakai stok lokasi asal.'
-                                                : 'Pilih produk, lokasi, dan pinjaman terkait untuk melihat stok.'
-                                            : `Tersedia untuk sumber ini: ${quantity(limit)} · Maksimum ${quantity(limit)}`
-                                    }
-                                    onValueChange={(value) => patch({ [kind]: value })}
-                                />
-                                {financial && kind !== 'damaged' && (
-                                    <CurrencyField
-                                        {...field(unit)}
-                                        label={
-                                            kind === 'empty'
-                                                ? 'Modal refill per tabung'
-                                                : 'Modal tabung dan gas per tabung'
-                                        }
-                                        required={!line.legacy_capital}
-                                        placeholder={line.legacy_capital ? 'Belum dirinci' : undefined}
-                                        value={line[unit] ?? ''}
-                                        onValueChange={(value) => patch({ [unit]: value })}
-                                    />
+                    {ready && !availability && !failure && (
+                        <p role="status" className="type-body-sm text-muted-foreground">
+                            Memuat stok tersedia…
+                        </p>
+                    )}
+                    {failure && (
+                        <div role="alert" className="type-body-sm text-destructive">
+                            {failure}{' '}
+                            <Button type="button" variant="outline" onClick={() => setRetry(retry + 1)}>
+                                Coba lagi
+                            </Button>
+                        </div>
+                    )}
+                    {active.map((kind) => {
+                        const unit = kind === 'empty' ? 'refill_unit_capital' : 'new_unit_capital';
+                        const limit = kind === 'empty' ? emptyLimit : kind === 'damaged' ? damagedLimit : undefined;
+                        const count = Number(line[kind]);
+                        const stockCount = Number.isFinite(count) ? Math.max(0, count) : 0;
+                        const usesStock = kind !== 'added' && !(fresh && kind === 'empty');
+                        const known = usesStock && limit !== undefined && Number.isFinite(limit);
+                        const exceeded = known && stockCount > limit;
+                        const percentage = known
+                            ? limit === 0
+                                ? stockCount > 0
+                                    ? 100
+                                    : 0
+                                : Math.min(100, (stockCount / limit) * 100)
+                            : 0;
+                        const stockText = known
+                            ? exceeded
+                                ? `Melebihi stok. Maksimum ${quantity(limit)}.`
+                                : `Sisa ${quantity(Math.max(0, limit - stockCount))} dari ${quantity(limit)} di sumber ini`
+                            : usesStock
+                              ? 'Pilih produk, lokasi, dan pinjaman terkait untuk melihat stok.'
+                              : 'Tidak memakai stok lokasi asal.';
+                        const stockId = `${path(kind)}-stock`;
+                        const changeQuantity = (value: string) => patch({ [kind]: value });
+                        return (
+                            <div key={kind} className="flex min-w-0 flex-col gap-4 rounded-md bg-muted px-4 py-3">
+                                <div className="flex items-end gap-4">
+                                    <Field className="min-w-0 flex-1 gap-2">
+                                        <FieldLabel htmlFor={`${path(kind)}-kind`}>Jenis pengisian</FieldLabel>
+                                        <Select
+                                            id={`${path(kind)}-kind`}
+                                            label="Jenis pengisian"
+                                            value={kind}
+                                            options={kinds.filter(
+                                                (item) => item.value === kind || !active.includes(item.value),
+                                            )}
+                                            onChange={(next) => switchKind(kind, next as Kind)}
+                                        />
+                                    </Field>
+                                    <div className="flex h-11 items-center">
+                                        <RemoveButton
+                                            label="Hapus jenis"
+                                            variant="destructive"
+                                            className="size-11 rounded-md"
+                                            iconClassName="size-5"
+                                            onClick={() => {
+                                                setActive(active.filter((item) => item !== kind));
+                                                patch({
+                                                    [kind]: '0',
+                                                    ...(kind === 'damaged'
+                                                        ? {}
+                                                        : { [unit]: financial ? '0' : undefined }),
+                                                });
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="grid items-start gap-4 md:grid-cols-2 [&_[data-slot=field-content]:first-child]:min-h-11 [&_[data-slot=field-content]:first-child]:justify-center">
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        <QuantityField
+                                            {...field(kind)}
+                                            label="Jumlah"
+                                            labelAction={
+                                                usesStock && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="link"
+                                                        className="ml-auto h-auto min-h-10 min-w-0 shrink px-0 whitespace-normal"
+                                                        disabled={!known}
+                                                        onClick={() => {
+                                                            if (known) changeQuantity(String(limit));
+                                                        }}
+                                                    >
+                                                        Ambil semua
+                                                    </Button>
+                                                )
+                                            }
+                                            value={line[kind]}
+                                            required
+                                            aria-describedby={stockId}
+                                            onValueChange={changeQuantity}
+                                        />
+                                        <div id={stockId} className="flex flex-col gap-2">
+                                            {known && (
+                                                <Progress
+                                                    value={percentage}
+                                                    aria-label={`Stok ${kinds.find((item) => item.value === kind)?.label}`}
+                                                    aria-valuetext={`${quantity(stockCount)} dari maksimum ${quantity(limit)} tabung. ${stockText}`}
+                                                    className={
+                                                        exceeded
+                                                            ? '[&_[data-slot=progress-indicator]]:bg-destructive'
+                                                            : undefined
+                                                    }
+                                                />
+                                            )}
+                                            <p
+                                                className={`type-body-sm ${exceeded ? 'text-destructive' : 'text-muted-foreground'}`}
+                                            >
+                                                {stockText}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    {financial && kind !== 'damaged' && (
+                                        <CurrencyField
+                                            {...field(unit)}
+                                            label={
+                                                kind === 'empty'
+                                                    ? 'Modal refill per tabung'
+                                                    : 'Modal tabung dan gas per tabung'
+                                            }
+                                            required={!line.legacy_capital}
+                                            placeholder={line.legacy_capital ? 'Belum dirinci' : undefined}
+                                            value={line[unit] ?? ''}
+                                            onValueChange={(value) => patch({ [unit]: value })}
+                                        />
+                                    )}
+                                </div>
+                                {kind === 'damaged' ? (
+                                    <p className="type-body-sm text-muted-foreground">
+                                        Penggantian gratis · Modal tambahan Rp0
+                                    </p>
+                                ) : (
+                                    financial &&
+                                    line[unit] !== undefined && (
+                                        <p className="flex min-w-0 justify-between gap-4 type-body-sm">
+                                            <span>Subtotal</span>
+                                            <span className="min-w-0 text-right wrap-anywhere">
+                                                {money(count * Number(line[unit]))}
+                                            </span>
+                                        </p>
+                                    )
+                                )}
+                                {financial && kind === 'damaged' && (
+                                    <p className="flex min-w-0 justify-between gap-4 type-body-sm">
+                                        <span>Subtotal</span>
+                                        <span>{money(0)}</span>
+                                    </p>
                                 )}
                             </div>
-                            {limit !== undefined && count > limit && !errors[path(kind)] && (
-                                <p className="type-body-sm text-destructive">Jumlah melebihi stok yang tersedia.</p>
+                        );
+                    })}
+                    {(active.length < kinds.length || remove) && (
+                        <div className="flex flex-col gap-2">
+                            {active.length < kinds.length && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="h-auto min-h-10 w-full border-dashed py-2 whitespace-normal"
+                                    onClick={() => {
+                                        const next = kinds.find((item) => !active.includes(item.value))?.value;
+                                        if (!next) return;
+                                        setActive([...active, next]);
+                                        if (financial && next !== 'damaged' && !line.legacy_capital)
+                                            patch({
+                                                [next === 'empty' ? 'refill_unit_capital' : 'new_unit_capital']:
+                                                    suggested(
+                                                        option(line.product_id),
+                                                        next === 'empty' ? 'refill' : 'new',
+                                                        '1',
+                                                    ),
+                                            });
+                                    }}
+                                >
+                                    <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+                                    Tambah jenis pengisian
+                                </Button>
                             )}
-                            {kind === 'damaged' ? (
-                                <p className="type-body-sm text-muted-foreground">
-                                    Penggantian gratis · Modal tambahan Rp0
-                                </p>
-                            ) : (
-                                financial &&
-                                line[unit] !== undefined && (
-                                    <p className="type-body-sm">Subtotal {money(count * Number(line[unit]))}</p>
-                                )
+                            {remove && (
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    appearance="solid"
+                                    className="w-full"
+                                    onClick={remove}
+                                >
+                                    <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                                    Hapus sumber {number}
+                                </Button>
                             )}
                         </div>
-                    );
-                })}
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="self-start"
-                    disabled={active.length === kinds.length}
-                    onClick={() => {
-                        const next = kinds.find((item) => !active.includes(item.value))?.value;
-                        if (!next) return;
-                        setActive([...active, next]);
-                        if (financial && next !== 'damaged' && !line.legacy_capital)
-                            patch({
-                                [next === 'empty' ? 'refill_unit_capital' : 'new_unit_capital']: suggested(
-                                    option(line.product_id),
-                                    next === 'empty' ? 'refill' : 'new',
-                                    '1',
-                                ),
-                            });
-                    }}
-                >
-                    Tambah jenis pengisian
-                </Button>
-                {!active.includes('empty') && errors[path('empty')] && (
-                    <FieldError id={path('empty')} tabIndex={-1}>
-                        {errors[path('empty')]}
-                    </FieldError>
-                )}
-                {financial && (
-                    <p className="type-body-sm">
-                        Total modal barang <strong>{money(line.capital ?? '0')}</strong>
-                    </p>
-                )}
-                {financial && line.legacy_capital && (
-                    <p className="type-body-sm text-muted-foreground">
-                        Modal belum dirinci. Total tersimpan dipertahankan. Perubahan jumlah atau jenis mewajibkan modal
-                        per tabung.
-                    </p>
-                )}
-            </FramePanel>
-        </Frame>
+                    )}
+                    {!active.includes('empty') && errors[path('empty')] && (
+                        <FieldError id={path('empty')} tabIndex={-1}>
+                            {errors[path('empty')]}
+                        </FieldError>
+                    )}
+                    {financial && line.legacy_capital && (
+                        <p className="type-body-sm text-muted-foreground">
+                            Modal belum dirinci. Total tersimpan dipertahankan. Perubahan jumlah atau jenis mewajibkan
+                            modal per tabung.
+                        </p>
+                    )}
+                </FramePanel>
+            </Frame>
+        </section>
     );
 }

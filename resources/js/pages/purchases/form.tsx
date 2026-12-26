@@ -7,12 +7,13 @@ import { NameSuggestions } from './name-suggestions';
 import { BackButton } from '@/components/back-button';
 import { Select } from '@/components/ui/select';
 import { SourceEditor } from './source-editor';
+import { RemoveButton } from './remove-button';
 import { QuantityField } from '@/components/quantity-field';
 import { CurrencyField } from '@/components/currency-field';
 import { useEffect, useRef, useState } from 'react';
 import { setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, Delete02Icon, InformationCircleIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, InformationCircleIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -470,64 +471,92 @@ export default function PurchaseForm({
                                         {groups.map((indexes, g) => {
                                             const first = indexes[0];
                                             const product = lines[first].product_id;
-                                            const total = indexes.reduce((sum, i) => sum + Number(lines[i].empty), 0);
+                                            const total = indexes.reduce(
+                                                (sum, i) =>
+                                                    sum +
+                                                    Number(lines[i].empty) +
+                                                    (direct ? Number(lines[i].added) : 0),
+                                                0,
+                                            );
+                                            const capital = indexes.reduce(
+                                                (sum, i) =>
+                                                    sum +
+                                                    (direct
+                                                        ? Number(lines[i].empty_capital ?? '0') +
+                                                          Number(lines[i].filled_capital ?? '0')
+                                                        : Number(lines[i].capital ?? '0')),
+                                                0,
+                                            );
                                             return (
-                                                <Frame stacked key={lines[first].id}>
-                                                    <FrameHeader className="flex-row flex-wrap items-center justify-between gap-4">
-                                                        <FrameTitle>
-                                                            Rincian produk{groups.length > 1 ? ` ${g + 1}` : ''}
-                                                        </FrameTitle>
-                                                        <Button
-                                                            type="button"
-                                                            variant="destructive"
-                                                            appearance="solid"
-                                                            onClick={() => remove(indexes)}
-                                                        >
-                                                            <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
-                                                            Hapus rincian{groups.length > 1 ? ` ${g + 1}` : ''}
-                                                        </Button>
-                                                    </FrameHeader>
-                                                    <FramePanel className="flex flex-col gap-4">
-                                                        <RemoteChoice
-                                                            required
-                                                            id={`lines.${first}.product_id`}
-                                                            title="Produk"
-                                                            kind="products"
-                                                            value={option(product)}
-                                                            onChange={(o) =>
-                                                                change(indexes, {
-                                                                    product_id: remember(o),
-                                                                    loan_id: undefined,
-                                                                })
-                                                            }
-                                                            error={indexes
-                                                                .map((i) => errors[`lines.${i}.product_id`])
-                                                                .find(Boolean)}
-                                                        />
-                                                        {indexes.map((i, n) => {
-                                                            const l = lines[i];
-                                                            const path = (key: keyof Line) => `lines.${i}.${key}`;
-                                                            const field = (key: keyof Line) => ({
-                                                                id: path(key),
-                                                                name: path(key),
-                                                                error: errors[path(key)],
-                                                            });
-                                                            const patch = (patch: Partial<Line>) => change([i], patch);
-                                                            if (direct)
-                                                                return (
-                                                                    <div
-                                                                        key={l.id}
-                                                                        className="grid gap-4 md:grid-cols-2"
-                                                                    >
-                                                                        {(['empty', 'added'] as const).map((key) => {
-                                                                            const capital =
-                                                                                key === 'empty'
-                                                                                    ? 'empty_capital'
-                                                                                    : 'filled_capital';
-                                                                            const type =
-                                                                                key === 'empty' ? 'kosong' : 'isi';
-                                                                            return (
-                                                                                <div key={key} className="grid gap-4">
+                                                <section
+                                                    key={lines[first].id}
+                                                    aria-label={`Rincian produk ${g + 1}${option(product)?.name ? `: ${option(product)?.name}` : ''}`}
+                                                    className="min-w-0 divide-y divide-border rounded-xl border border-border bg-card"
+                                                >
+                                                    <div className="flex items-start gap-4 px-4 py-3 [&_[data-slot=field-label]]:min-h-6">
+                                                        <div className="min-w-0 flex-1">
+                                                            <RemoteChoice
+                                                                required
+                                                                id={`lines.${first}.product_id`}
+                                                                title="Produk"
+                                                                kind="products"
+                                                                value={option(product)}
+                                                                onChange={(o) =>
+                                                                    change(indexes, {
+                                                                        product_id: remember(o),
+                                                                        loan_id: undefined,
+                                                                    })
+                                                                }
+                                                                error={indexes
+                                                                    .map((i) => errors[`lines.${i}.product_id`])
+                                                                    .find(Boolean)}
+                                                            />
+                                                        </div>
+                                                        <div className="mt-8 flex h-11 items-center self-start">
+                                                            <RemoveButton
+                                                                label="Hapus rincian"
+                                                                variant="destructive"
+                                                                className="size-11 rounded-md"
+                                                                iconClassName="size-5"
+                                                                onClick={() => remove(indexes)}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    {indexes.map((i, n) => {
+                                                        const l = lines[i];
+                                                        const path = (key: keyof Line) => `lines.${i}.${key}`;
+                                                        const field = (key: keyof Line) => ({
+                                                            id: path(key),
+                                                            name: path(key),
+                                                            error: errors[path(key)],
+                                                        });
+                                                        const patch = (patch: Partial<Line>) => change([i], patch);
+                                                        if (direct)
+                                                            return (
+                                                                <div
+                                                                    key={l.id}
+                                                                    className="flex min-w-0 flex-col gap-4 px-4 py-3"
+                                                                >
+                                                                    <p className="type-body-sm text-muted-foreground">
+                                                                        Pembelian langsung tidak memakai stok lokasi
+                                                                        asal.
+                                                                    </p>
+                                                                    {(['empty', 'added'] as const).map((key) => {
+                                                                        const capital =
+                                                                            key === 'empty'
+                                                                                ? 'empty_capital'
+                                                                                : 'filled_capital';
+                                                                        const type = key === 'empty' ? 'kosong' : 'isi';
+                                                                        return (
+                                                                            <section
+                                                                                key={key}
+                                                                                aria-label={`Tabung ${type}`}
+                                                                                className="flex min-w-0 flex-col gap-4 rounded-md bg-muted px-4 py-3"
+                                                                            >
+                                                                                <h3 className="type-title-md">
+                                                                                    Tabung {type}
+                                                                                </h3>
+                                                                                <div className="grid items-start gap-4 md:grid-cols-2">
                                                                                     <QuantityField
                                                                                         {...field(key)}
                                                                                         label={'Jumlah tabung ' + type}
@@ -552,58 +581,68 @@ export default function PurchaseForm({
                                                                                         />
                                                                                     )}
                                                                                 </div>
-                                                                            );
-                                                                        })}
-                                                                    </div>
-                                                                );
-                                                            return (
-                                                                <SourceEditor
-                                                                    key={l.id}
-                                                                    line={l}
-                                                                    lines={lines}
-                                                                    index={i}
-                                                                    number={n + 1}
-                                                                    financial={financial}
-                                                                    date={form.data.departure_date}
-                                                                    option={option}
-                                                                    remember={remember}
-                                                                    patch={patch}
-                                                                    errors={errors}
-                                                                    remove={() => remove([i])}
-                                                                />
+                                                                            </section>
+                                                                        );
+                                                                    })}
+                                                                </div>
                                                             );
-                                                        })}
-                                                        {!direct && (
-                                                            <div className="flex flex-wrap items-center justify-between gap-4">
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    disabled={!product}
-                                                                    onClick={() =>
-                                                                        form.setData('lines', [
-                                                                            ...lines,
-                                                                            blank(financial, false, product),
-                                                                        ])
-                                                                    }
-                                                                >
-                                                                    <HugeiconsIcon icon={Add01Icon} />
-                                                                    Tambah sumber
-                                                                </Button>
-                                                                <p className="type-body-sm">
-                                                                    Total isi ulang{' '}
-                                                                    <strong>{quantity(total)} tabung</strong>
-                                                                </p>
-                                                            </div>
+                                                        return (
+                                                            <SourceEditor
+                                                                key={l.id}
+                                                                line={l}
+                                                                lines={lines}
+                                                                index={i}
+                                                                number={n + 1}
+                                                                financial={financial}
+                                                                date={form.data.departure_date}
+                                                                option={option}
+                                                                remember={remember}
+                                                                patch={patch}
+                                                                errors={errors}
+                                                                remove={
+                                                                    indexes.length > 1 ? () => remove([i]) : undefined
+                                                                }
+                                                            />
+                                                        );
+                                                    })}
+                                                    {!direct && (
+                                                        <div className="px-4 py-3">
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                className="w-full"
+                                                                disabled={!product}
+                                                                onClick={() =>
+                                                                    form.setData('lines', [
+                                                                        ...lines,
+                                                                        blank(financial, false, product),
+                                                                    ])
+                                                                }
+                                                            >
+                                                                <HugeiconsIcon icon={Add01Icon} />
+                                                                Tambah sumber
+                                                            </Button>
+                                                        </div>
+                                                    )}
+                                                    <footer className="grid min-w-0 grid-cols-2 items-start gap-4 px-4 py-3">
+                                                        <p className="min-w-0 type-body-sm">
+                                                            {direct ? 'Total' : 'Total isi ulang'} {quantity(total)}{' '}
+                                                            tabung
+                                                        </p>
+                                                        {financial && (
+                                                            <p className="min-w-0 text-right type-title-sm wrap-anywhere">
+                                                                Total modal {money(capital)}
+                                                            </p>
                                                         )}
-                                                    </FramePanel>
-                                                </Frame>
+                                                    </footer>
+                                                </section>
                                             );
                                         })}
                                     </div>
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        className="self-start"
+                                        className="w-full border-dashed"
                                         onClick={() => form.setData('lines', [...lines, blank(financial, direct)])}
                                     >
                                         <HugeiconsIcon icon={Add01Icon} />

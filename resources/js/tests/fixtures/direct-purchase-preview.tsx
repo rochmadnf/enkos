@@ -10,8 +10,18 @@ const params = new URLSearchParams(window.location.search);
 const financial = !params.has('limited');
 const source = params.has('luminus') ? luminus : alex;
 const count = Number(params.get('items') ?? 1);
+const cards = params.has('cards') && params.has('pertamina');
+const id = (suffix: string) => `019b5e44-1234-7123-8123-123456789a${suffix}`;
 const record = {
     ...source,
+    ...(cards
+        ? {
+              departure_date: source.order_date,
+              classification: { id: id('11'), name: 'Surat pembelian', code: 'SP' },
+              driver: { id: id('12'), name: 'Budi' },
+              truck: { id: id('13'), name: 'Truk pengangkutan' },
+          }
+        : {}),
     expenses: [],
     distribution: [],
     distribution_actual: [],
@@ -20,7 +30,22 @@ const record = {
     supplier_name: params.has('long')
         ? 'Nama penjual yang sangat panjang untuk memeriksa pembungkusan teks pada layar sempit'
         : source.supplier_name,
-    lines: Array.from({ length: count }, (_, i) => ({ ...source.lines[0], id: `line-${i}` })),
+    lines: Array.from({ length: count }, (_, i) => ({
+        ...source.lines[0],
+        id: `line-${i}`,
+        ...(cards
+            ? {
+                  product: { id: id(i < 2 ? '21' : '22'), name: i < 2 ? 'Bright Gas 12 kg' : 'Bright Gas 5,5 kg' },
+                  origin: { id: id('23'), name: 'Gudang utama' },
+                  empty: i === 1 ? 5 : 20,
+                  damaged: i === 1 ? 0 : 2,
+                  added: i === 1 ? 0 : 1,
+                  refill_unit_capital: params.has('legacy') ? null : '150000',
+                  new_unit_capital: params.has('legacy') ? null : '500000',
+                  capital: i === 1 ? '750000' : '3500000',
+              }
+            : {}),
+    })),
 };
 const resources = {
     data: [
