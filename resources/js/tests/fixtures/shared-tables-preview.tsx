@@ -6,6 +6,7 @@ import Products from '@/pages/products';
 import Purchases from '@/pages/purchases';
 import Deliveries from '@/pages/deliveries';
 import Finance from '@/pages/finance';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/../css/app.css';
 
 const params = new URLSearchParams(location.search);
@@ -58,7 +59,18 @@ const purchase: ComponentProps<typeof Purchases>['resources']['data'][number] = 
     lines: [],
     entries: [],
 };
-const purchases = { resources: { data: empty ? [] : [purchase], meta }, filters: {}, classifications: [] };
+const purchases = {
+    resources: { data: empty ? [] : [purchase], meta },
+    filters: {},
+    classifications: empty
+        ? []
+        : Array.from({ length: 12 }, (_, index) => ({
+              id: `019b5e44-1234-7123-8123-${String(index + 1).padStart(12, '0')}`,
+              code: String(index + 1).padStart(3, '0'),
+              name: `Klasifikasi ${index + 1}`,
+              can_delete: index !== 1,
+          })),
+};
 const deliveries = {
     resources: {
         data: empty
@@ -136,7 +148,13 @@ const common = {
             must_change_password: false,
         },
         role: 'Owner',
-        can: { 'products.view': true, 'purchases.create': can, 'deliveries.create': can, 'sales.view': can },
+        can: {
+            'products.view': true,
+            'purchases.create': can,
+            'purchases.classifications.manage': can,
+            'deliveries.create': can,
+            'sales.view': can,
+        },
     },
 };
 const page: Page = {
@@ -170,6 +188,11 @@ void createInertiaApp({
             return <Products {...products} />;
         },
     setup({ el, App, props }) {
-        if (el) createRoot(el).render(<App {...props} />);
+        if (el)
+            createRoot(el).render(
+                <TooltipProvider>
+                    <App {...props} />
+                </TooltipProvider>,
+            );
     },
 });

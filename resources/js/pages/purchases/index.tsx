@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { Link, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Add01Icon, FilterHorizontalIcon, PackageOpenIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, FilterHorizontalIcon, PackageOpenIcon, MailsIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,23 +11,13 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/u
 import { Select } from '@/components/ui/select';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { FormField } from '@/components/form-field';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
-} from '@/components/ui/dialog';
+import { Classifications } from './classifications';
 import { DataTableSearch } from '@/components/data-table/search';
 import { DataTableFooter } from '@/components/data-table/footer';
 import type { PaginationMeta } from '@/components/data-table';
-import { useValibotForm } from '@/hooks/use-valibot-form';
 import { validate } from '@/lib/validation';
-import { PurchaseListingSchema, LetterClassificationSchema } from '@/schemas/purchase';
+import { PurchaseListingSchema } from '@/schemas/purchase';
 import { index, create, show } from '@/routes/purchases';
-import { store, update } from '@/routes/purchases/classifications';
 import type { AppLayoutProps } from '@/types/ui';
 import type { PurchaseRecord, Classification } from './types';
 import { statuses, formatDate } from './components';
@@ -43,102 +33,6 @@ export function PurchaseStatus({ record }: { record: PurchaseRecord }) {
                 </Badge>
             )}
         </div>
-    );
-}
-function Classifications({ items, onClose }: { items: Classification[]; onClose: () => void }) {
-    const { form, bind, submit } = useValibotForm(LetterClassificationSchema, { code: '', name: '' });
-    const [editing, setEditing] = useState<Classification | null>(null),
-        [failure, setFailure] = useState('');
-    return (
-        <Dialog
-            open
-            onOpenChange={(next) => {
-                if (!next && !form.processing) onClose();
-            }}
-        >
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Klasifikasi surat</DialogTitle>
-                    <DialogDescription>
-                        Nomor berjalan terpisah per klasifikasi dan bulan. Kode yang sudah digunakan tetap
-                        dipertahankan.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
-                    {items.map((c) => (
-                        <div
-                            key={c.id}
-                            className="flex items-center justify-between gap-3 rounded-md border border-border p-3"
-                        >
-                            <p className="min-w-0 type-body-sm break-words">
-                                <strong>{c.code}</strong> · {c.name}
-                            </p>
-                            <Button
-                                variant="warning"
-                                size="sm"
-                                disabled={form.processing}
-                                onClick={() => {
-                                    setEditing(c);
-                                    form.setData({ code: c.code, name: c.name });
-                                    form.clearErrors();
-                                }}
-                            >
-                                Ubah
-                            </Button>
-                        </div>
-                    ))}
-                </div>
-                <form
-                    noValidate
-                    className="flex flex-col gap-4"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        setFailure('');
-                        submit(editing ? 'put' : 'post', editing ? update.url(editing.id) : store.url(), {
-                            preserveScroll: true,
-                            onSuccess: () => {
-                                form.setData({ code: '', name: '' });
-                                setEditing(null);
-                            },
-                            onNetworkError: () => {
-                                setFailure('Koneksi gagal. Isian tetap tersedia; silakan coba lagi.');
-                                return false;
-                            },
-                        });
-                    }}
-                >
-                    {failure && (
-                        <p role="alert" className="type-body-sm text-destructive">
-                            {failure}
-                        </p>
-                    )}
-                    <FormField
-                        label="Kode klasifikasi"
-                        {...bind('code')}
-                        error={form.errors.code}
-                        disabled={form.processing || !!editing}
-                        placeholder="Contoh: 001"
-                        required
-                    />
-                    <FormField
-                        label="Nama klasifikasi"
-                        {...bind('name')}
-                        error={form.errors.name}
-                        disabled={form.processing}
-                        placeholder="Contoh: Pengambilan Pertamina"
-                        required
-                    />
-                    <DialogFooter>
-                        <Button type="button" variant="outline" disabled={form.processing} onClick={onClose}>
-                            Tutup
-                        </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {editing ? 'Simpan perubahan' : 'Tambah klasifikasi'}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
     );
 }
 export default function Purchases({
@@ -283,7 +177,12 @@ export default function Purchases({
                     </div>
                     <div className="flex flex-wrap gap-4">
                         {auth.can['purchases.classifications.manage'] && (
-                            <Button variant="outline" onClick={() => setClassOpen(true)}>
+                            <Button
+                                variant="secondary"
+                                className="bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/90"
+                                onClick={() => setClassOpen(true)}
+                            >
+                                <HugeiconsIcon icon={MailsIcon} aria-hidden="true" />
                                 Klasifikasi surat
                             </Button>
                         )}
@@ -410,7 +309,7 @@ export default function Purchases({
                     )}
                 />
                 <DataTableFooter meta={resources.meta} onChange={(p) => visit(p)} disabled={busy} />
-                {classOpen && <Classifications items={classifications} onClose={() => setClassOpen(false)} />}
+                <Classifications open={classOpen} items={classifications} onClose={() => setClassOpen(false)} />
             </div>
         </>
     );

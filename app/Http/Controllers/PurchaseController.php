@@ -44,7 +44,7 @@ class PurchaseController extends Controller
             $query->whereBetween('order_date', [$period.'-01', Carbon::parse($period.'-01')->endOfMonth()->toDateString()]);
         }
 
-        return inertia('purchases/index', ['resources' => JsonResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)->through(fn ($p) => $this->record($p, $request))), 'filters' => $filters, 'classifications' => $request->user()->can('purchases.classifications.manage') ? LetterClassification::orderBy('code')->get()->map(fn ($c) => ['id' => $c->uuid, 'code' => $c->code, 'name' => $c->name]) : []]);
+        return inertia('purchases/index', ['resources' => JsonResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)->through(fn ($p) => $this->record($p, $request))), 'filters' => $filters, 'classifications' => $request->user()->can('purchases.classifications.manage') ? LetterClassification::withExists('purchases')->addSelect(['has_sequence' => DB::table('letter_sequences')->selectRaw('1')->whereColumn('letter_sequences.letter_classification_id', 'letter_classifications.id')->limit(1)])->orderBy('code')->get()->map(fn ($c) => ['id' => $c->uuid, 'code' => $c->code, 'name' => $c->name, 'can_delete' => ! $c->purchases_exists && ! $c->has_sequence]) : []]);
     }
 
     public function create(): Response
@@ -175,6 +175,20 @@ class PurchaseController extends Controller
             $classification->update($request->validated());
         });
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Klasifikasi surat berhasil disimpan.']);
+
+        return back();
+    }
+
+    public function destroyClassification(LetterClassification $classification): RedirectResponse
+    {
+        DB::transaction(function () use ($classification): void {
+            $classification = LetterClassification::whereKey($classification->id)->lockForUpdate()->firstOrFail();
+            if ($classification->purchases()->exists() || DB::table('letter_sequences')->where('letter_classification_id', $classification->id)->exists()) {
+                throw ValidationException::withMessages(['classification' => 'Klasifikasi surat yang sudah digunakan tidak dapat dihapus.']);
+            }
+            $classification->delete();
+        });
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Klasifikasi surat berhasil dihapus.']);
 
         return back();
     }

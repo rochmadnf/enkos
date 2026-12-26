@@ -389,6 +389,69 @@ it('keeps used classification codes immutable and allows owner updates to their 
     $this->post(route('purchases.classifications.store'), ['code' => '001/02', 'name' => 'Kode salah'])->assertInvalid('code');
 });
 
+it('deletes an unused classification and returns to the listing', function () {
+    $classification = LetterClassification::factory()->create();
+
+    $this->actingAs(purchaseActor())->from(route('purchases.index'))
+        ->delete(route('purchases.classifications.destroy', $classification))
+        ->assertRedirect(route('purchases.index'))->assertSessionHasNoErrors();
+
+    $this->assertModelMissing($classification);
+});
+
+it('refuses to delete a classification referenced by a draft purchase', function () {
+    $purchase = Purchase::factory()->create();
+    $classification = $purchase->classification;
+
+    $this->actingAs(purchaseActor())->delete(route('purchases.classifications.destroy', $classification))
+        ->assertSessionHasErrors(['classification' => 'Klasifikasi surat yang sudah digunakan tidak dapat dihapus.']);
+
+    $this->assertModelExists($classification);
+    $this->assertModelExists($purchase);
+});
+
+it('refuses to delete a classification with a numbering history', function () {
+    $classification = LetterClassification::factory()->create();
+    DB::table('letter_sequences')->insert(['letter_classification_id' => $classification->id, 'period' => '2026-12', 'last_number' => 1]);
+
+    $this->actingAs(purchaseActor())->delete(route('purchases.classifications.destroy', $classification))
+        ->assertSessionHasErrors(['classification' => 'Klasifikasi surat yang sudah digunakan tidak dapat dihapus.']);
+
+    $this->assertModelExists($classification);
+    $this->assertDatabaseHas('letter_sequences', ['letter_classification_id' => $classification->id, 'last_number' => 1]);
+});
+
+it('requires authentication and classification management permission to delete', function () {
+    $classification = LetterClassification::factory()->create();
+    $this->delete(route('purchases.classifications.destroy', $classification))->assertRedirect(route('login.index'));
+
+    $this->actingAs(purchaseActor('Kasir'))->delete(route('purchases.classifications.destroy', $classification))->assertForbidden();
+
+    $this->assertModelExists($classification);
+});
+
+it('only offers deletion for unused classifications', function () {
+    $unused = LetterClassification::factory()->create(['code' => 'AA']);
+    $used = LetterClassification::factory()->create(['code' => 'AB']);
+    Purchase::factory()->create(['letter_classification_id' => $used->id]);
+    $numbered = LetterClassification::factory()->create(['code' => 'AC']);
+    DB::table('letter_sequences')->insert(['letter_classification_id' => $numbered->id, 'period' => '2026-12', 'last_number' => 1]);
+
+    $this->actingAs(purchaseActor())->get(route('purchases.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('classifications', fn ($items) => collect($items)->keyBy('id')->get($unused->uuid)['can_delete'] === true
+                && collect($items)->keyBy('id')->get($used->uuid)['can_delete'] === false
+                && collect($items)->keyBy('id')->get($numbered->uuid)['can_delete'] === false));
+
+});
+
+it('hides classification management data from cashiers', function () {
+    LetterClassification::factory()->create();
+
+    $this->actingAs(purchaseActor('Kasir'))->get(route('purchases.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('classifications', 0));
+});
+
 it('snapshots the selling price at receipt approval and keeps old batch prices after later changes', function () {
     $actor = purchaseActor();
     $product = Product::factory()->create();

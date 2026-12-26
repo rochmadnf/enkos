@@ -190,6 +190,7 @@ export const PurchaseListingSchema = v.object({
     status: v.picklist(['', 'draft', 'transit', 'received', 'closed']),
     period: v.pipe(v.string(), v.regex(/^(?:\d{4}-(?:0[1-9]|1[0-2]))?$/, 'Periode tidak valid.')),
 });
+export const LetterClassificationListingSchema = v.object({ keyword: PurchaseListingSchema.entries.keyword });
 export const LetterClassificationSchema = v.object({
     code: v.pipe(
         required('Kode klasifikasi'),

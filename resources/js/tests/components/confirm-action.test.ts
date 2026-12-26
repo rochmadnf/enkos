@@ -21,13 +21,14 @@ vi.mock('react', async (importOriginal) => ({
     },
 }));
 
-function render() {
+function render(onSuccess?: () => void) {
     state.index = 0;
     return ConfirmAction({
         label: 'Hapus',
         title: 'Hapus pengguna?',
         description: 'Tindakan permanen.',
         url: '/users/2',
+        onSuccess,
     });
 }
 
@@ -90,4 +91,15 @@ describe('action confirmation requests', () => {
         options.onFinish();
         expect(render().props.open).toBe(true);
     });
+});
+
+it('notifies the caller after successful deletion but preserves the form after failure', () => {
+    const saved = vi.fn();
+    render(saved).props.onOpenChange(true);
+    submit(render(saved))!();
+    const options = state.visit.mock.calls[0][1];
+    options.onError({ classification: 'Klasifikasi sudah digunakan.' });
+    expect(saved).not.toHaveBeenCalled();
+    options.onSuccess();
+    expect(saved).toHaveBeenCalledTimes(1);
 });

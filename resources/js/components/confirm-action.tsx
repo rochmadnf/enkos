@@ -30,6 +30,7 @@ export function ConfirmAction({
     open: controlledOpen,
     onOpenChange,
     finalFocus,
+    onSuccess,
 }: {
     icon?: ComponentProps<typeof TableActionButton>['icon'];
     tone?: ActionTone;
@@ -38,6 +39,7 @@ export function ConfirmAction({
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     finalFocus?: ComponentProps<typeof AlertDialogContent>['finalFocus'];
+    onSuccess?: () => void;
     data?: Record<string, boolean>;
     variant?: ComponentProps<typeof Button>['variant'];
     label: string;
@@ -116,7 +118,10 @@ export function ConfirmAction({
                                 data,
                                 preserveState: true,
                                 preserveScroll: true,
-                                onSuccess: () => setOpen(false),
+                                onSuccess: () => {
+                                    setOpen(false);
+                                    onSuccess?.();
+                                },
                                 onError: (errors) => setError(Object.values(errors).join(' ')),
                                 onNetworkError: () => {
                                     setError('Koneksi gagal. Periksa jaringan Anda lalu coba kembali.');

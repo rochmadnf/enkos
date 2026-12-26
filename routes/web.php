@@ -106,6 +106,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
         Route::post('/purchases/classifications', [PurchaseController::class, 'saveClassification'])->name('purchases.classifications.store');
         Route::put('/purchases/classifications/{classification}', [PurchaseController::class, 'saveClassification'])->name('purchases.classifications.update');
+        Route::delete('/purchases/classifications/{classification}', [PurchaseController::class, 'destroyClassification'])->name('purchases.classifications.destroy')->can('purchases.classifications.manage');
         Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
         Route::get('/purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit')->can('purchases.update');
         Route::put('/purchases/{purchase}', [PurchaseController::class, 'update'])->name('purchases.update');

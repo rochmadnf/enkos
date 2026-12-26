@@ -50,4 +50,4 @@ export type PurchaseRecord = {
     lines: PurchaseLine[];
     entries: ReceiptEntry[];
 };
-export type Classification = { id: string; code: string; name: string };
+export type Classification = { id: string; code: string; name: string; can_delete: boolean };
