@@ -497,7 +497,7 @@ it('receives a direct purchase once without issuing a letter or moving stock thr
     $this->get(route('purchases.print', $p))->assertForbidden();
     $this->put(route('purchases.update', $p), $data)->assertInvalid('purchase');
     $this->get(route('purchases.index', ['keyword' => 'Makassar']))->assertInertia(fn (Assert $page) => $page->where('resources.data.0.supplier_name', 'Pemasok Makassar'));
-    $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.0.filled_capital')->missing('record.entries.0.empty_capital'));
+    $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.index', ['detail' => $p->uuid]))->assertInertia(fn (Assert $page) => $page->missing('detail.lines.0.filled_capital')->missing('detail.lines.0.empty_capital')->missing('detail.lines.0.capital')->missing('detail.lines.0.product.costs')->missing('detail.entries.0.empty_capital'));
 });
 
 it('keeps refill ownership separate and creates only new debt on departure', function () {
@@ -553,7 +553,7 @@ it('keeps refill ownership separate and creates only new debt on departure', fun
     $this->actingAs(purchaseActor('Kasir'))->flushSession()->get(route('purchases.show', $p))->assertInertia(fn (Assert $page) => $page->missing('record.lines.1.price')->missing('record.lines.2.price'));
 });
 
-it('stores free text receiver names without linking them to employees', function () {
+it('stores free text receiver names and opens direct purchases through the list', function () {
     $actor = purchaseActor();
     $product = Product::factory()->create();
     $location = Location::factory()->create(['type' => 'truck', 'name' => 'DN 1234 XX']);
@@ -564,10 +564,13 @@ it('stores free text receiver names without linking them to employees', function
 
     $this->actingAs($actor)->post(route('purchases.store'), $data)->assertSessionHasNoErrors();
     $purchase = Purchase::sole();
+    $this->get(route('purchases.show', $purchase))->assertRedirect(route('purchases.index', ['detail' => $purchase->uuid]));
     $employee->update(['name' => 'Nama baru']);
+    $this->get(route('purchases.index', ['detail' => $purchase->uuid, 'keyword' => 'Ucok', 'page' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->component('purchases/index')->where('detail.receiver_name', 'Budi')->where('detail.destination.type', 'truck')->where('detail.lines.0.empty_capital', '450000')->where('filters.keyword', 'Ucok'));
     $this->get(route('purchases.edit', $purchase))->assertInertia(fn (Assert $page) => $page->where('record.receiver_name', 'Budi'));
     $this->put(route('purchases.update', $purchase), [...$data, 'supplier_name' => 'Ucok Pala Botak', 'receiver_name' => 'Penerima nonpegawai'])
-        ->assertRedirect(route('purchases.show', $purchase))->assertSessionHasNoErrors();
+        ->assertRedirect(route('purchases.index', ['detail' => $purchase->uuid]))->assertSessionHasNoErrors();
     expect($purchase->refresh()->receiver_name)->toBe('Penerima nonpegawai');
     expect($purchase->supplier_name)->toBe('Ucok Pala Botak');
     expect(Employee::where('name', 'Penerima nonpegawai')->exists())->toBeFalse();
@@ -584,6 +587,7 @@ it('requires a receiver when saving new or legacy direct drafts', function (stri
     $this->actingAs($actor)->post(route('purchases.store'), $data)->assertInvalid('receiver_name');
     $this->assertDatabaseCount('purchases', 0);
     $legacy = Purchase::factory()->create(['supplier' => 'direct', 'supplier_name' => 'Alex', 'destination_id' => $location->id]);
+    $this->get(route('purchases.index', ['detail' => $legacy->uuid]))->assertInertia(fn (Assert $page) => $page->where('detail.receiver_name', null));
     $this->put(route('purchases.update', $legacy), $data)->assertInvalid('receiver_name');
     expect($legacy->refresh()->receiver_name)->toBeNull();
 })->with(['empty' => '', 'whitespace' => '  ', 'too long' => str_repeat('x', 256)]);
@@ -605,4 +609,13 @@ it('paginates distinct seller suggestions and active employee suggestions with p
     $this->getJson(route('purchases.options', ['kind' => 'receivers', 'keyword' => 'Budi']))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budi aktif');
     $this->getJson(route('purchases.options', ['kind' => 'sellers', 'keyword' => str_repeat('x', 256)]))->assertUnprocessable()->assertJsonValidationErrors('keyword');
     $this->getJson(route('purchases.options', ['kind' => 'receivers', 'page' => 0]))->assertUnprocessable()->assertJsonValidationErrors('page');
+});
+
+it('rejects unavailable dialog details and keeps Pertamina as a page', function () {
+    $this->actingAs(purchaseActor());
+    $pertamina = Purchase::factory()->create();
+    $this->get(route('purchases.show', $pertamina))->assertInertia(fn (Assert $page) => $page->component('purchases/show'));
+    $this->get(route('purchases.index', ['detail' => $pertamina->uuid]))->assertNotFound();
+    $this->get(route('purchases.index', ['detail' => (string) Str::uuid()]))->assertNotFound();
+    $this->actingAs(purchaseActor('Finance'))->flushSession()->get(route('purchases.index', ['detail' => $pertamina->uuid]))->assertForbidden();
 });

@@ -44,7 +44,14 @@ class PurchaseController extends Controller
             $query->whereBetween('order_date', [$period.'-01', Carbon::parse($period.'-01')->endOfMonth()->toDateString()]);
         }
 
-        return inertia('purchases/index', ['resources' => JsonResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)->through(fn ($p) => $this->record($p, $request))), 'filters' => $filters, 'classifications' => $request->user()->can('purchases.classifications.manage') ? LetterClassification::withExists('purchases')->addSelect(['has_sequence' => DB::table('letter_sequences')->selectRaw('1')->whereColumn('letter_sequences.letter_classification_id', 'letter_classifications.id')->limit(1)])->orderBy('code')->get()->map(fn ($c) => ['id' => $c->uuid, 'code' => $c->code, 'name' => $c->name, 'can_delete' => ! $c->purchases_exists && ! $c->has_sequence]) : []]);
+        return inertia('purchases/index', ['detail' => $request->filled('detail') ? (function () use ($request): ?array {
+            if (! $id = $request->validated('detail')) {
+                return null;
+            }
+            $purchase = Purchase::where('uuid', $id)->where('supplier', 'direct')->firstOrFail();
+
+            return $this->detailed($purchase, $request);
+        }) : null, 'resources' => JsonResource::collection($query->paginate($filters['per_page'] ?? 5)->appends($filters)->through(fn ($p) => $this->record($p, $request))), 'filters' => $filters, 'classifications' => $request->user()->can('purchases.classifications.manage') ? LetterClassification::withExists('purchases')->addSelect(['has_sequence' => DB::table('letter_sequences')->selectRaw('1')->whereColumn('letter_sequences.letter_classification_id', 'letter_classifications.id')->limit(1)])->orderBy('code')->get()->map(fn ($c) => ['id' => $c->uuid, 'code' => $c->code, 'name' => $c->name, 'can_delete' => ! $c->purchases_exists && ! $c->has_sequence]) : []]);
     }
 
     public function create(): Response
@@ -55,14 +62,18 @@ class PurchaseController extends Controller
     public function edit(Request $request, Purchase $purchase): Response|RedirectResponse
     {
         if ($purchase->departed_at || $purchase->closed_at) {
-            return to_route('purchases.show', $purchase);
+            return $purchase->supplier === 'direct' ? to_route('purchases.index', ['detail' => $purchase->uuid]) : to_route('purchases.show', $purchase);
         }
 
         return inertia('purchases/form', ['record' => $this->detailed($purchase, $request), 'submissionId' => $purchase->submission_id]);
     }
 
-    public function show(Request $request, Purchase $purchase): Response
+    public function show(Request $request, Purchase $purchase): Response|RedirectResponse
     {
+        if ($purchase->supplier === 'direct') {
+            return to_route('purchases.index', ['detail' => $purchase->uuid]);
+        }
+
         return inertia('purchases/show', ['record' => $this->detailed($purchase, $request)]);
     }
 
@@ -78,7 +89,7 @@ class PurchaseController extends Controller
         }, attempts: 3);
         Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? $this->approvalMessage($purchase->refresh()) : 'Draf pembelian berhasil disimpan.']);
 
-        return to_route('purchases.show', $purchase);
+        return $purchase->supplier === 'direct' ? to_route('purchases.index', ['detail' => $purchase->uuid]) : to_route('purchases.show', $purchase);
     }
 
     public function update(SavePurchaseRequest $request, Purchase $purchase, SavePurchase $save): RedirectResponse
@@ -91,7 +102,7 @@ class PurchaseController extends Controller
         }, attempts: 3);
         Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('approve') ? $this->approvalMessage($purchase->refresh()) : 'Draf pembelian berhasil disimpan.']);
 
-        return to_route('purchases.show', $purchase);
+        return $purchase->supplier === 'direct' ? to_route('purchases.index', ['detail' => $purchase->uuid]) : to_route('purchases.show', $purchase);
     }
 
     public function depart(Request $request, Purchase $purchase, SavePurchase $save): RedirectResponse
@@ -99,7 +110,7 @@ class PurchaseController extends Controller
         $save->depart($purchase, $request->user());
         Inertia::flash('toast', ['type' => 'success', 'message' => $this->approvalMessage($purchase)]);
 
-        return to_route('purchases.show', $purchase);
+        return $purchase->supplier === 'direct' ? to_route('purchases.index', ['detail' => $purchase->uuid]) : to_route('purchases.show', $purchase);
     }
 
     private function approvalMessage(Purchase $purchase): string

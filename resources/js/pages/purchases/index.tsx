@@ -1,10 +1,11 @@
+import { PurchaseStatus } from './purchase-status';
+import { DirectPurchaseDialog } from './direct-purchase-dialog';
 import { useRef, useState, useEffect } from 'react';
 import { Link, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Add01Icon, FilterHorizontalIcon, PackageOpenIcon, MailsIcon } from '@hugeicons/core-free-icons';
 import { AppHead } from '@/components/app-head';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, createDataTableColumnHelper, useDataTable } from '@/components/data-table';
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '@/components/ui/empty';
@@ -21,30 +22,100 @@ import { index, create, show } from '@/routes/purchases';
 import type { AppLayoutProps } from '@/types/ui';
 import type { PurchaseRecord, Classification } from './types';
 import { statuses, formatDate } from './components';
-export function PurchaseStatus({ record }: { record: PurchaseRecord }) {
-    return (
-        <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">
-                {record.receipt_date && !record.received_at ? 'Menunggu pengesahan' : statuses[record.status]}
-            </Badge>
-            {record.has_discrepancy && !record.resolved_at && (
-                <Badge variant="outline" className="border-warning bg-warning/10">
-                    Selisih
-                </Badge>
-            )}
-        </div>
-    );
-}
 export default function Purchases({
     resources,
     filters,
     classifications,
+    detail = null,
 }: {
     resources: { data: PurchaseRecord[]; meta: PaginationMeta };
     filters: { keyword?: string; status?: string; period?: string; page?: number; per_page?: number };
     classifications: Classification[];
+    detail?: PurchaseRecord | null;
 }) {
-    const { auth } = usePage().props;
+    const page = usePage();
+    const { auth } = page.props;
+    const listTitle = useRef<HTMLHeadingElement>(null);
+    const triggerId = useRef<string | null>(null);
+    const cancelDetail = useRef<(() => void) | null>(null);
+    const detailVersion = useRef(0);
+    const [selectedId, setSelectedId] = useState<string | null>(detail?.id ?? null);
+    const [detailLoading, setDetailLoading] = useState(false);
+    const [detailFailure, setDetailFailure] = useState('');
+    useEffect(() => {
+        setSelectedId(new URL(page.url, window.location.origin).searchParams.get('detail'));
+    }, [page.url]);
+    useEffect(
+        () => () => {
+            cancelDetail.current?.();
+        },
+        [],
+    );
+    const openDetail = (id: string, trigger?: HTMLElement) => {
+        cancelDetail.current?.();
+        if (trigger) triggerId.current = trigger.id;
+        const version = ++detailVersion.current;
+        setSelectedId(id);
+        setDetailLoading(true);
+        setDetailFailure('');
+        router.get(
+            index.url(),
+            { ...filters, detail: id },
+            {
+                only: ['detail'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onCancelToken: (token) => {
+                    cancelDetail.current = token.cancel;
+                },
+                onNetworkError: () => {
+                    if (version === detailVersion.current) setDetailFailure('Detail gagal dimuat. Silakan coba lagi.');
+                    return false;
+                },
+                onHttpException: (response) => {
+                    if (version === detailVersion.current)
+                        setDetailFailure(
+                            response.status === 404
+                                ? 'Pembelian tidak ditemukan.'
+                                : 'Detail gagal dimuat. Silakan coba lagi.',
+                        );
+                    return false;
+                },
+                onFinish: () => {
+                    if (version === detailVersion.current) setDetailLoading(false);
+                },
+            },
+        );
+    };
+    const closeDetail = () => {
+        ++detailVersion.current;
+        cancelDetail.current?.();
+        setSelectedId(null);
+        setDetailLoading(false);
+        setDetailFailure('');
+        router.replace({
+            url: index.url({ query: filters }),
+            props: (current) => ({ ...current, detail: null }),
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
+    const detailAction = (record: PurchaseRecord, context = 'desktop') =>
+        record.supplier === 'direct' ? (
+            <Button
+                id={`purchase-detail-${context}-${record.id}`}
+                variant="outline"
+                size="sm"
+                onClick={(event) => openDetail(record.id, event.currentTarget)}
+            >
+                Detail
+            </Button>
+        ) : (
+            <Button variant="outline" size="sm" render={<Link href={show(record.id)} />} nativeButton={false}>
+                Detail
+            </Button>
+        );
     const [keyword, setKeyword] = useState(filters.keyword ?? ''),
         [filterOpen, setFilterOpen] = useState(false),
         [classOpen, setClassOpen] = useState(false),
@@ -132,11 +203,19 @@ export default function Purchases({
             }),
             helper.display({
                 id: 'driver',
-                header: 'Supir / truk',
+                header: 'Petugas / lokasi',
                 cell: ({ row }) => (
                     <>
-                        <p className="type-body-sm">{row.original.driver?.name ?? '—'}</p>
-                        <p className="type-body-sm text-muted-foreground">{row.original.truck?.name}</p>
+                        <p className="type-body-sm">
+                            {row.original.supplier === 'direct'
+                                ? row.original.receiver_name || 'Belum tercatat'
+                                : (row.original.driver?.name ?? '—')}
+                        </p>
+                        <p className="type-body-sm text-muted-foreground">
+                            {row.original.supplier === 'direct'
+                                ? row.original.destination?.name
+                                : row.original.truck?.name}
+                        </p>
                     </>
                 ),
             }),
@@ -148,16 +227,7 @@ export default function Purchases({
             helper.display({
                 id: 'actions',
                 header: () => <span className="sr-only">Aksi</span>,
-                cell: ({ row }) => (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        render={<Link href={show(row.original.id)} />}
-                        nativeButton={false}
-                    >
-                        Detail
-                    </Button>
-                ),
+                cell: ({ row }) => detailAction(row.original),
             }),
         ]),
         getRowId: (row) => row.id,
@@ -170,7 +240,9 @@ export default function Purchases({
             <div className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <h1 className="type-display-lg">Pembelian</h1>
+                        <h1 ref={listTitle} tabIndex={-1} className="type-display-lg">
+                            Pembelian
+                        </h1>
                         <p className="mt-2 type-body-sm text-muted-foreground">
                             Pesanan Pertamina dan pembelian langsung dari penjual lain.
                         </p>
@@ -290,25 +362,33 @@ export default function Purchases({
                                 <p className="type-body-sm">
                                     {formatDate(p.order_date)} ·{' '}
                                     {p.supplier === 'direct'
-                                        ? p.destination?.name
+                                        ? `${p.receiver_name || 'Belum tercatat'} · ${p.destination?.name ?? '—'}`
                                         : `${p.driver?.name} · ${p.truck?.name}`}
                                 </p>
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <PurchaseStatus record={p} />
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        render={<Link href={show(p.id)} />}
-                                        nativeButton={false}
-                                    >
-                                        Detail
-                                    </Button>
+                                    {detailAction(p, 'mobile')}
                                 </div>
                             </CardContent>
                         </Card>
                     )}
                 />
                 <DataTableFooter meta={resources.meta} onChange={(p) => visit(p)} disabled={busy} />
+                <DirectPurchaseDialog
+                    open={!!selectedId}
+                    record={!detailLoading && !detailFailure && detail?.id === selectedId ? detail : null}
+                    loading={detailLoading}
+                    failure={detailFailure}
+                    onClose={closeDetail}
+                    onRetry={() => {
+                        if (selectedId) openDetail(selectedId);
+                    }}
+                    finalFocus={() =>
+                        (triggerId.current ? document.getElementById(triggerId.current) : null) ?? listTitle.current
+                    }
+                    financial={!!auth.can['purchases.capital.view']}
+                    canEdit={!!auth.can['purchases.update']}
+                />
                 <Classifications open={classOpen} items={classifications} onClose={() => setClassOpen(false)} />
             </div>
         </>

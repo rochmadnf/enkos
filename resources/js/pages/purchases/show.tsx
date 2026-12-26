@@ -17,7 +17,7 @@ import { PurchaseResolutionSchema } from '@/schemas/purchase';
 import { index, show, edit, receipt, print as printRoute, close, resolve } from '@/routes/purchases';
 import type { AppLayoutProps } from '@/types/ui';
 import type { PurchaseRecord } from './types';
-import { PurchaseStatus } from './index';
+import { PurchaseStatus } from './purchase-status';
 import { Notice, conditions, kinds, money, quantity, formatDate } from './components';
 function Resolution({ record }: { record: PurchaseRecord }) {
     const { form, submit } = useValibotForm(PurchaseResolutionSchema, { resolution: record.resolution ?? '' });

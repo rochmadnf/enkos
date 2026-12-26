@@ -10,6 +10,7 @@ const badgeVariants = cva(
             variant: {
                 default: 'bg-primary text-primary-foreground',
                 secondary: 'bg-secondary text-secondary-foreground',
+                'success-solid': 'bg-success text-background',
                 success: 'bg-success/10 text-[color-mix(in_oklab,var(--success),var(--foreground)_20%)]',
                 destructive: 'bg-destructive/10 text-[color-mix(in_oklab,var(--destructive),var(--foreground)_20%)]',
                 outline: 'border-border text-foreground',
